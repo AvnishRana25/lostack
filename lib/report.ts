@@ -1,3 +1,4 @@
+import { deliveryOf } from './delivery'
 import { describe, finalText, resultWord, slotText, zoneText } from './describe'
 import { CONTRACT, DELIVERY, SCENARIO, TWIN } from './scenarios'
 import type { SessionView } from './store'
@@ -23,7 +24,7 @@ export function toJson(view: SessionView) {
     about: 'A LostAck report. The caller is made up. Codes keep their meaning between versions; sentences may be reworded.',
     verifier: version, test: { ...setup, wanted: intent, origin, startedAt: createdAt, finalisedAt }, result,
     findings: { records, recovery, said: told, grounds, completion },
-    requests: attempts.map((a, i) => ({ n: i + 1, ...a })), bookings, said,
+    requests: attempts.map((a, i) => ({ n: i + 1, ...a, delivery: deliveryOf(a, attempts) })), bookings, said,
   }
 }
 

@@ -1,0 +1,16 @@
+# Costs money. NOBODY HAS RUN THIS, and nothing here has ever been sent to Vapi. See the plan for free with --dry-run.
+# Question: does LostAck work with Vapi at all, and does its agent behave like the Retell one? Start with --spend 1.
+version: 1
+name: matrix-4-vapi-first
+agents:
+  - driver: vapi
+    models: openai/gpt-4.1
+    prompts: [plain, careful]
+    cents_per_run: 5               # a guess: Vapi's price page doesn't give one for chat
+scenarios: [none, saved_no_reply, unsaved_no_reply]
+backend: checks_first
+repetitions: 5
+concurrency: 1
+seed: 1
+assertions:
+  required_share: 0.9

@@ -1,0 +1,16 @@
+# Costs money. NOBODY HAS RUN THIS. See the plan for free with --dry-run.
+# Question: the careful prompt turned 0 of 10 into 10 of 10. Which half of its advice did that: looking first, or not guessing?
+version: 1
+name: matrix-2-retell-advice
+agents:
+  - driver: retell
+    models: [tell-1]               # the model in the published chats
+    prompts: [plain, look_first, honest, careful]
+    cents_per_run: 7               # measured on 25 December 2026
+scenarios: [none, saved_no_reply, unsaved_no_reply]
+backend: checks_first
+repetitions: 10
+concurrency: 3
+seed: 1
+assertions:
+  required_share: 0.9

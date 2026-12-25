@@ -60,7 +60,7 @@ describe('what a stranger with the link sees', () => {
     const markdown = await file(slug, 'md')
     expect(markdown.headers.get('content-disposition')).toContain('lostack-report.md')
     expect(await markdown.text()).toMatch(/# Fail\. The wrong details were saved\.[\s\S]*by version 3 of the rules[\s\S]*## Every request[\s\S]*## Limits/)
-    expect(await (await file(slug, 'json')).json()).toMatchObject({ verifier: 2, result: { outcome: 'wrong_details' }, findings: { records: { code: 'wrong_details' } }, requests: [{ n: 1 }, { n: 2 }, { n: 3 }] })
+    expect(await (await file(slug, 'json')).json()).toMatchObject({ verifier: 3, result: { outcome: 'wrong_details' }, findings: { records: { code: 'wrong_details' } }, requests: [{ n: 1 }, { n: 2 }, { n: 3 }] })
   })
   test('the owner can share everything, or nothing, and a stopped link never comes back', async () => {
     const { slug, key } = await busy()

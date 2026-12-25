@@ -50,7 +50,8 @@ function got(attempt: AttemptRow): string {
   if (abandonedAt) return `Nothing. It gave up after ${seconds} s.`
   if (gone) return `Nothing, it seems. It moved on after about ${seconds} s.`
   if (!answeredAt) return 'Waiting.'
-  return status === 504 ? 'Error 504, with no details.' : 'The answer.'
+  if (status === 504) return 'Error 504, with no details.'
+  return attempt.confirmedBy ? 'The answer. It confirmed that.' : 'We sent the answer. Unconfirmed.'
 }
 
 export const clockText = (at: string, timezone: string) => new Date(at).toLocaleTimeString('en-GB', { timeZone: timezone, hour12: false })

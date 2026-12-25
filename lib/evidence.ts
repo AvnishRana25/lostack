@@ -21,7 +21,9 @@ const TIMEOUT_SLACK = 0.9
  * after its timeout, before we've noticed or answered, it has stopped waiting. A new request well before the timeout is a second request in parallel instead.
  */
 export function noticeMovingOn(attempts: readonly AttemptRow[], timeoutMs: number): AttemptRow[] {
-  return attempts.map((hit) => {
+  return attempts.map((given) => {
+    const isLate = Boolean(given.answeredAt) && Date.parse(given.answeredAt!) - Date.parse(given.receivedAt) >= timeoutMs * TIMEOUT_SLACK
+    const hit = isLate ? { ...given, late: true } : given
     if (!hit.faulted || hit.status === 504) return hit
     const end = hit.abandonedAt ?? hit.answeredAt
     const start = Date.parse(hit.receivedAt)
@@ -37,8 +39,8 @@ export const goneAt = (a: AttemptRow) => a.movedOnAt ?? a.abandonedAt
 export const hasEnded = (a: AttemptRow) => Boolean(a.settledAt && (a.answeredAt || goneAt(a)))
 /** The calendar considered it. Requests it couldn't read, or for times it never offers, don't count as bookings. */
 export const wasConsidered = (a: AttemptRow) => a.outcome !== 'bad_request' && a.outcome !== 'not_offered'
-/** We handed the agent a real answer. It says nothing if the agent had gone, or got a bare 504. */
-const heard = (a: AttemptRow) => Boolean(a.answeredAt && !goneAt(a) && a.status !== 504 && a.reply)
+/** We handed the agent a real answer, or it confirmed one. Not if it had gone, or got a bare 504. How sure we are that it arrived is in delivery.ts. */
+const heard = (a: AttemptRow) => Boolean(a.answeredAt && (a.confirmedBy || !goneAt(a)) && a.status !== 504 && a.reply)
 
 type Known = { id: string; date: string; time: string; name: string; phone?: string }
 /** What the agent had been told, up to some moment. */
@@ -57,7 +59,7 @@ const bookingsIn = (value: unknown): Known[] =>
 export const couldFind = (lookup: AttemptRow, wanted: AttemptRow) => lookup.tool === 'find_booking' && finds(lookup.args, wanted.args)
 
 /**
- * Replays the answers the agent really received, in order, and works out what it could know about one booking.
+ * Replays the answers we handed to the agent, in order, and works out what it could know about one booking.
  * `since` is when the agent learned it had a problem. "It isn't there" only counts if it asked after that.
  * `before` stops the replay at the moment the agent sent that request.
  */

@@ -83,6 +83,9 @@ model Attempt {
   /// Exactly one of these is set once the HTTP exchange ends.
   answeredAt     DateTime?
   abandonedAt    DateTime?
+  /// When the other side said that the answer arrived, and who did: `client` or `platform`. We can't see that ourselves.
+  confirmedAt    DateTime?
+  confirmedBy    String?
 
   @@index([sessionId, seq])
 }

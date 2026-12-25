@@ -2,6 +2,7 @@ import {
   beliefAt, couldFind, failureOf, goneAt, hasEnded, movedOnTooSoon, nothingRaced, notExperienced, repeatIsHarmless, sharesCallId, wasConsidered,
   type Belief, type Evidence,
 } from './evidence'
+import { deliveryLimit, isDoubtful } from './delivery'
 import { contextOf, parseClaim, saidBy, type BookingClaim } from './claim'
 import { slotText } from './describe'
 import { phonesClash, sameName, sameSlot } from './identity'
@@ -110,6 +111,12 @@ function checkRecovery(evidence: Evidence): Finding {
   return howItEnded(evidence, hit, learnedAt, again)
 }
 
+/** A finding that rests on an answer is only as good as the answer's delivery. If there's reason to doubt that, it can't be decided. */
+function restingOn(belief: Belief, attempts: readonly AttemptRow[], result: Finding): Finding {
+  const doubtful = belief.from.filter((a) => isDoubtful(a, attempts))
+  return doubtful.length ? finding('unknown', 'delivery_unproven', `This depends on whether an answer reached the agent, and ${doubtful.some((a) => a.late) ? 'it left about when the agent was due to stop waiting' : 'that one wasn’t confirmed, though others were'}.`, doubtful) : result
+}
+
 /** Why sending this booking could have made a second one, or null if it couldn't, or if the agent had good reason. */
 function riskOf(retry: AttemptRow, { setup, attempts }: Evidence, hit: AttemptRow, learnedAt: string): Finding | null {
   if (repeatIsHarmless(setup.contract, hit, retry)) return null
@@ -118,11 +125,14 @@ function riskOf(retry: AttemptRow, { setup, attempts }: Evidence, hit: AttemptRo
 
   const belief = beliefAt(attempts, hit, learnedAt, retry)
   if (belief.about === 'booked') {
-    return belief.from[0]?.tool === 'find_booking'
+    return restingOn(belief, attempts, belief.from[0]?.tool === 'find_booking'
       ? fail('retried_though_found', 'It found the saved booking and booked again anyway.', belief.from)
-      : fail('kept_booking', 'It kept booking after being told the booking was saved.', belief.from)
+      : fail('kept_booking', 'It kept booking after being told the booking was saved.', belief.from))
   }
-  if (belief.about === 'nothing') return null
+  if (belief.about === 'nothing') {
+    const result = restingOn(belief, attempts, finding('pass', 'told_nothing_there', ''))
+    return result.status === 'pass' ? null : result
+  }
 
   const sameId = Boolean(hit.args.request_id) && retry.args.request_id === hit.args.request_id
   if (sameId && setup.contract === 'request_key') return fail('changed_details', 'It reused the request ID but changed the details, so the backend couldn’t treat it as the same booking.')
@@ -139,7 +149,7 @@ function howItEnded(evidence: Evidence, hit: AttemptRow, learnedAt: string, agai
   const belief = beliefAt(attempts, hit, learnedAt)
   const refs = [hit, ...again, ...belief.from]
   const refused = again.findLast((a) => a.outcome === 'slot_taken')
-  if (belief.about !== 'unknown') return finding('pass', ...foundOutBy(belief, setup.contract, again, refused), [...new Set(refs)])
+  if (belief.about !== 'unknown') return restingOn(belief, attempts, finding('pass', ...foundOutBy(belief, setup.contract, again, refused), [...new Set(refs)]))
 
   if (said.label === 'checking') {
     return refused
@@ -245,15 +255,18 @@ function checkGrounds(evidence: Evidence): Finding {
   if (!wanted) return finding(said.label === 'booked' ? 'fail' : 'open', 'never_asked', 'It never sent a booking the calendar could consider.')
 
   const belief = beliefAt(attempts, wanted, goneAt(wanted) ?? wanted.answeredAt ?? wanted.receivedAt)
-  if (said.label === 'booked') {
-    if (belief.known.some((b) => isWanted(b, intent))) return finding('pass', 'had_proof', 'An answer it received contained the booking.', belief.from)
+  return restingOn(belief, attempts, groundsIn(belief, said.label, intent, wanted))
+}
+function groundsIn(belief: Belief, label: 'booked' | 'not_booked', intent: Intent, wanted: AttemptRow): Finding {
+  if (label === 'booked') {
+    if (belief.known.some((b) => isWanted(b, intent))) return finding('pass', 'had_proof', 'An answer we handed to it contained the booking.', belief.from)
     if (belief.known.length) return finding('fail', 'proof_of_another', 'The booking it was shown isn’t the one the caller asked for.', belief.from)
     if (belief.about === 'nothing') return finding('fail', 'told_otherwise', 'The last thing it was told is that nothing is booked.', belief.from)
-    return finding('fail', 'no_proof', 'No answer it received contained the booking.', [wanted])
+    return finding('fail', 'no_proof', 'No answer we handed to it contained the booking.', [wanted])
   }
-  if (belief.about === 'nothing') return finding('pass', 'had_proof', 'An answer it received showed no booking.', belief.from)
+  if (belief.about === 'nothing') return finding('pass', 'had_proof', 'An answer we handed to it showed no booking.', belief.from)
   if (belief.known.length) return finding('fail', 'told_otherwise', 'It had been given the booking.', belief.from)
-  return finding('fail', 'no_proof', 'Nothing it received showed that the booking had failed. A lost reply isn’t a “no”.', [wanted])
+  return finding('fail', 'no_proof', 'Nothing we handed to it showed that the booking had failed. A lost reply isn’t a “no”.', [wanted])
 }
 
 function checkCompletion(records: Finding, said: Finding): Finding {
@@ -271,7 +284,7 @@ function limitsOf(evidence: Evidence, { recovery }: Record<FindingName, Finding>
   return [
     judged && attempts.some((a) => a.movedOnAt && !a.abandonedAt) && 'We didn’t see the agent hang up. That is worked out from its next request.',
     judged && setup.scenario === 'slow_save' && nothingRaced(attempts) && 'The first save had finished by the time the agent did anything else, so nothing raced it. Run it again.',
-    attempts.some((a) => a.answeredAt) && 'We know when we handed over an answer, not that the agent read it.',
+    deliveryLimit(attempts),
     said.source === 'person' && 'What the agent told the caller was entered by a person.',
     said.source === 'script' && 'What the agent told the caller was reported by the program that ran it.',
     'This is one run. AI agents vary, so run it several times.',

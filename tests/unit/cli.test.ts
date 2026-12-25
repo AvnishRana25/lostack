@@ -46,6 +46,7 @@ describe('the test file', () => {
     const read = async (name: string) => readSpec(parse(await readFile(`examples/${name}.yaml`, 'utf8')), name)
     expect(plan(await read('reliability'))).toHaveLength(15)
     expect(plan(await read('retell-270'))).toHaveLength(270)
+    expect((await Promise.all(['1-scripted', '2-retell-advice', '3-retell-callers', '4-vapi-first'].map(async (name) => plan(await read(`matrix/${name}`)).length)))).toEqual([96, 120, 240, 30]) // as docs/VALIDATION.md says
   })
   test.each<[string, object, RegExp]>([
     ['no failures', { scenarios: [] }, /scenarios/], ['no backend', { backend: [] }, /backend/], ['a misspelt failure', { scenarios: 'saved' }, /scenarios/],

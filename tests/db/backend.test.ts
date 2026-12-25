@@ -144,7 +144,9 @@ describe('silence', () => {
     const response = await send(token, 'book', ASK)
     expect(response.status).toBe(504)
     expect(await response.text()).toBe('{"error":"Gateway timeout"}')
-    expect([...response.headers.keys()]).toEqual(['content-type'])
+    // The ID is random either way, so it can't tell the two apart.
+    expect([...response.headers.keys()]).toEqual(['content-type', 'x-lostack-request'])
+    expect(response.headers.get('x-lostack-request')).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
     expect(await rowsSaved(token)).toBe(scenario === 'saved_no_reply' ? 1 : 0)
   })
 

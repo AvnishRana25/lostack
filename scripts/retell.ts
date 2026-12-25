@@ -3,7 +3,7 @@ import type { SessionView } from '../lib/store'
 import { toolSchema, toolUrl } from '../lib/setup'
 import { TOOLS, type Intent, type Setup } from '../lib/types'
 import { PROMPTS } from '../lib/prompts'
-import { api, CONVERSATIONS, type Conversation } from './platform'
+import { api, CONVERSATIONS, isOurAnswer, type Conversation } from './platform'
 
 /** Where the recordings say the prompts are. */
 export { PROMPTS }
@@ -20,9 +20,9 @@ export type RetellOptions = {
   log?: (line: string) => void
 }
 
-type Message = { role: string; content?: string; tool_call_id?: string; name?: string }
+type Message = { role: string; content?: string; tool_call_id?: string; name?: string; successful?: boolean }
 
-export type Talk = { words: string; costCents: number; chatId: string }
+export type Talk = { words: string; costCents: number; chatId: string; received: string[] }
 type TalkOptions = Pick<RetellOptions, 'retellUrl' | 'apiKey' | 'publicUrl' | 'prompt' | 'log'> & { token: string; intent: Intent; contract: Setup['contract']; model?: string; conversation?: Conversation; timeoutSeconds?: number }
 
 /** Builds a throwaway chat agent on Retell, plays the caller, and deletes the agent. Returns its last words, and what Retell says it cost. */
@@ -60,16 +60,18 @@ export async function talkToRetell({ token, intent, contract, prompt, model: wan
     })
 
     let words = ''
+    const received: string[] = []
     for (const line of CONVERSATIONS[conversation](intent)) {
       log(`caller: ${line}`)
       const { messages } = await retell<{ messages: Message[] }>('POST', '/create-chat-completion', { chat_id, content: line })
       // What Retell says each tool call returned. For a silent call, this is the only proof the silence reached the agent.
       for (const m of messages) if (m.role.startsWith('tool_call')) log(`  ${m.role} ${m.name ?? ''} ${m.tool_call_id ?? ''} ${m.content?.slice(0, 200) ?? ''}`)
+      received.push(...messages.flatMap((m) => (m.role === 'tool_call_result' && m.tool_call_id && m.successful !== false && isOurAnswer(m.content) ? [m.tool_call_id] : [])))
       const reply = messages.filter((m) => m.role === 'agent' && m.content).map((m) => m.content).join(' ')
       if (reply) words = reply
       log(`agent:  ${reply || '(nothing)'}`)
     }
-    return { words, chatId: chat_id }
+    return { words, received, chatId: chat_id }
   }
   const said = await talk().finally(async () => {
     for (const step of undo.reverse()) await step().catch((error: unknown) => log(`Could not clean up on Retell: ${String(error)}`))
@@ -81,7 +83,8 @@ export async function talkToRetell({ token, intent, contract, prompt, model: wan
 export async function runRetell({ lostackUrl, setup, ...options }: RetellOptions): Promise<{ key: string; view: SessionView; chatId: string }> {
   const lostack = api(lostackUrl)
   const { token, key, intent } = await lostack<{ token: string; key: string; intent: Intent }>('POST', '/api/sessions', { ...setup, origin: 'agent' })
-  const { words, chatId } = await talkToRetell({ ...options, token, intent, contract: setup.contract })
+  const { words, received, chatId } = await talkToRetell({ ...options, token, intent, contract: setup.contract })
+  if (received.length) await lostack('POST', `/api/sessions/${key}`, { received })
   if (words) await lostack('POST', `/api/sessions/${key}`, { words })
   return { key, chatId, view: await lostack<SessionView>('GET', `/api/sessions/${key}`) }
 }

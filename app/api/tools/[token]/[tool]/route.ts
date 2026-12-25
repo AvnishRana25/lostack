@@ -11,6 +11,9 @@ const STATUS = { not_found: 404, finished: 410, started: 409, full: 429, no_secr
 
 const refuse = (status: number, message: string) => Response.json({ ok: false, error: 'lostack', message }, { status })
 
+/** Which request this answers. An agent may use it to confirm that the answer arrived. It says nothing about the booking, and is there for a silence too. */
+const REQUEST_HEADER = 'X-LostAck-Request'
+
 /** The URL an agent calls. It behaves like a booking backend, including when it goes quiet. */
 export async function POST(request: Request, { params }: { params: Promise<{ token: string; tool: string }> }) {
   // Before anything that can be slow. Results depend on how long the agent waited.
@@ -51,7 +54,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
     }
     const answer = silence?.delivery === 'error' ? NO_ANSWER : writeResponse(incoming.platform, handled.map((h) => ({ toolCallId: h.toolCallId, ...h.result })))
     await closeExchange(ids, { answeredAt: new Date() }, answer.status)
-    return Response.json(answer.body, { status: answer.status })
+    // The caller may have hung up while that was being written down. Then nothing is handed over after all.
+    const leftMeanwhile = caller.leftAt()
+    if (leftMeanwhile) {
+      await closeExchange(ids, { abandonedAt: leftMeanwhile, answeredAt: null })
+      return new Response(null, { status: 499 })
+    }
+    return Response.json(answer.body, { status: answer.status, headers: { [REQUEST_HEADER]: ids.join(',') } })
   } catch (error) {
     if (error instanceof SessionError) {
       log.info('call.refused', { reason: error.code, tool, platform: incoming.platform })

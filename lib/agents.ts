@@ -11,6 +11,8 @@ export type SampleResult = { said: Said; words: string }
 type Answer = Reply | null
 
 function client({ base, token, timeoutMs }: SampleOptions) {
+  /** Optional. It lets the report say that an answer arrived, and not only that it was sent. If this fails, nothing else changes. */
+  const confirm = (request: string | null) => request && fetch(`${base}/api/tools/${token}/received`, { method: 'POST', body: JSON.stringify({ requests: request.split(',') }), signal: AbortSignal.timeout(timeoutMs) }).catch(() => null)
   return async (tool: Tool, args: Record<string, string>): Promise<Answer> => {
     try {
       const response = await fetch(`${base}/api/tools/${token}/${tool}`, {
@@ -20,6 +22,7 @@ function client({ base, token, timeoutMs }: SampleOptions) {
         signal: AbortSignal.timeout(timeoutMs),
       })
       const body: unknown = await response.json()
+      await confirm(response.headers.get('x-lostack-request'))
       return typeof body === 'object' && body !== null && 'ok' in body ? (body as Reply) : null
     } catch {
       return null

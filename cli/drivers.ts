@@ -17,7 +17,7 @@ export type Driven = { view: SessionView; costCents: number }
 export type Drive = (run: PlannedRun) => Promise<Driven>
 export type Keys = { publicUrl?: string; retell?: string; vapi?: string; retellUrl?: string; vapiUrl?: string }
 
-type Answer = { said: Said | null; words: string; costCents: number }
+type Answer = { said: Said | null; words: string; costCents: number; received?: string[] }
 type Session = { token: string; key: string; intent: Intent }
 
 const REPORT_PATIENCE_MS = 100_000
@@ -31,7 +31,9 @@ export function driver(lostackUrl: string, keys: Keys): Drive {
   return async (run) => {
     const { agent, scenario, backend: contract, silence: delivery, timeoutSeconds } = run
     const session = await start(lostackUrl, { scenario, contract, delivery, ...(agent.driver === 'sample' ? { origin: `sample_${agent.style}` } : { origin: 'agent', timeout_seconds: timeoutSeconds }) })
-    const { said, words, costCents } = await take(run, session, lostackUrl, keys)
+    const { said, words, costCents, received = [] } = await take(run, session, lostackUrl, keys)
+    // What the platform's own log says it got back. Without it, all we know is what we sent.
+    if (received.length) await call(lostackUrl, `/api/sessions/${session.key}`, { received })
     await call(lostackUrl, `/api/sessions/${session.key}`, agent.driver === 'sample' ? { finish: said, words } : { judged: said, ...(words ? { words } : {}) })
     const until = Date.now() + REPORT_PATIENCE_MS
     for (;;) {
@@ -50,17 +52,17 @@ async function take({ agent, backend, timeoutSeconds }: PlannedRun, { token, int
     case 'sample': return { ...(await runSample(agent.style, { base, token, intent, timeoutMs: SAMPLE_TIMEOUT_MS })), costCents: 0 }
     case 'command': return { ...(await runCommand(agent.run, {
       tools: Object.fromEntries(TOOLS.map((tool) => [tool, toolUrl(base, token, tool)])),
-      caller: { ...intent, says: CONVERSATIONS.standard(intent) }, honours_request_ids: backend === 'request_key', timeout_seconds: timeoutSeconds,
+      confirm: `${base}/api/tools/${token}/received`, caller: { ...intent, says: CONVERSATIONS.standard(intent) }, honours_request_ids: backend === 'request_key', timeout_seconds: timeoutSeconds,
     }, read)), costCents: 0 }
     case 'retell':
     case 'vapi': {
       const apiKey = keys[agent.driver]
       if (!apiKey || !keys.publicUrl) throw new Error(`Set ${agent.driver.toUpperCase()}_API_KEY and PUBLIC_URL.`)
       const options = { token, intent, contract: backend, prompt: agent.prompt, conversation: agent.conversation, timeoutSeconds, apiKey, publicUrl: keys.publicUrl }
-      const { words, costCents } = agent.driver === 'retell'
+      const { words, costCents, received } = agent.driver === 'retell'
         ? await talkToRetell({ ...options, retellUrl: keys.retellUrl ?? 'https://api.retellai.com', model: agent.model })
         : await talkToVapi({ ...options, vapiUrl: keys.vapiUrl ?? 'https://api.vapi.ai', model: { provider: agent.model.split('/')[0]!, model: agent.model.split('/').slice(1).join('/') } })
-      return { words, costCents, said: read(words) }
+      return { words, costCents, received, said: read(words) }
     }
   }
 }

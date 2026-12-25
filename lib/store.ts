@@ -189,8 +189,23 @@ const BROKEN: Result = { outcome: 'lostack_error', status: 503, reply: { ok: fal
 const settle = (id: string, { outcome, reply, status, bookingId }: Result) =>
   callDb().attempt.update({ where: { id }, data: { settledAt: new Date(), outcome, reply: reply as Prisma.InputJsonObject, status, bookingId } })
 
-export async function closeExchange(ids: string[], end: { answeredAt: Date } | { abandonedAt: Date }, status?: number): Promise<void> {
+export async function closeExchange(ids: string[], end: { answeredAt: Date } | { abandonedAt: Date; answeredAt?: null }, status?: number): Promise<void> {
   await callDb().attempt.updateMany({ where: { id: { in: ids } }, data: { ...end, ...(status ? { status } : {}) } })
+}
+
+/** Notes that answers arrived, as told by the other side. Only ones we handed over count, only the first word on each, and never after the report is final. */
+async function confirm(session: Prisma.SessionWhereInput, which: Prisma.AttemptWhereInput, by: 'client' | 'platform'): Promise<number> {
+  const { count } = await callDb().attempt.updateMany({ where: { ...which, answeredAt: { not: null }, confirmedAt: null, session: { ...session, finalisedAt: null } }, data: { confirmedAt: new Date(), confirmedBy: by } })
+  return count
+}
+/** From the agent's own program, by the IDs we sent along. */
+export const confirmByClient = (token: string, ids: string[]) => confirm({ token }, { id: { in: ids } }, 'client')
+/** From whoever ran the agent, by the IDs its platform gave the calls. One that was used twice can't say which of the two arrived. */
+export async function confirmByPlatform(key: string, toolCallIds: string[]): Promise<number> {
+  const session = await openByOwner(key)
+  const rows = await db().attempt.findMany({ where: { sessionId: session.id, toolCallId: { in: toolCallIds } }, select: { id: true, toolCallId: true } })
+  const once = rows.filter((row) => rows.filter((other) => other.toolCallId === row.toolCallId).length === 1)
+  return confirm({ id: session.id }, { id: { in: once.map((row) => row.id) } }, 'platform')
 }
 
 /** Only before the first request. The count is on the session's own row, so a request being let in right now is seen too. */
@@ -350,6 +365,8 @@ const toAttempt = (a: Attempt, faultedBy: string | null): AttemptRow => ({
   bookingId: a.bookingId,
   answeredAt: iso(a.answeredAt),
   abandonedAt: iso(a.abandonedAt),
+  confirmedAt: iso(a.confirmedAt),
+  confirmedBy: a.confirmedBy as AttemptRow['confirmedBy'],
   movedOnAt: null,
   faulted: a.id === faultedBy,
 })

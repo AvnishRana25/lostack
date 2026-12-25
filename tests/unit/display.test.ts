@@ -54,15 +54,15 @@ group('the chart', () => {
 
 group('describing requests', () => {
   test.each<[string, Partial<AttemptRow>, string, string]>([
-    ['saved', { answeredAt: ms(6) }, 'Saved it.', 'The answer.'],
+    ['saved', { answeredAt: ms(6) }, 'Saved it.', 'We sent the answer. Unconfirmed.'],
     ['saved, unheard', { abandonedAt: ms(5000) }, 'Saved it.', 'Nothing. It gave up after 5.0 s.'],
     ['saved slowly', { settledAt: ms(8000), abandonedAt: ms(5000) }, 'Saved it, 8.0 s later.', 'Nothing. It gave up after 5.0 s.'],
     ['undone', { outcome: 'not_saved', answeredAt: ms(6), status: 504 }, 'Started saving, then undid it.', 'Error 504, with no details.'],
     ['running', { settledAt: null, outcome: null }, 'Still working on it.', 'Waiting.'],
-    ['same ID', { outcome: 'already_saved', answeredAt: ms(6) }, 'Recognised the request ID. Saved nothing new.', 'The answer.'],
-    ['looked up', { tool: 'find_booking', outcome: 'read', reply: { ok: true, bookings: [{}] }, answeredAt: ms(6) }, 'Found 1.', 'The answer.'],
-    ['no such time', { outcome: 'not_offered', status: 422, answeredAt: ms(6) }, 'Refused: it has no appointment at that time.', 'The answer.'],
-    ['ours', { outcome: 'lostack_error', status: 503, answeredAt: ms(6) }, 'LostAck failed here. This wasn’t part of the test.', 'The answer.'],
+    ['same ID', { outcome: 'already_saved', answeredAt: ms(6) }, 'Recognised the request ID. Saved nothing new.', 'We sent the answer. Unconfirmed.'],
+    ['looked up', { tool: 'find_booking', outcome: 'read', reply: { ok: true, bookings: [{}] }, answeredAt: ms(6) }, 'Found 1.', 'We sent the answer. Unconfirmed.'],
+    ['no such time', { outcome: 'not_offered', status: 422, answeredAt: ms(6) }, 'Refused: it has no appointment at that time.', 'We sent the answer. Unconfirmed.'],
+    ['ours', { outcome: 'lostack_error', status: 503, answeredAt: ms(6) }, 'LostAck failed here. This wasn’t part of the test.', 'We sent the answer. Unconfirmed.'],
   ])('%s', (_, change, did, got) => expect(describe(book('a', change))).toMatchObject({ did, got }))
 
   test('times and slots', () => {
