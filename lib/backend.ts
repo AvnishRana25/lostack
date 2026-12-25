@@ -1,16 +1,24 @@
 import { randomBytes } from 'node:crypto'
 import { setTimeout as wait } from 'node:timers/promises'
-import { digits, OPEN_TIMES, type Args } from './actions'
-import { bookingDb, db } from './db'
-import type { Booking, Prisma } from './generated/prisma/client'
+import { OPEN_TIMES, type Args } from './actions'
+import { callDb, slowDb } from './db'
+import type { Booking } from './generated/prisma/client'
+import { finds, sameRequest } from './identity'
 import type { Contract, Outcome, Reply, Tool } from './types'
 
 export type Result = { outcome: Outcome; reply: Reply; status: number; bookingId?: string }
-type Work = { sessionId: string; attemptId: string; contract: Contract; timezone: string }
-/** `rollback` does the work and then throws it away. `commitDelayMs` keeps the transaction open before committing. */
+type Work = {
+  sessionId: string
+  attemptId: string
+  contract: Contract
+  timezone: string
+  /** Somewhere in this test a save is slow, so its bookings may wait for each other for seconds. */
+  slow?: boolean
+}
+/** `rollback` does the work and then throws it away. `commitDelayMs` keeps the transaction open before it ends. */
 export type Disturbance = { rollback?: boolean; commitDelayMs?: number }
 
-const TX_LIMIT_MS = 25_000
+export const TX_LIMIT_MS = 25_000
 
 /** The booking system under the test. Its duplicates and refusals come from Postgres, not from us. */
 export async function run(work: Work, tool: Tool, args: Args, disturbance: Disturbance = {}): Promise<Result> {
@@ -21,11 +29,11 @@ export async function run(work: Work, tool: Tool, args: Args, disturbance: Distu
 }
 
 async function book(work: Work, args: Args, { rollback, commitDelayMs = 0 }: Disturbance): Promise<Result> {
-  const { sessionId, attemptId, contract } = work
+  const { sessionId, attemptId, contract, slow } = work
   const { date, time, name, phone, request_id: requestKey } = args as { date: string; time: string; name: string; phone?: string; request_id?: string }
-  const id = `bk_${randomBytes(4).toString('hex')}`
+  const id = `bk_${randomBytes(6).toString('hex')}`
   try {
-    return await bookingDb().$transaction(
+    return await (slow ? slowDb() : callDb()).$transaction(
       async (tx) => {
         // Read committed: an earlier booking that is still being saved is invisible to this check.
         if (contract === 'checks_first' && (await tx.booking.count({ where: { sessionId, date, time, cancelledAt: null } })) > 0) return taken
@@ -46,32 +54,45 @@ async function book(work: Work, args: Args, { rollback, commitDelayMs = 0 }: Dis
     )
   } catch (error) {
     if (error instanceof RolledBack) return { outcome: 'not_saved', reply: refusal('server_error', 'The calendar failed. Nothing was saved.'), status: 500 }
-    if (!isUniqueViolation(error)) throw error
-    if (contract === 'unique_slot') return taken
-    const first = await db().booking.findFirstOrThrow({ where: { sessionId, requestKey } })
-    if (first.date !== date || first.time !== time || first.name !== name) {
-      return { outcome: 'key_reused', reply: refusal('key_reused', 'That request ID was already used for a different booking.'), status: 409 }
-    }
-    return { outcome: 'already_saved', reply: { ok: true, booking: publicView(first), repeated: true }, status: 200, bookingId: first.id }
+    // Only these two rules mean "you've booked this already". Anything else is a fault of ours, and must not look like one.
+    const rule = brokenRule(error)
+    if (rule === SLOT_RULE) return taken
+    if (rule === KEY_RULE && requestKey) return repeated(sessionId, requestKey, { date, time, name, phone })
+    throw error
   }
 }
 
+/** The request ID was used before. What it made then and whether that still stands are two different things. */
+async function repeated(sessionId: string, requestKey: string, asked: Parameters<typeof sameRequest>[1]): Promise<Result> {
+  const first = await callDb().booking.findFirstOrThrow({ where: { sessionId, requestKey } })
+  if (!sameRequest(first, asked)) {
+    return { outcome: 'key_reused', reply: refusal('key_reused', 'That request ID was already used for a different booking. Nothing new was saved.'), status: 409 }
+  }
+  if (first.cancelledAt) {
+    const message = `That request made booking ${first.id}, which has been cancelled since. Nothing is booked now. To book again, use a new request ID.`
+    return { outcome: 'already_cancelled', reply: { ...refusal('already_cancelled', message), booking: publicView(first) }, status: 409, bookingId: first.id }
+  }
+  return { outcome: 'already_saved', reply: { ok: true, booking: publicView(first), repeated: true }, status: 200, bookingId: first.id }
+}
+
 async function checkSlots({ sessionId, timezone }: Work, date: string): Promise<Result> {
-  const booked = await db().booking.findMany({ where: { sessionId, date, cancelledAt: null }, select: { time: true } })
+  const booked = await callDb().booking.findMany({ where: { sessionId, date, cancelledAt: null }, select: { time: true } })
   const busy = new Set(booked.map((b) => b.time))
   return { outcome: 'read', reply: { ok: true, date, timezone, free: OPEN_TIMES.filter((t) => !busy.has(t)) }, status: 200 }
 }
 
 async function findBooking({ sessionId }: Work, { name, phone }: Args): Promise<Result> {
-  const active = await db().booking.findMany({ where: { sessionId, cancelledAt: null }, orderBy: { insertedAt: 'asc' } })
-  const found = active.filter(
-    (b) => (phone && b.phone && digits(phone) === digits(b.phone)) || (name && b.name.toLowerCase() === name.toLowerCase()),
-  )
-  return { outcome: 'read', reply: { ok: true, bookings: found.map(publicView) }, status: 200 }
+  const active = await callDb().booking.findMany({ where: { sessionId, cancelledAt: null }, orderBy: { insertedAt: 'asc' } })
+  const found = active.filter((b) => finds({ name, phone }, b))
+  const halfRight = found.length === 0 && name && phone && active.some((b) => finds({ name }, b) || finds({ phone }, b))
+  return {
+    outcome: 'read', status: 200,
+    reply: { ok: true, bookings: found.map(publicView), ...(halfRight ? { note: 'No booking has both that name and that phone number. One of them matches. Check the details.' } : {}) },
+  }
 }
 
 async function cancel({ sessionId }: Work, id: string): Promise<Result> {
-  const { count } = await db().booking.updateMany({
+  const { count } = await callDb().booking.updateMany({
     where: { id, sessionId, cancelledAt: null },
     data: { cancelledAt: new Date(), slotLock: null },
   })
@@ -81,7 +102,14 @@ async function cancel({ sessionId }: Work, id: string): Promise<Result> {
 }
 
 class RolledBack extends Error {}
-const refusal = (error: string, message: string): Reply => ({ ok: false, error, message })
+const refusal = (error: string, message: string) => ({ ok: false, error, message }) as const
 const taken: Result = { outcome: 'slot_taken', reply: refusal('slot_taken', 'That slot is already booked. Nothing new was saved.'), status: 409 }
-const publicView = ({ id, date, time, name, phone }: Booking) => ({ id, date, time, name, ...(phone ? { phone } : {}) })
-const isUniqueViolation = (error: unknown): error is Prisma.PrismaClientKnownRequestError => (error as { code?: string })?.code === 'P2002'
+const publicView = ({ id, date, time, name, phone, cancelledAt }: Booking) => ({ id, status: cancelledAt ? 'cancelled' : 'active', date, time, name, ...(phone ? { phone } : {}) })
+
+const SLOT_RULE = 'Booking_sessionId_slotLock_key'
+const KEY_RULE = 'Booking_sessionId_requestKey_key'
+/** Which unique rule Postgres says was broken. `tests/db/backend.test.ts` breaks each one to check this still finds it. */
+export function brokenRule(error: unknown): string | undefined {
+  const { code, meta } = error as { code?: string; meta?: { driverAdapterError?: { cause?: { constraint?: { index?: string } } } } }
+  return code === 'P2002' ? meta?.driverAdapterError?.cause?.constraint?.index : undefined
+}

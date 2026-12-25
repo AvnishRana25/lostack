@@ -13,14 +13,17 @@
     "start": "next start -p 3100",
     "db:up": "docker compose up -d --wait",
     "db:migrate": "prisma migrate deploy",
+    "db:drift": "prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code",
     "test": "vitest run",
     "test:e2e": "next build && playwright test",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "check": "pnpm typecheck && vitest run --coverage && next build",
+    "lostack": "tsx cli/main.ts",
     "record": "tsx scripts/record.ts",
     "postinstall": "prisma generate",
     "smoke": "tsx scripts/smoke.ts",
     "retell": "tsx scripts/retell-live.ts",
+    "vapi": "tsx scripts/vapi-live.ts",
     "evidence:break": "tsx scripts/evidence/break.ts",
     "evidence:stress": "tsx scripts/evidence/stress.ts"
   },
@@ -43,7 +46,8 @@
     "railway": "3.26.0",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "yaml": "2.9.1"
   },
   "packageManager": "pnpm@12.30.1"
 }

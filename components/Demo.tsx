@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import { runSample, SAMPLES, type Sample } from '@/lib/agents'
-import { WORD } from '@/lib/describe'
+import { resultWord } from '@/lib/describe'
 import { CONTRACT, SAMPLE_TIMEOUT_MS, SCENARIO } from '@/lib/scenarios'
 import type { SessionView } from '@/lib/store'
 import { CONTRACTS, SCENARIOS, type Contract, type Intent, type Scenario } from '@/lib/types'
@@ -77,7 +77,7 @@ function Run({ sample, view, live }: { sample: Sample; view?: SessionView; live:
         <h2>{name}</h2>
         <p>{does}</p>
         <p className={styles.verdict} aria-live="polite">
-          {result && <><span className={styles[result.overall]}>{WORD[result.overall]}.</span> {result.headline}{result.owner === 'backend' && ' Only the backend can prevent it.'}</>}
+          {result && <><span className={styles[result.overall]}>{resultWord(result)}.</span> {result.headline}{result.causes[0]?.who === 'backend' && ' It checked first, so this one is mostly down to the backend.'}</>}
           {result && live && <Link href={`/r/${view!.slug}`}>Full report</Link>}
         </p>
       </div>
@@ -93,18 +93,18 @@ const EMPTY = { attempts: [], bookings: [], said: { label: null, source: null, w
 /** Starts a session, lets the scripted agent loose on it, and reports each change until the last save has settled. */
 async function runOne(sample: Sample, scenario: Scenario, contract: Contract, onChange: (view: SessionView) => void) {
   const created = await fetch('/api/sessions', { method: 'POST', body: JSON.stringify({ scenario, contract, origin: `sample_${sample}` }) })
-  const body = (await created.json()) as { token: string; intent: Intent; error?: string }
+  const body = (await created.json()) as { token: string; key: string; intent: Intent; error?: string }
   if (!created.ok) throw new Error(body.error ?? 'The run could not start.')
-  const { token, intent } = body
+  const { token, key, intent } = body
   const look = async () => {
-    const view = (await (await fetch(`/api/sessions/${token}`)).json()) as SessionView
+    const view = (await (await fetch(`/api/sessions/${key}`)).json()) as SessionView
     onChange(view)
     return view
   }
   const timer = setInterval(() => void look().catch(() => undefined), POLL_MS)
   try {
     const { said, words } = await runSample(sample, { base: location.origin, token, intent, timeoutMs: SAMPLE_TIMEOUT_MS })
-    await fetch(`/api/sessions/${token}`, { method: 'POST', body: JSON.stringify({ finish: said, words }) })
+    await fetch(`/api/sessions/${key}`, { method: 'POST', body: JSON.stringify({ finish: said, words }) })
     while ((await look()).verdict.overall === 'settling') await new Promise((r) => setTimeout(r, POLL_MS))
   } finally {
     clearInterval(timer)

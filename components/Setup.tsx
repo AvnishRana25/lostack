@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { AGENT_TIMEOUT_SECONDS } from '@/lib/scenarios'
+import { SECRET_HEADER } from '@/lib/secret'
 import type { SetupTool } from '@/lib/setup'
 import { Copy } from './Copy'
 import styles from './Setup.module.css'
@@ -9,7 +10,7 @@ import styles from './Setup.module.css'
 const PLATFORMS = ['Retell', 'Vapi', 'Other'] as const
 type Platform = (typeof PLATFORMS)[number]
 
-export function Setup({ tools, curl }: { tools: SetupTool[]; curl: string }) {
+export function Setup({ tools, curl, callKey }: { tools: SetupTool[]; curl: string; callKey: string | null }) {
   const [platform, setPlatform] = useState<Platform>('Retell')
   return (
     <div className={styles.setup}>
@@ -23,6 +24,7 @@ export function Setup({ tools, curl }: { tools: SetupTool[]; curl: string }) {
         ))}
       </fieldset>
       <Steps platform={platform} curl={curl} />
+      {callKey && platform !== 'Vapi' && <Field label={`Header for every action: ${SECRET_HEADER}`} value={callKey} />}
       {tools.map((tool) => (
         <details key={tool.name} className={styles.tool} open={tool.name === 'book'}>
           <summary><span><code>{tool.name}</code><span>{tool.description}</span></span></summary>
@@ -54,7 +56,7 @@ function Steps({ platform, curl }: { platform: Platform; curl: string }) {
     )
   }
   if (platform === 'Vapi') {
-    return <p>Create a tool from each definition below and add it to your assistant. The timeout is already set to {AGENT_TIMEOUT_SECONDS} seconds. <em>Built from Vapi’s docs. Not yet run against a live Vapi assistant.</em></p>
+    return <p>Create a tool from each definition below and add it to your assistant. The timeout is already set to {AGENT_TIMEOUT_SECONDS} seconds. Vapi’s own <strong>Test</strong> button sends a plain request from your browser, so use a chat or a call to check the real thing. <em>Built from Vapi’s docs. Not yet run against a live Vapi assistant.</em></p>
   }
   return (
     <>

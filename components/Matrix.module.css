@@ -13,3 +13,6 @@
 .matrix button[aria-pressed='true'] { background: var(--yellow); }
 .pass { color: var(--green); }
 .fail { color: var(--red); }
+.backends { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1.25rem clamp(1.25rem, 3vw, 2.5rem); margin-top: 1rem; }
+.backends dt { font-weight: 600; }
+.backends dd { font-size: 0.9688rem; }

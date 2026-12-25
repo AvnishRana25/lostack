@@ -24,20 +24,22 @@ const PREDICTED: [Scenario, Contract, Record<Sample, 'pass' | 'fail'>][] = [
   ['slow_save', 'unique_slot', { hasty: 'fail', careful: 'pass' }],
 ]
 
+const BURSTS = 80
+
 async function api<T>(path: string, body?: object): Promise<T> {
   const response = await fetch(base + path, body && { method: 'POST', body: JSON.stringify(body) })
   if (!response.ok) throw new Error(`${path} answered ${response.status}. Is LOSTACK_NO_LIMITS=1 set on the server?`)
   return (await response.json()) as T
 }
 const start = (scenario: Scenario, contract: Contract, sample: Sample = 'hasty') =>
-  api<{ token: string; intent: SessionView['intent'] }>('/api/sessions', { scenario, contract, origin: `sample_${sample}` })
+  api<{ token: string; key: string; intent: SessionView['intent'] }>('/api/sessions', { scenario, contract, origin: `sample_${sample}` })
 
 async function runOnce(through: string, scenario: Scenario, contract: Contract, sample: Sample): Promise<SessionView> {
-  const { token, intent } = await start(scenario, contract, sample)
+  const { token, key, intent } = await start(scenario, contract, sample)
   const { said, words } = await runSample(sample, { base: through, token, intent, timeoutMs: SAMPLE_TIMEOUT_MS })
-  await api(`/api/sessions/${token}`, { finish: said, words })
+  await api(`/api/sessions/${key}`, { finish: said, words })
   for (;;) {
-    const view = await api<SessionView>(`/api/sessions/${token}`)
+    const view = await api<SessionView>(`/api/sessions/${key}`)
     if (view.verdict.overall !== 'settling') return view
   }
 }
@@ -90,12 +92,14 @@ async function main() {
   took.sort((a, b) => a - b)
   console.log(`40 bookings, one at a time: median ${took[19]!.toFixed(1)} ms, 95th percentile ${took[37]!.toFixed(1)} ms`)
 
-  const saved = await Promise.all(Array.from({ length: 12 }, async () => {
+  // One burst after another, so that they race inside a burst and not against each other. A dozen isn't enough to compare two versions.
+  const saved: number[] = []
+  for (let i = 0; i < BURSTS; i++) {
     const burst = await start('none', 'checks_first')
     await Promise.allSettled(Array.from({ length: 5 }, () => book(burst)))
-    return (await api<SessionView>(`/api/sessions/${burst.token}`)).bookings.length
-  }))
-  console.log(`Five at once on "Checks first": duplicated in ${saved.filter((n) => n > 1).length} of 12 bursts`)
+    saved.push((await api<SessionView>(`/api/sessions/${burst.key}`)).bookings.length)
+  }
+  console.log(`Five at once on "Checks first": duplicated in ${saved.filter((n) => n > 1).length} of ${BURSTS} bursts, ${(saved.reduce((a, b) => a + b, 0) / BURSTS).toFixed(1)} saved on average`)
   process.exitCode = different.length + wrong.length ? 1 : 0
 }
 void main()

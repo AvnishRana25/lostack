@@ -1,0 +1,4 @@
+.manage { padding: 1.1rem 1.25rem 1.25rem; background: var(--sheet); border-radius: var(--radius); }
+.manage p { max-width: 68ch; }
+.buttons { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.delete { background: var(--red); }

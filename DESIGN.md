@@ -5,7 +5,7 @@ A **graphic railway timetable**. Each track is a station (caller, agent, calenda
 
 Order and overlap are exact. Long waits are shortened, and the page says so.
 
-The same chart is the landing page demo, the live test and the report. It always draws recorded events. Never use it as decoration.
+The same chart is the landing page demo, the live test, the report and the Retell study. In a report its requests carry the numbers the tables use. It always draws recorded events. Never use it as decoration.
 
 ## Colour
 German stations print departures on yellow and arrivals on white. Yellow is for what was sent. White is for what is known.
@@ -20,7 +20,7 @@ German stations print departures on yellow and arrivals on white. Yellow is for 
 | `--red` | `#B3112A` | Lost, late, refused, fail |
 
 - Blue, green and red always carry those meanings. Never use them for decoration.
-- Colour is never the only signal. Lines have labels and results start with "Pass." or "Fail."
+- Colour is never the only signal. Lines have labels, and results start with a word: "Pass.", "Safe.", "Fail.", "Can't say." or "Not tested."
 - Every text pair is at least 4.5:1, including on yellow.
 
 ## Type

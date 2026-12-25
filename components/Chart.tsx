@@ -7,6 +7,8 @@ type Props = {
   summary: string
   /** Draw the lines one after another. Off for live tests, where they arrive one at a time anyway. */
   replay?: boolean
+  /** Number the requests, to match a table beside it. */
+  numbered?: boolean
 }
 
 /** Pixels, so bars can stack below the last track without moving the tracks. */
@@ -22,8 +24,8 @@ const middle = ({ from, to }: Line, axis: 't' | 's') => (from[axis] + to[axis]) 
 const pct = (n: number) => `${Number(n.toFixed(3))}%`
 
 /** A graphic timetable: each message is a line crossing time between tracks. */
-export function Chart({ run, summary, replay = false }: Props) {
-  const layout = layoutChart(run)
+export function Chart({ run, summary, replay = false, numbered = false }: Props) {
+  const layout = layoutChart(run, numbered)
   return (
     <figure className={`${styles.chart} ${replay ? styles.replay : ''}`} role="img" aria-label={summary}>
       <Wide layout={layout} />

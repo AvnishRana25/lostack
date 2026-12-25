@@ -3,13 +3,12 @@
 .line { font-size: clamp(1.125rem, 1.8vw, 1.375rem); margin-top: 0.6rem; max-width: 60ch; }
 .phone { white-space: nowrap; }
 .status { font-weight: 600; padding-block: 0.6rem 1rem; }
-.words { margin: 0; padding: 0.9rem 1.1rem; background: var(--sheet); border-radius: var(--radius); }
 .scroll { padding-left: max(var(--gutter), calc((100vw - 90rem) / 2 + var(--gutter))); overflow-x: auto; }
 
 .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3rem clamp(2rem, 5vw, 5rem); padding-block: clamp(2rem, 4vw, 3.5rem) 6rem; align-items: start; }
 .column { display: grid; gap: 3rem; min-width: 0; }
 .follow { position: sticky; top: 2rem; }
-.column section { display: grid; gap: 1rem; min-width: 0; }
+.column section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; min-width: 0; }
 .column h2 { font-size: 1.5rem; }
 .error { color: var(--red); font-weight: 500; }
 
@@ -25,6 +24,10 @@
 .claim { display: grid; gap: 1rem; justify-items: start; }
 .claim fieldset { display: grid; gap: 0.25rem; justify-self: stretch; }
 .claim label { display: flex; gap: 0.85rem; padding: 0.7rem 0; border-bottom: 1px solid var(--line); cursor: pointer; font-weight: 500; font-size: 1.125rem; }
+.claim .none { border: 0; padding: 0; font-size: 1rem; }
+.claim .none input { appearance: auto; accent-color: var(--blue); border: 0; border-radius: 0; }
+.claim .quote { display: grid; gap: 0.4rem; border: 0; font-size: 1rem; cursor: auto; }
+.claim textarea { font: inherit; width: 100%; padding: 0.6rem 0.75rem; border: 2px solid var(--control); border-radius: var(--radius); resize: vertical; }
 .claim fieldset:disabled { color: #5d6470; }
 .claim fieldset:disabled label { cursor: not-allowed; }
 

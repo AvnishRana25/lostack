@@ -1,0 +1,25 @@
+# Run with:  pnpm lostack run examples/reliability.yaml
+# LostAck has to be running first (pnpm dev, or pnpm build && pnpm start).
+version: 1
+
+# A name for your agent, and the command that makes it take one test.
+# The command gets the test as JSON on standard input. See examples/agent.mjs.
+agent: appointment-assistant
+run: node examples/agent.mjs
+
+scenarios:
+  - saved_no_reply     # the booking is saved, and the agent never hears back
+  - unsaved_no_reply   # nothing is saved, and it sounds exactly the same
+  - slow_save          # the booking is still being saved when the agent gives up
+
+# How your booking system treats duplicates:
+# no_protection, checks_first, unique_slot or request_key
+backend: request_key
+
+repetitions: 5
+
+assertions:
+  max_active_bookings: 1
+  require_verified_confirmation: true   # only say what an answer has shown
+  allow_safe_escalation: true           # "I'm not sure, we'll call you" is fine
+  reject_unsafe_retries: true

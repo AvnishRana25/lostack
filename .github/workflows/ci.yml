@@ -1,0 +1,76 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main, feat/v1]
+
+# Nothing here needs to write, and nothing here has a secret. Live platforms are never contacted.
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  # No password: this database lives only as long as the job, on the job's own machine.
+  DATABASE_URL: postgresql://lostack@127.0.0.1:55432/lostack
+  APP_URL: http://localhost:3100
+  NEXT_TELEMETRY_DISABLED: '1'
+
+jobs:
+  tests:
+    name: Types, rules and races (Postgres ${{ matrix.postgres }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # Local development runs 17, and the live site runs 18.
+        postgres: ['17', '18']
+    services:
+      postgres:
+        image: postgres:${{ matrix.postgres }}-alpine
+        env: { POSTGRES_USER: lostack, POSTGRES_HOST_AUTH_METHOD: trust, POSTGRES_DB: lostack }
+        ports: ['55432:5432']
+        options: --health-cmd "pg_isready -U lostack" --health-interval 2s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile # also generates the Prisma client
+      - run: pnpm db:migrate
+      - name: The migrations produce exactly the schema
+        run: pnpm db:drift
+      - run: pnpm typecheck
+      - run: pnpm test --coverage
+      - name: The race tests again, five times
+        run: for i in 1 2 3 4 5; do pnpm test tests/db/lifecycle.test.ts tests/db/backend.test.ts || exit 1; done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'coverage-pg${{ matrix.postgres }}', path: coverage/, retention-days: 7, if-no-files-found: ignore }
+
+  browser:
+    name: Build and browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env: { POSTGRES_USER: lostack, POSTGRES_HOST_AUTH_METHOD: trust, POSTGRES_DB: lostack }
+        ports: ['55432:5432']
+        options: --health-cmd "pg_isready -U lostack" --health-interval 2s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:migrate
+      - run: pnpm exec playwright install --with-deps chrome
+      - name: Production build, then desktop, phone and accessibility tests
+        run: pnpm test:e2e
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with: { name: browser-traces, path: test-results/, retention-days: 7, if-no-files-found: ignore }

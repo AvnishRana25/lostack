@@ -23,7 +23,7 @@ Checked on 25 December 2026, from vendors' docs and project READMEs. No product 
 | Result from saved records | Tool check reads the transcript | Not mentioned | Not mentioned | Documented | From HTTP evidence | Built |
 | Customer's own agent | Documented | Documented | Documented | Its own agents | No agent involved | Built. **43 live Retell chats.** Not run on Vapi |
 | Different backend rules | Not mentioned | Not mentioned | Not mentioned | One | Tests yours | Built, four |
-| Repeatable regression runs | Documented | Documented | Documented | Documented | Documented | Manual |
+| Repeatable regression runs | Documented | Documented | Documented | Documented | Documented | Built, new. Only used with scripted agents |
 
 **Also relevant**
 - [FaultLine](https://github.com/geo-sunil-555/FaultLine): a proxy that loses replies in payment flows.
@@ -44,13 +44,18 @@ Cekura could add most of this. As a subscription the difference is **weak**. As 
 - Timeout 1 to 600 seconds, default 120. `max_retry` 0 to 5, default 0. Any failure is retried, with backoff, and only the last result reaches the agent.
 - The normal body has `name`, `args` and `call`, including the call ID, and `transcript_with_tool_calls`, whose last entry is the current call with its `tool_call_id`.
 - "Payload: args only" removes all of those IDs, so we ask for it to be off.
-- Requests are signed with the customer's own API key, so a hosted LostAck can't verify them without holding that key. Long random links are used instead.
+- Requests are signed (HMAC-SHA256 of the raw body and a timestamp) with the customer's own API key, so a hosted LostAck can't verify them without holding that key. Long random links are used instead, plus an optional secret header, which Retell lets you set on each function.
 - It won't call localhost. A live run needs a public address.
 
 **Vapi**
 - Requests arrive as `message.toolCallList[]`, each with an ID. Several can come in one request.
 - [Any reply that isn't HTTP 200 is ignored](https://docs.vapi.ai/tools/custom-tools.md), so refusals are sent as a 200 with an error string.
-- Default timeout is 20 seconds. API Request tools don't retry after an error or timeout, even with a backoff plan set.
+- [Each call in a message](https://docs.vapi.ai/tools/custom-tools.md) has its own `function.name` and ID, and every ID needs a result. LostAck handles each by its name. Whether Vapi ever puts functions with *different addresses* into one message isn't documented, and hasn't been seen.
+- Default timeout is 20 seconds, from 1 to 300. With static IP addresses on, it is [never more than 10](https://docs.vapi.ai/server-url/events.md).
+- Function tools don't retry by default. A `backoffPlan` turns retries on, also after a timeout. API Request tools never retry.
+- Other events, such as status updates, can arrive at the same address. They get an empty 200 and aren't counted.
+- The dashboard's **Test** button sends the bare arguments from your browser, not the real message. So it proves little about a real call.
+- Fixed headers can be set on a tool's server, so the optional secret header works here too.
 
 ## Seen in 43 live Retell chats, 25 December 2026
 - Every request carried a tool-call ID and a chat ID, where the code expected them.

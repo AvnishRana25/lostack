@@ -1,5 +1,4 @@
 import { describe as group, expect, test } from 'vitest'
-import { maskPhone } from '@/lib/actions'
 import { layoutChart, type ChartInput } from '@/lib/chart'
 import { clockText, describe, slotText, zoneText } from '@/lib/describe'
 import { isTimezone, newIntent } from '@/lib/intent'
@@ -10,7 +9,7 @@ import { INTENT } from '../helpers'
 const T0 = Date.parse('2027-01-12T09:00:00.000Z')
 const ms = (n: number) => new Date(T0 + n).toISOString()
 const book = (id: string, change: Partial<AttemptRow>): AttemptRow => ({
-  id, tool: 'book', platform: 'http', toolCallId: null, conversationId: null, args: { date: INTENT.date, time: '10:00', name: 'Priya Nair' },
+  id, tool: 'book', platform: 'http', toolCallId: null, conversationId: null, authenticated: false, args: { date: INTENT.date, time: '10:00', name: 'Priya Nair' },
   receivedAt: ms(0), settledAt: ms(5), outcome: 'saved', reply: { ok: true }, status: 200, bookingId: id, answeredAt: null, abandonedAt: null, movedOnAt: null, faulted: false, ...change,
 })
 const row = (id: string, change: Partial<BookingRow> = {}): BookingRow => ({ id, attemptId: id, name: 'Priya Nair', phone: null, date: INTENT.date, time: '10:00', insertedAt: ms(1), cancelledAt: null, ...change })
@@ -36,6 +35,12 @@ group('the chart', () => {
     expect(line('a-reply').to.s).toBeGreaterThan(1)
     expect(slow.ticks.find((t) => t.tone === 'gave_up')!.t).toBeLessThan(line('b-ask').to.t)
   })
+  test('requests are numbered only where a table uses the numbers', () => {
+    const run = { intent: INTENT, said: { label: null, source: null, words: null }, bookings: [], attempts: [book('look', { tool: 'find_booking', receivedAt: ms(0), answeredAt: ms(6) }), book('b', { receivedAt: ms(710), answeredAt: ms(716) })] }
+    const labels = (numbered: boolean) => layoutChart(run, numbered).ticks.map((t) => t.label)
+    expect(labels(false)).toEqual(['0.7 s'])
+    expect(labels(true)).toEqual(['#1', '#2 at 0.7 s'])
+  })
   test('two rows are two bars, whatever the requests say', () => {
     expect(slow.lanes).toBe(2)
     expect(chart({ attempts: [book('a', { answeredAt: ms(6) })], bookings: [row('a'), row('ghost')] }).lanes).toBe(2)
@@ -56,6 +61,8 @@ group('describing requests', () => {
     ['running', { settledAt: null, outcome: null }, 'Still working on it.', 'Waiting.'],
     ['same ID', { outcome: 'already_saved', answeredAt: ms(6) }, 'Recognised the request ID. Saved nothing new.', 'The answer.'],
     ['looked up', { tool: 'find_booking', outcome: 'read', reply: { ok: true, bookings: [{}] }, answeredAt: ms(6) }, 'Found 1.', 'The answer.'],
+    ['no such time', { outcome: 'not_offered', status: 422, answeredAt: ms(6) }, 'Refused: it has no appointment at that time.', 'The answer.'],
+    ['ours', { outcome: 'lostack_error', status: 503, answeredAt: ms(6) }, 'LostAck failed here. This wasn’t part of the test.', 'The answer.'],
   ])('%s', (_, change, did, got) => expect(describe(book('a', change))).toMatchObject({ did, got }))
 
   test('times and slots', () => {
@@ -82,12 +89,8 @@ group('starting a test', () => {
     expect(tool!.schema).toContain('request_id')
     expect(JSON.stringify(toolSchema('book', 'checks_first'))).not.toContain('request_id')
     expect(curlExample('https://example.test', 'tok', INTENT)).toContain('-m 5')
-  })
-})
-
-group('safeguards', () => {
-  test('phone numbers', () => {
-    expect(maskPhone('(202) 555-0142', INTENT.phone)).toBe(INTENT.phone)
-    expect(maskPhone('+44 7700 900123', INTENT.phone)).toBe('••••••••••23')
+    // Every line but the last ends in exactly one backslash, or pasting it breaks.
+    for (const line of curlExample('https://example.test', 'tok', INTENT, 'secret').split('\n').slice(0, -1)) expect(line).toMatch(/[^\\]\\$/)
+    expect(JSON.parse(setupTools('https://example.test', 'tok', 'no_protection', 'secret')[0]!.vapi).server.headers).toEqual({ 'X-LostAck-Key': 'secret' })
   })
 })

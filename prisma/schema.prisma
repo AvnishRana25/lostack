@@ -10,10 +10,23 @@ datasource db {
 /// One conversation with one agent, and the single booking it was meant to make.
 model Session {
   id            String    @id @default(uuid())
-  /// Secret. Lets an agent call the calendar for this session, for one day.
+  /// Secret. Lets an agent call the calendar for this session, for one day. It can't read, finish or delete the test.
   token         String    @unique
-  /// Public. Opens the report and nothing else.
+  /// Secret. Opens and manages the test. It never goes into an agent's settings.
+  /// Empty only for tests started by a version that had one secret for everything. Those use their token.
+  ownerKey      String?   @unique
+  /// Opens the shared report and nothing else. Replaced when sharing stops, so an old link stays dead.
   slug          String    @unique
+  /// What the shared report shows: `redacted`, `full` or `off`.
+  sharing       String    @default("redacted")
+  /// How long this agent says it waits for an answer. Empty means the 5 seconds our instructions ask for.
+  timeoutMs     Int?
+  /// Optional second secret, which every call has to carry in a header.
+  callKey       String?
+  /// While this is on, calls only prove that they can arrive. Nothing is booked or judged.
+  probing       Boolean   @default(false)
+  /// Which actions have proved it, when, and how.
+  connections   Json      @default("{}")
   origin        String
   scenario      String
   delivery      String
@@ -25,13 +38,20 @@ model Session {
   slotTime      String
   timezone      String
   /// The request that receives the failure. Claimed once, atomically.
-  faultedBy     String?   @unique
+  faultedBy     String?
   /// What the agent told the caller, and how we know.
   said          String?
   saidSource    String?
   saidWords     String?
   createdAt     DateTime  @default(now())
+  /// Calls let in so far. Counted on this row, so that letting one in and closing the test can't overlap.
+  used          Int       @default(0)
+  /// Closed: no more calls are let in. Ones already inside may still be finishing.
   finishedAt    DateTime?
+  /// Every call has ended, and the result below is final.
+  finalisedAt   DateTime?
+  /// The evidence and the verdict as they were at that moment, with the verifier's version. Written once.
+  report        Json?
   attempts      Attempt[]
   bookings      Booking[]
 
@@ -49,6 +69,8 @@ model Attempt {
   /// The platform's ID for this tool call. Two IDs can mean one intention, so it is never a business key.
   toolCallId     String?
   conversationId String?
+  /// It carried the secret header. Without this we only know it had the right shape.
+  authenticated  Boolean   @default(false)
   tool           String
   args           Json
   receivedAt     DateTime

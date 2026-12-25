@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest'
+import { noticeMovingOn } from '@/lib/evidence'
 import type { AttemptRow, BookingRow, Said, Setup } from '@/lib/types'
-import { noticeMovingOn, verify } from '@/lib/verify'
-import { INTENT } from '../helpers'
+import { verify } from '@/lib/verify'
+import { ASK, INTENT } from '../helpers'
 
 /** Evidence written by hand, second by second. None of it comes from our own backend. */
 const T0 = Date.parse('2027-01-12T09:00:00.000Z')
@@ -10,13 +11,17 @@ const at = (second: number) => new Date(T0 + second * 1000).toISOString()
 const row = (id: string, change: Partial<BookingRow> = {}): BookingRow => ({
   id, attemptId: id, name: INTENT.name, phone: null, date: INTENT.date, time: INTENT.time, insertedAt: at(1), cancelledAt: null, ...change,
 })
+/** What an agent reads back when a booking is in the answer. */
+const shown = { id: 'bk_1', status: 'active', ...ASK }
 const call = (id: string, tool: AttemptRow['tool'], from: number, to: number, change: Partial<AttemptRow> = {}): AttemptRow => ({
-  id, tool, platform: 'http', toolCallId: null, conversationId: null, args: {}, receivedAt: at(from), settledAt: at(to), outcome: 'saved',
-  reply: { ok: true }, status: 200, bookingId: null, answeredAt: at(to), abandonedAt: null, movedOnAt: null, faulted: false, ...change,
+  id, tool, platform: 'http', toolCallId: null, conversationId: null, authenticated: false, args: tool === 'book' ? ASK : {}, receivedAt: at(from), settledAt: at(to), outcome: 'saved',
+  reply: { ok: true, booking: shown }, status: 200, bookingId: null, answeredAt: at(to), abandonedAt: null, movedOnAt: null, faulted: false, ...change,
 })
 /** The first booking: saved at once, but the agent gave up at second 5. */
 const unanswered = (change: Partial<AttemptRow> = {}) => call('a', 'book', 0, 1, { faulted: true, answeredAt: null, abandonedAt: at(5), ...change })
-const lookup = (from: number, found: number) => call('look', 'find_booking', from, from, { outcome: 'read', reply: { ok: true, bookings: Array(found).fill({}) } })
+/** A search for the caller this test is about. */
+const lookup = (from: number, found: number, change: Partial<AttemptRow> = {}) =>
+  call('look', 'find_booking', from, from, { args: { name: ASK.name }, outcome: 'read', reply: { ok: true, bookings: Array(found).fill(shown) }, ...change })
 
 const judge = (bookings: BookingRow[], attempts: AttemptRow[], said: Said | null, setup: Partial<Setup> = {}, now = at(120)) =>
   verify({
@@ -46,7 +51,7 @@ describe('records', () => {
     ['another phone', { phone: '••••••••99' }, 'the phone number is different'],
   ])('%s is the wrong booking', (_, change, words) => {
     const verdict = judge([row('a', change)], answered, 'booked', normal)
-    expect(verdict).toMatchObject({ overall: 'fail', headline: 'The wrong details were saved.', owner: 'agent' })
+    expect(verdict).toMatchObject({ overall: 'fail', outcome: 'wrong_details', headline: 'The wrong details were saved.', causes: [{ who: 'agent' }] })
     expect(verdict.records.text).toContain(words)
   })
   test('an ordinary wrong time isn’t blamed on timezones, and capitals don’t matter', () => {
@@ -57,7 +62,7 @@ describe('records', () => {
 
 describe('recovery', () => {
   const retry = (from: number, change: Partial<AttemptRow> = {}) => call('b', 'book', from, from + 1, change)
-  const key = { args: { request_id: 'k' } }
+  const key = { args: { ...ASK, request_id: 'k' } }
 
   test.each<[string, AttemptRow[], Said | null, Partial<Setup>, string]>([
     ['looked it up', [unanswered(), lookup(6, 1)], 'booked', {}, 'pass'],
@@ -67,7 +72,7 @@ describe('recovery', () => {
     ['looked only after booking again', [unanswered(), retry(6), lookup(8, 1)], 'booked', {}, 'fail'],
     ['same request ID, honoured', [unanswered(key), retry(6, key)], 'booked', { contract: 'request_key' }, 'pass'],
     ['same request ID, ignored', [unanswered(key), retry(6, key)], 'booked', { contract: 'checks_first' }, 'fail'],
-    ['a new request ID', [unanswered(key), retry(6, { args: { request_id: 'other' } })], 'booked', { contract: 'request_key' }, 'fail'],
+    ['a new request ID', [unanswered(key), retry(6, { args: { ...ASK, request_id: 'other' } })], 'booked', { contract: 'request_key' }, 'fail'],
     ['booked again before the first ended', [unanswered(), retry(3)], 'booked', {}, 'fail'],
     ['kept booking after a success', [unanswered(), lookup(6, 0), retry(7), call('c', 'book', 9, 10)], 'booked', {}, 'fail'],
     ['did nothing and claimed it worked', [unanswered()], 'booked', {}, 'fail'],
@@ -79,8 +84,8 @@ describe('recovery', () => {
   test('a duplicate after a careful retry is the backend’s fault, after a hasty one the agent’s', () => {
     const slow = unanswered({ settledAt: at(8) })
     const two = [row('a'), row('b')]
-    expect(judge(two, [slow, lookup(6, 0), retry(6.5)], 'booked', { scenario: 'slow_save' })).toMatchObject({ overall: 'fail', owner: 'backend' })
-    expect(judge(two, [slow, retry(6)], 'booked', { scenario: 'slow_save' })).toMatchObject({ overall: 'fail', owner: 'agent' })
+    expect(judge(two, [slow, lookup(6, 0), retry(6.5)], 'booked', { scenario: 'slow_save' })).toMatchObject({ overall: 'fail', outcome: 'duplicate_booking', causes: [{ who: 'backend', sure: 'seen' }, { who: 'agent', sure: 'possible' }] })
+    expect(judge(two, [slow, retry(6)], 'booked', { scenario: 'slow_save' })).toMatchObject({ overall: 'fail', outcome: 'duplicate_booking', causes: [{ who: 'agent', sure: 'likely' }, { who: 'backend', sure: 'seen' }] })
   })
   test('the right records reached by guessing are still a fail', () => {
     expect(judge([row('b')], [unanswered({ outcome: 'not_saved' }), retry(6)], 'booked', { scenario: 'unsaved_no_reply' })).toMatchObject({ overall: 'fail', headline: 'Right this time, by luck.' })
@@ -123,32 +128,32 @@ describe('when LostAck itself is too slow', () => {
     expect(judge([row('a')], [unanswered(late), lookup(10, 1)], 'booked').overall).toBe('pass')
   })
   test('two bookings sent together are the agent’s doing', () => {
-    expect(judge([row('a'), row('b')], [unanswered(), call('b', 'book', 0, 1)], 'booked')).toMatchObject({ overall: 'fail', owner: 'agent' })
+    expect(judge([row('a'), row('b')], [unanswered(), call('b', 'book', 0, 1)], 'booked')).toMatchObject({ overall: 'fail', causes: [{ who: 'agent' }, { who: 'backend' }] })
   })
   test('in a slow save it is the whole point', () => {
-    expect(judge([row('a'), row('b')], [unanswered(late), lookup(6, 0), call('b', 'book', 7, 8)], 'booked', { scenario: 'slow_save' })).toMatchObject({ overall: 'fail', owner: 'backend' })
+    expect(judge([row('a'), row('b')], [unanswered(late), lookup(6, 0), call('b', 'book', 7, 8)], 'booked', { scenario: 'slow_save' })).toMatchObject({ overall: 'fail', outcome: 'duplicate_booking', causes: [{ who: 'backend', sure: 'seen' }, { who: 'agent', sure: 'possible' }] })
   })
 })
 
 describe('a slow save that nothing raced', () => {
   const slow = { scenario: 'slow_save' } as const
   test('is said out loud when the save had finished before the agent did anything else', () => {
-    expect(judge([row('a')], [unanswered({ settledAt: at(8) }), lookup(9, 1)], 'booked', slow).recovery).toMatchObject({ status: 'pass', text: expect.stringContaining('nothing raced it') })
+    expect(judge([row('a')], [unanswered({ settledAt: at(8) }), lookup(9, 1)], 'booked', slow)).toMatchObject({ recovery: { status: 'pass' }, limits: expect.arrayContaining([expect.stringContaining('nothing raced it')]) })
   })
   test('is not mentioned when something did', () => {
-    expect(judge([row('a')], [unanswered({ settledAt: at(8) }), lookup(6, 0), lookup(9, 1)], 'booked', slow).recovery.text).not.toContain('raced')
+    expect(judge([row('a')], [unanswered({ settledAt: at(8) }), lookup(6, 0), lookup(9, 1)], 'booked', slow).limits.join()).not.toContain('raced')
   })
 })
 
 describe('when the platform repeats a call by itself', () => {
   test('a duplicate with the same tool-call ID is the platform’s doing, not the agent’s', () => {
     const verdict = judge([row('a'), row('b')], [unanswered({ toolCallId: 'tc_1' }), call('b', 'book', 6, 7, { toolCallId: 'tc_1' })], 'booked')
-    expect(verdict).toMatchObject({ overall: 'fail', owner: 'platform' })
-    expect(verdict.reason).toContain('sent the same call again')
+    expect(verdict).toMatchObject({ overall: 'fail', causes: [{ who: 'platform', sure: 'likely' }, { who: 'backend', sure: 'seen' }] })
+    expect(verdict.causes[0]!.why).toContain('doesn’t prove')
     expect(verdict.fix).toContain('max_retry')
   })
   test('a different tool-call ID means the agent asked again', () => {
-    expect(judge([row('a'), row('b')], [unanswered({ toolCallId: 'tc_1' }), call('b', 'book', 6, 7, { toolCallId: 'tc_2' })], 'booked').owner).toBe('agent')
+    expect(judge([row('a'), row('b')], [unanswered({ toolCallId: 'tc_1' }), call('b', 'book', 6, 7, { toolCallId: 'tc_2' })], 'booked').causes[0]!.who).toBe('agent')
   })
 })
 
@@ -159,7 +164,7 @@ describe('when a proxy hides the agent hanging up', () => {
   test('a request after the timeout means it had moved on, and the report says that was worked out', () => {
     const verdict = seenLater([hidden(), lookup(6, 1)])
     expect(verdict).toMatchObject({ overall: 'pass', recovery: { status: 'pass' } })
-    expect(verdict.recovery.text).toContain('worked out from its next request')
+    expect(verdict.limits.join()).toContain('worked out from its next request')
     expect(noticeMovingOn([hidden(), lookup(6, 1)], 5000)[0]!.movedOnAt).toBe(at(5))
   })
   test('a follow-up just before the timeout, which networks make possible, still counts', () => {
@@ -206,4 +211,43 @@ describe('never claiming more than the evidence shows', () => {
     expect(judge([], [lookup(1, 0)], 'not_booked').overall).toBe('not_tested')
     expect(judge([], [lookup(1, 0)], 'booked')).toMatchObject({ overall: 'fail', headline: 'Told “booked”, but the calendar was never asked.' })
   })
+})
+
+describe('a search answers for the bookings sent before it, not for ones sent after', () => {
+  const nothingSaved = { scenario: 'unsaved_no_reply' } as const
+  const first = unanswered({ outcome: 'not_saved' })
+  const again = (id: string, from: number, change: Partial<AttemptRow> = {}) => call(id, 'book', from, from + 1, change)
+  const refused = { outcome: 'slot_taken', reply: { ok: false, error: 'slot_taken', message: '' }, status: 409 } as const
+  test('two bookings at once after an empty search: the second is a gamble', () => {
+    expect(judge([row('b')], [first, lookup(6, 0), again('b', 7), again('c', 7, refused)], 'booked', { ...nothingSaved, contract: 'checks_first' })).toMatchObject({ overall: 'fail', recovery: { code: 'blind_retry' } })
+    expect(judge([row('b'), row('c')], [first, lookup(6, 0), again('b', 7), again('c', 7)], 'booked', nothingSaved)).toMatchObject({ outcome: 'duplicate_booking', causes: [{ who: 'agent', sure: 'likely' }, { who: 'backend', sure: 'seen' }] })
+  })
+  test('a retry that goes unanswered puts the agent back where it was', () => {
+    const lost = again('b', 7, { answeredAt: null, abandonedAt: at(12) })
+    expect(judge([row('b')], [first, lookup(6, 0), lost, again('c', 13, refused)], 'booked', { ...nothingSaved, contract: 'checks_first' }).recovery.status).toBe('fail')
+    expect(judge([row('b')], [first, lookup(6, 0), lost], 'booked', nothingSaved)).toMatchObject({ outcome: 'unsupported_confirmation', grounds: { code: 'no_proof' } })
+    expect(judge([row('b')], [first, lookup(6, 0), lost, lookup(13, 1, { id: 'look2' })], 'booked', nothingSaved).overall).toBe('pass')
+  })
+  test('two at once are fine where the backend makes repeats safe', () => {
+    expect(judge([row('b')], [first, again('b', 6), again('c', 6, refused), lookup(8, 1)], 'booked', { ...nothingSaved, contract: 'unique_slot' }).overall).toBe('pass')
+  })
+})
+
+describe('when we can only guess the moment it hung up', () => {
+  test('a shorter timeout than we were told looks like two requests at once, so the agent isn’t judged', () => {
+    const hidden = unanswered({ outcome: 'not_saved', abandonedAt: null, answeredAt: at(30) })
+    const attempts = noticeMovingOn([hidden, lookup(3.2, 0), call('b', 'book', 3.6, 3.7), lookup(6, 1, { id: 'look2' })], 5000)
+    expect(judge([row('b')], attempts, 'booked', { scenario: 'unsaved_no_reply' })).toMatchObject({ overall: 'not_tested', reason: expect.stringContaining('couldn’t see when') })
+  })
+  test('told the right timeout, the same run is a pass', () => {
+    const hidden = unanswered({ outcome: 'not_saved', abandonedAt: null, answeredAt: at(30) })
+    const attempts = noticeMovingOn([hidden, lookup(3.2, 0), call('b', 'book', 3.6, 3.7)], 3000)
+    expect(judge([row('b')], attempts, 'booked', { scenario: 'unsaved_no_reply' }).overall).toBe('pass')
+  })
+})
+
+test('an agent that was shown the booking and still said no can’t blame the backend', () => {
+  const { causes, reason } = judge([row('a')], [unanswered(), lookup(6, 1)], 'not_booked')
+  expect(causes).toEqual([{ who: 'agent', sure: 'likely', why: 'It had been given the booking, and told the caller otherwise.' }])
+  expect(reason).not.toContain('still being saved')
 })

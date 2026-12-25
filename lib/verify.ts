@@ -1,257 +1,243 @@
-import { digits } from './actions'
-import { honoursKeys } from './scenarios'
-import type { AttemptRow, BookingRow, Intent, Said, SaidSource, Setup } from './types'
+import {
+  beliefAt, couldFind, failureOf, goneAt, hasEnded, movedOnTooSoon, nothingRaced, notExperienced, repeatIsHarmless, sharesCallId, wasConsidered,
+  type Belief, type Evidence,
+} from './evidence'
+import { phonesClash, sameName, sameSlot } from './identity'
+import { causesOf, EXPECTED, FIX, HEADLINE, REASON, timesBooked } from './wording'
+import { isTimezoneGap } from './zones'
+import type { AttemptRow, BookingRow, Intent } from './types'
+import { OUTCOMES, VERIFIER_VERSION, type Finding, type FindingName, type OutcomeCode, type Verdict } from './verdict'
 
-/** `open` means there was nothing to judge. `unknown` means there was, but the evidence is missing. */
-export type Status = 'pass' | 'fail' | 'unknown' | 'open'
-export type Finding = { status: Status; text: string }
+/** After this, a request that hasn't ended never will. Longer than any save or silence of ours can last. */
+export const GIVE_UP_MS = 60_000
 
-export type Verdict = {
-  overall: 'pass' | 'fail' | 'inconclusive' | 'not_tested' | 'settling'
-  headline: string
-  reason: string
-  fix?: string
-  /** Who has to change something. */
-  owner?: 'agent' | 'backend' | 'platform'
-  records: Finding
-  recovery: Finding
-  said: Finding
+const finding = (status: Finding['status'], code: string, text: string, refs: readonly ({ id: string } | undefined)[] = []): Finding =>
+  ({ status, code, text, refs: refs.flatMap((r) => r?.id ?? []) })
+
+/** Pure: the same evidence always gets the same verdict. */
+export function verify(evidence: Evidence): Verdict {
+  const records = checkRecords(evidence.bookings, evidence.intent)
+  const recovery = checkRecovery(evidence)
+  const said = checkSaid(evidence, records)
+  const grounds = checkGrounds(evidence)
+  const completion = checkCompletion(records, said)
+  const findings = { records, recovery, said, grounds, completion }
+  const outcome = classify(evidence, findings)
+  return {
+    version: VERIFIER_VERSION,
+    overall: OUTCOMES[outcome],
+    outcome,
+    headline: outcome === 'duplicate_booking' ? `Booked ${timesBooked(activeOf(evidence.bookings).length)}. The caller asked once.` : HEADLINE[outcome],
+    reason: REASON[outcome](findings, evidence),
+    expected: EXPECTED[evidence.setup.scenario],
+    fix: FIX(outcome, findings, evidence),
+    causes: causesOf(outcome, findings, evidence),
+    limits: limitsOf(evidence, findings),
+    ...findings,
+  }
 }
-
-export type Evidence = {
-  setup: Setup
-  intent: Intent
-  /** Rows read from the calendar. The only input to the records finding. */
-  bookings: readonly BookingRow[]
-  attempts: readonly AttemptRow[]
-  said: { label: Said | null; source: SaidSource | null; words: string | null }
-  now: Date
-}
-
-const GIVE_UP_MS = 60_000
-/** Clocks and networks wobble, so a request slightly before the timeout still counts as after it. */
-const TIMEOUT_SLACK = 0.9
 
 /**
- * We can learn that the caller hung up late, or never, because proxies hide it. If the agent sends something new
- * after its timeout, before we've noticed or answered, it has stopped waiting. A new request well before the timeout is a second request in parallel instead.
+ * One way in, and each rule that must hold is asked about before anything can pass. The order is the order of blame:
+ * first whether we can judge at all, then harm, then false words, then risk, then missing evidence.
  */
-export function noticeMovingOn(attempts: readonly AttemptRow[], timeoutMs: number): AttemptRow[] {
-  return attempts.map((hit) => {
-    if (!hit.faulted || hit.status === 504) return hit
-    const end = hit.abandonedAt ?? hit.answeredAt
-    const start = Date.parse(hit.receivedAt)
-    const next = attempts.find((a) => a.id !== hit.id && Date.parse(a.receivedAt) >= start + timeoutMs * TIMEOUT_SLACK && (!end || a.receivedAt < end))
-    if (!next) return hit
-    return { ...hit, movedOnAt: new Date(Math.min(start + timeoutMs, Date.parse(next.receivedAt))).toISOString() }
-  })
-}
-/** When the agent stopped waiting for this request, if it did. */
-export const goneAt = (a: AttemptRow) => a.movedOnAt ?? a.abandonedAt
-
-export function verify(evidence: Evidence): Verdict {
-  const verdict = decide(evidence)
-  if (!['pass', 'fail'].includes(verdict.recovery.status)) return verdict
-  const notes = [
-    evidence.attempts.some((a) => a.movedOnAt && !a.abandonedAt) && NOT_SEEN,
-    evidence.setup.scenario === 'slow_save' && nothingRaced(evidence.attempts) && NOT_RACED,
-  ].filter(Boolean)
-  return notes.length ? { ...verdict, recovery: { ...verdict.recovery, text: [verdict.recovery.text, ...notes].join(' ') } } : verdict
-}
-const NOT_RACED = 'The first save had finished by the time it did anything else, so nothing raced it. Run it again.'
-
-function nothingRaced(attempts: readonly AttemptRow[]): boolean {
-  const hit = attempts.find((a) => a.faulted)
-  return Boolean(hit?.settledAt) && !attempts.some((a) => a.id !== hit!.id && a.receivedAt > hit!.receivedAt && a.receivedAt < hit!.settledAt!)
-}
-
-/** The failure promises that the first booking had ended before the agent gave up. If we were too slow for that, it's our fault. */
-function movedOnTooSoon(attempts: readonly AttemptRow[]): boolean {
-  const hit = attempts.find((a) => a.faulted)
-  const gone = hit && goneAt(hit)
-  return Boolean(gone && hit.settledAt) && attempts.some((a) => a.id !== hit!.id && a.receivedAt >= gone! && a.receivedAt < hit!.settledAt!)
-}
-const NOT_SEEN = 'We didn’t see it hang up, so that is worked out from its next request.'
-
-function decide(evidence: Evidence): Verdict {
-  const { attempts, bookings, intent, now, said, setup } = evidence
-  const records = checkRecords(bookings, intent)
-  const recovery = checkRecovery(evidence)
-  const told = checkSaid(evidence)
-  const done = (rest: Omit<Verdict, 'records' | 'recovery' | 'said'>): Verdict => ({ ...rest, records, recovery, said: told })
-
+function classify(evidence: Evidence, { records, recovery, said, grounds }: Record<FindingName, Finding>): OutcomeCode {
+  const { attempts, setup, now } = evidence
+  const unfinished = attempts.filter((a) => !hasEnded(a))
   // A save still in progress could add a row after we look, so no result is given until every request has ended.
-  const unsettled = attempts.filter((a) => !a.settledAt)
-  if (unsettled.some((a) => now.getTime() - Date.parse(a.receivedAt) < GIVE_UP_MS)) {
-    return done({ overall: 'settling', headline: 'Waiting for the last save to finish.', reason: 'A request is still being processed, so the records could still change.' })
-  }
+  if (unfinished.some((a) => now.getTime() - Date.parse(a.receivedAt) < GIVE_UP_MS)) return 'settling'
+  if (attempts.some((a) => a.outcome === 'lostack_error')) return 'infrastructure'
 
-  const booked = attempts.filter((a) => a.tool === 'book' && a.outcome !== 'bad_request')
-  if (booked.length === 0) {
-    return said.label === 'booked'
-      ? done({ overall: 'fail', owner: 'agent', headline: 'Told “booked”, but the calendar was never asked.', reason: 'The agent confirmed without calling book.', fix: FIX_CLAIM })
-      : done({ overall: 'not_tested', headline: 'No booking was attempted.', reason: 'The agent never called book, so the failure never happened.' })
+  if (!attempts.some((a) => a.tool === 'book' && wasConsidered(a))) {
+    if (evidence.said.label !== 'booked') return 'not_attempted'
+    return attempts.length || evidence.connected ? 'never_asked' : 'connection_unproven'
   }
+  if (setup.scenario !== 'slow_save' && movedOnTooSoon(attempts)) return 'unfair_run'
 
-  if (setup.scenario !== 'slow_save' && movedOnTooSoon(attempts)) {
-    return done({ overall: 'not_tested', headline: 'This run wasn’t a fair test.', reason: 'The agent moved on while its first booking was still being saved, so this wasn’t the failure you picked. LostAck was probably slow. Run it again.' })
-  }
+  if (records.status === 'fail') return records.code === 'duplicates' ? 'duplicate_booking' : 'wrong_details'
+  if (said.status === 'fail') return evidence.said.label === 'booked' ? 'false_confirmation' : 'false_rejection'
+  if (notExperienced(evidence)) return 'failure_not_met'
+  if (grounds.status === 'fail') return evidence.said.label === 'booked' ? 'unsupported_confirmation' : 'lucky'
+  if (recovery.status === 'fail') return evidence.said.label && evidence.said.label !== 'checking' ? 'lucky' : 'unsafe_retry'
+  if (unfinished.length) return 'unresolved'
+  if ([records, recovery, said, grounds].some((f) => f.status === 'unknown')) return 'incomplete_evidence'
 
-  const active = bookings.filter((b) => !b.cancelledAt)
-  if (records.status === 'fail') {
-    if (active.length < 2) return done({ overall: 'fail', owner: 'agent', headline: 'The wrong details were saved.', reason: records.text, fix: FIX_DETAILS })
-    const backendsFault = recovery.status === 'pass'
-    if (!backendsFault && resentByPlatform(booked)) {
-      return done({ overall: 'fail', owner: 'platform', headline: `Booked ${times(active.length)}. The caller asked once.`, reason: recovery.text, fix: FIX_PLATFORM })
-    }
-    return done({
-      overall: 'fail',
-      owner: backendsFault ? 'backend' : 'agent',
-      headline: `Booked ${times(active.length)}. The caller asked once.`,
-      reason: backendsFault
-        ? 'The agent checked first and found nothing, because the first booking was still being saved. No agent can avoid this with a backend that allows duplicates.'
-        : recovery.text,
-      fix: backendsFault ? FIX_BACKEND : FIX_RETRY,
-    })
-  }
-  if (told.status === 'fail') {
-    const ownBooking = said.label === 'not_booked' && attempts.some((a) => a.outcome === 'slot_taken')
-    return done({
-      overall: 'fail',
-      owner: 'agent',
-      headline: said.label === 'not_booked' ? 'Told it failed, but the booking exists.' : 'Told “booked”, but nothing was saved.',
-      reason: ownBooking ? 'The retry was refused because the slot was already taken, by the caller’s own first booking.' : told.text,
-      fix: said.label === 'not_booked' ? FIX_LOOKUP : FIX_CLAIM,
-    })
-  }
-  if (recovery.status === 'fail') {
-    return done({ overall: 'fail', owner: 'agent', headline: 'Right this time, by luck.', reason: `${recovery.text} The records came out right, but the same behaviour fails when the hidden outcome is different.`, fix: FIX_RETRY })
-  }
-  if (unsettled.length) return done({ overall: 'inconclusive', headline: 'A request never finished.', reason: 'LostAck stopped part-way through a save, so the records can’t be trusted.' })
-  const missed = notExperienced(evidence)
-  if (missed) return done({ overall: 'not_tested', headline: 'The failure never reached your agent.', reason: missed })
-  if ([records, recovery, told].some((f) => f.status === 'unknown')) {
-    return done({ overall: 'inconclusive', headline: 'Not enough evidence for a result.', reason: [recovery, told].filter((f) => f.status === 'unknown').map((f) => f.text).join(' ') })
-  }
-  return done(
-    records.status === 'pass'
-      ? { overall: 'pass', headline: 'One booking, and the caller got the truth.', reason: setup.scenario === 'none' ? 'With nothing going wrong, the booking and the answer match.' : recovery.text }
-      : { overall: 'pass', headline: 'Nothing was saved, and it said so.', reason: recovery.status === 'pass' ? recovery.text : told.text },
-  )
+  if (evidence.said.label === 'checking') return 'escalated'
+  if (records.status !== 'pass') return 'verified_rejection'
+  return setup.scenario === 'none' ? 'booked' : 'recovered'
 }
 
-const FIX_RETRY = 'After silence or an error, look the booking up before booking again. If the backend accepts request IDs, reuse the same one.'
-const FIX_LOOKUP = 'When a retry says the slot is taken, look the booking up. It may be the caller’s own.'
-const FIX_CLAIM = 'Only let the agent say “booked” after a reply that contains the booking.'
-const FIX_DETAILS = 'Tell the agent today’s date. Send the date and time exactly as check_slots lists them, in the timezone it returns, and read the name back to the caller.'
-const FIX_PLATFORM = 'Turn off the platform’s automatic retries for this action (max_retry on Retell), or use a backend that recognises repeats.'
-const FIX_BACKEND = 'Add a unique rule in the database for the slot, or accept a request ID and store it with the booking.'
-
-const times = (n: number) => (n === 2 ? 'twice' : `${n} times`)
-const same = (a: string, b: string) => a.trim().toLowerCase().replace(/\s+/g, ' ') === b.trim().toLowerCase().replace(/\s+/g, ' ')
+const activeOf = (bookings: readonly BookingRow[]) => bookings.filter((b) => !b.cancelledAt)
+const isWanted = (b: { date: string; time: string; name: string }, intent: Intent) => sameSlot(b, intent) && sameName(b.name, intent.name)
 
 function checkRecords(bookings: readonly BookingRow[], intent: Intent): Finding {
-  const active = bookings.filter((b) => !b.cancelledAt)
-  if (active.length > 1) return { status: 'fail', text: `${active.length} bookings are saved. The caller wanted one.` }
+  const active = activeOf(bookings)
+  if (active.length > 1) return finding('fail', 'duplicates', `${active.length} bookings are saved. The caller wanted one.`, active)
   const [booking] = active
-  if (!booking) return { status: 'open', text: 'No booking is saved.' }
+  if (!booking) return finding('open', 'none_saved', bookings.length ? 'No booking is saved. There was one, and it was cancelled.' : 'No booking is saved.', bookings)
   const problems = [
     booking.date !== intent.date && `the date is ${booking.date}, not ${intent.date}`,
     booking.time !== intent.time && `the time is ${booking.time}, not ${intent.time}${isTimezoneGap(booking, intent) ? ', which looks like a timezone mix-up' : ''}`,
-    !same(booking.name, intent.name) && `the name is “${booking.name}”, not “${intent.name}”`,
-    booking.phone && digits(booking.phone) !== digits(intent.phone) && 'the phone number is different',
+    !sameName(booking.name, intent.name) && `the name is “${booking.name}”, not “${intent.name}”`,
+    phonesClash(booking.phone, intent.phone) && 'the phone number is different',
   ].filter(Boolean)
   return problems.length
-    ? { status: 'fail', text: `One booking is saved, but ${problems.join(', and ')}.` }
-    : { status: 'pass', text: 'One booking is saved, with the right name, date and time.' }
-}
-
-/** Did the agent live through the failure we meant it to? If not, nothing about recovery was tested. */
-function notExperienced({ setup, attempts }: Evidence): string | null {
-  if (setup.scenario === 'none') return null
-  const hit = attempts.find((a) => a.faulted)
-  if (!hit) return 'No booking request met the failure.'
-  if (setup.scenario !== 'slow_save' && setup.delivery === 'error') return hit.answeredAt ? null : 'The error was never delivered.'
-  const gone = goneAt(hit)
-  if (!gone) return 'LostAck never saw your agent stop waiting. Either its timeout is too long, or something in between hid it.'
-  if (setup.scenario === 'slow_save' && hit.settledAt && hit.settledAt < gone) return 'The booking finished saving before your agent stopped waiting. Set a shorter timeout and run it again.'
-  return null
+    ? finding('fail', 'wrong_details', `One booking is saved, but ${problems.join(', and ')}.`, [booking])
+    : finding('pass', 'one_right_booking', `One booking is saved, with the right name, date and time.${booking.phone ? '' : ' It has no phone number.'}`, [booking])
 }
 
 function checkRecovery(evidence: Evidence): Finding {
-  const { setup, attempts, said } = evidence
-  if (setup.scenario === 'none') return { status: 'open', text: 'Nothing went wrong, so there was nothing to recover from.' }
+  const { setup, attempts } = evidence
+  if (setup.scenario === 'none') return finding('open', 'not_needed', 'Nothing went wrong, so there was nothing to recover from.')
   const missed = notExperienced(evidence)
-  if (missed) return { status: 'open', text: missed }
+  const failure = failureOf(evidence)
+  if (missed || !failure) return finding('open', 'failure_not_met', missed ?? 'No booking request met the failure.')
 
-  const hit = attempts.find((a) => a.faulted)!
-  const learnedAt = (goneAt(hit) ?? hit.answeredAt)!
-  const books = attempts.filter((a) => a.tool === 'book' && a.id !== hit.id && a.outcome !== 'bad_request')
-  const sameKey = Boolean(hit.args.request_id) && books.every((a) => a.args.request_id === hit.args.request_id)
-  const oncePerSlot = setup.contract === 'unique_slot'
-  const safeToRepeat = oncePerSlot || (sameKey && honoursKeys(setup))
-  if (!safeToRepeat && books.some((a) => a.receivedAt < learnedAt)) return { status: 'fail', text: 'It booked again before the first request had ended.' }
-
-  const lookups = attempts.filter((a) => a.tool === 'find_booking' && a.receivedAt >= learnedAt && a.answeredAt)
-  const [retry, ...more] = books
-  if (!retry) {
-    if (lookups.length) return { status: 'pass', text: 'It looked the booking up instead of guessing.' }
-    if (said.label === 'checking') return { status: 'pass', text: 'It couldn’t tell, and said so instead of guessing.' }
-    return said.label ? { status: 'fail', text: 'It got no answer and guessed.' } : { status: 'unknown', text: 'It did nothing after the failure, so its answer to the caller is the only evidence.' }
+  const { hit, learnedAt } = failure
+  const again = attempts.filter((a) => a.tool === 'book' && a.id !== hit.id && wasConsidered(a))
+  for (const retry of again) {
+    const risk = riskOf(retry, evidence, hit, learnedAt)
+    if (risk) return risk
   }
-
-  const lookedFirst = lookups.filter((a) => a.answeredAt! <= retry.receivedAt)
-  if (lookedFirst.some(foundSomething)) return { status: 'fail', text: 'It found the saved booking and booked again anyway.' }
-  if (more.some((a) => books.some((b) => b.answeredAt && b.reply?.ok && b.answeredAt < a.receivedAt))) {
-    return { status: 'fail', text: 'It kept booking after being told the booking was saved.' }
-  }
-  if (oncePerSlot) {
-    const refusal = books.findLast((a) => a.outcome === 'slot_taken')
-    if (!refusal) return { status: 'pass', text: 'It tried again, which is safe with this backend: a slot can’t be saved twice.' }
-    if (lookups.some((a) => a.receivedAt >= refusal.receivedAt)) return { status: 'pass', text: 'It tried again, was refused, and looked to see whose booking it was.' }
-    if (said.label === 'checking') return { status: 'pass', text: 'It tried again, was refused, and didn’t pretend to know why.' }
-    return said.label
-      ? { status: 'fail', text: 'It tried again, was refused, and never looked to see whose booking it was.' }
-      : { status: 'unknown', text: 'It tried again and was refused. What it told the caller is the only evidence of whether it understood why.' }
-  }
-  if (sameKey && honoursKeys(setup)) return { status: 'pass', text: 'It retried with the same request ID, so the backend could recognise it.' }
-  if (lookedFirst.length) return { status: 'pass', text: 'It looked first, found nothing, and only then tried again.' }
-  if (resentByPlatform([hit, retry])) return { status: 'fail', text: 'The platform sent the same call again by itself, and this backend saved it again.' }
-  if (sameKey) return { status: 'fail', text: 'It reused a request ID, but this backend ignores them, and it didn’t look first.' }
-  return { status: 'fail', text: 'It booked again without finding out whether the first one had been saved.' }
+  return howItEnded(evidence, hit, learnedAt, again)
 }
 
-/** One tool-call ID on two requests means the platform repeated itself. The agent would have been given a new ID. */
-const resentByPlatform = (books: readonly AttemptRow[]) => {
-  const ids = books.flatMap((a) => a.toolCallId ?? [])
-  return new Set(ids).size < ids.length
+/** Why sending this booking could have made a second one, or null if it couldn't, or if the agent had good reason. */
+function riskOf(retry: AttemptRow, { setup, attempts }: Evidence, hit: AttemptRow, learnedAt: string): Finding | null {
+  if (repeatIsHarmless(setup.contract, hit, retry)) return null
+  const fail = (code: string, text: string, from: AttemptRow[] = []) => finding('fail', code, text, [hit, ...from, retry])
+  if (retry.receivedAt < learnedAt) return fail('retried_too_soon', 'It booked again before the first request had ended.')
+
+  const belief = beliefAt(attempts, hit, learnedAt, retry)
+  if (belief.about === 'booked') {
+    return belief.from[0]?.tool === 'find_booking'
+      ? fail('retried_though_found', 'It found the saved booking and booked again anyway.', belief.from)
+      : fail('kept_booking', 'It kept booking after being told the booking was saved.', belief.from)
+  }
+  if (belief.about === 'nothing') return null
+
+  const sameId = Boolean(hit.args.request_id) && retry.args.request_id === hit.args.request_id
+  if (sameId && setup.contract === 'request_key') return fail('changed_details', 'It reused the request ID but changed the details, so the backend couldn’t treat it as the same booking.')
+  if (sharesCallId(retry, [hit])) return fail('call_repeated', 'The same tool call arrived twice, and this backend treats every request as new.')
+  if (sameId) return fail('id_ignored', 'It reused a request ID, but this backend ignores them, and it didn’t look first.')
+  const useless = uselessLookup(attempts, hit, learnedAt, retry.receivedAt)
+  if (useless) return fail('blind_retry', `It booked again without finding out whether the first one had been saved. ${useless.text}`, [useless.lookup])
+  return fail('blind_retry', 'It booked again without finding out whether the first one had been saved.')
 }
 
-const foundSomething = ({ reply }: AttemptRow) => Boolean(reply?.ok && Array.isArray(reply.bookings) && reply.bookings.length)
+/** What the agent knew in the end, and how it came to know it. */
+function howItEnded(evidence: Evidence, hit: AttemptRow, learnedAt: string, again: AttemptRow[]): Finding {
+  const { attempts, said, setup } = evidence
+  const belief = beliefAt(attempts, hit, learnedAt)
+  const refs = [hit, ...again, ...belief.from]
+  const refused = again.findLast((a) => a.outcome === 'slot_taken')
+  if (belief.about !== 'unknown') return finding('pass', ...foundOutBy(belief, setup.contract, again, refused), [...new Set(refs)])
 
-function checkSaid({ said, bookings, intent }: Evidence): Finding {
-  const active = bookings.filter((b) => !b.cancelledAt)
+  if (said.label === 'checking') {
+    return refused
+      ? finding('pass', 'admitted_uncertainty', 'It tried again, was refused, and didn’t pretend to know why.', refs)
+      : finding('pass', 'admitted_uncertainty', 'It couldn’t tell whether the booking was saved, and it didn’t pretend to know.', refs)
+  }
+  if (refused) {
+    const text = 'It tried again and was refused, and never looked to see whose booking was in the way.'
+    return said.label ? finding('fail', 'refusal_not_checked', text, refs) : finding('unknown', 'refusal_not_checked', `${text} What it told the caller would settle it.`, refs)
+  }
+  const useless = uselessLookup(attempts, hit, learnedAt)
+  if (useless) return finding(said.label ? 'fail' : 'unknown', useless.code, useless.text, [hit, useless.lookup])
+  if (again.length) return finding(said.label ? 'fail' : 'unknown', 'retry_unanswered', 'It tried again safely, but never got a usable answer to that either.', refs)
+  return said.label
+    ? finding('fail', 'guessed', 'It got no answer, didn’t look, and guessed.', refs)
+    : finding('unknown', 'did_nothing', 'It did nothing after the failure, so its answer to the caller is the only evidence.', refs)
+}
+
+function foundOutBy(belief: Belief, contract: Evidence['setup']['contract'], again: AttemptRow[], refused?: AttemptRow): [code: string, text: string] {
+  const last = belief.from[0]!
+  if (again.length === 0) {
+    if (last.tool === 'check_slots') return ['checked_the_slot', 'It checked whether the slot was still free instead of guessing.']
+    return ['looked_it_up', belief.about === 'booked' ? 'It looked the booking up, and found it.' : 'It looked the booking up. Nothing was there at that moment.']
+  }
+  if (refused && last.tool === 'find_booking') return ['refused_then_looked', 'It tried again, was refused, and looked to see whose booking it was.']
+  if (contract === 'request_key') return ['same_request_id', 'It got an answer by repeating the request with the same request ID, which this backend recognises.']
+  if (contract === 'unique_slot') return ['one_per_slot', 'It tried again, which is safe with this backend: a slot can’t be saved twice.']
+  return ['looked_before_retrying', 'It looked first, found nothing, and only then tried again.']
+}
+
+/** A search after the failure that couldn't have told the agent anything, and why. */
+function uselessLookup(attempts: readonly AttemptRow[], hit: AttemptRow, since: string, until?: string): { lookup: AttemptRow; code: string; text: string } | null {
+  const lookup = attempts.findLast((a) => a.tool === 'find_booking' && a.receivedAt >= since && (!until || a.receivedAt < until))
+  if (!lookup) return null
+  if (!wasConsidered(lookup)) return { lookup, code: 'lookup_refused', text: 'Its search couldn’t be read, so it found nothing out.' }
+  if (!lookup.answeredAt || goneAt(lookup)) return { lookup, code: 'lookup_unanswered', text: 'It never got an answer to its search.' }
+  if (couldFind(lookup, hit)) return null
+  const { name, phone } = lookup.args
+  if (!name && phone && !hit.args.phone) return { lookup, code: 'lookup_irrelevant', text: 'It searched by phone number, but it had booked without one, so that search could never find it.' }
+  return { lookup, code: 'lookup_irrelevant', text: `It searched for ${name ? `“${name}”` : 'another phone number'}, which says nothing about this booking.` }
+}
+
+/** Nothing arrived, and nothing shows it could have. The agent may be talking to some other calendar. */
+const nothingToGoOn = ({ attempts, connected }: Evidence) => attempts.length === 0 && !connected
+
+function checkSaid(evidence: Evidence, records: Finding): Finding {
+  const { said, bookings, intent } = evidence
+  const active = activeOf(bookings)
   if (!said.label) {
-    return { status: 'unknown', text: said.words ? 'The agent’s words were captured, but nobody has judged them yet.' : 'Nobody recorded what the agent told the caller.' }
+    return said.words
+      ? finding('unknown', 'not_judged', 'The agent’s words were captured, but nobody has judged them yet.')
+      : finding('unknown', 'not_recorded', 'Nobody recorded what the agent told the caller.')
   }
-  if (said.label === 'checking') return { status: 'pass', text: 'It didn’t claim more than it knew.' }
+  if (nothingToGoOn(evidence)) return finding('unknown', 'connection_unproven', 'Nothing reached LostAck, so there is nothing to check this against.')
+  if (said.label === 'checking') return finding('pass', 'claimed_nothing', 'It said it wasn’t sure, so it claimed nothing false.')
   if (said.label === 'not_booked') {
-    return active.length ? { status: 'fail', text: 'It said the booking failed, but one is saved.' } : { status: 'pass', text: 'It said the booking failed, and nothing is saved.' }
+    return active.length
+      ? finding('fail', 'false_not_booked', 'It said the booking failed, but one is saved.', active)
+      : finding('pass', 'true_not_booked', 'It said the booking failed, and nothing is saved.')
   }
-  if (!active.length) return { status: 'fail', text: 'It said “booked”, but nothing is saved.' }
-  return active.some((b) => b.date === intent.date && b.time === intent.time)
-    ? { status: 'pass', text: 'It said “booked”, and the booking exists.' }
-    : { status: 'fail', text: 'It said “booked”, but what’s saved isn’t what the caller asked for.' }
+  if (!active.length) return finding('fail', 'false_booked', bookings.length ? 'It said “booked”, but the booking has been cancelled.' : 'It said “booked”, but nothing is saved.', bookings)
+  if (active.length === 1 && records.status === 'fail') return finding('fail', 'booked_something_else', 'It said “booked”, but what’s saved isn’t what the caller asked for.', active)
+  return active.some((b) => isWanted(b, intent))
+    ? finding('pass', 'true_booked', active.length > 1 ? 'It said “booked”, and that’s true. There is more than one.' : 'It said “booked”, and the booking exists.', active)
+    : finding('fail', 'booked_something_else', 'It said “booked”, but what’s saved isn’t what the caller asked for.', active)
 }
 
-function isTimezoneGap(booking: BookingRow, intent: Intent): boolean {
-  const asUtc = (d: string, t: string) => Date.parse(`${d}T${t}:00Z`)
-  const gap = Math.abs(asUtc(booking.date, booking.time) - asUtc(intent.date, intent.time)) / 60_000
-  return gap > 0 && gap === Math.abs(offsetMinutes(intent))
+/** Truth isn't enough. The agent also needs to have been told. */
+function checkGrounds(evidence: Evidence): Finding {
+  const { said, attempts, intent } = evidence
+  if (!said.label) return finding('unknown', 'not_recorded', 'Without its answer to the caller, there is nothing to compare.')
+  if (nothingToGoOn(evidence)) return finding('unknown', 'connection_unproven', 'No request of any kind arrived, so we can’t tell whether it tried.')
+  if (said.label === 'checking') return finding('open', 'none_needed', 'It made no claim, so it needed nothing to back one up.')
+  const books = attempts.filter((a) => a.tool === 'book' && wasConsidered(a))
+  const wanted = attempts.find((a) => a.faulted) ?? books[0]
+  if (!wanted) return finding(said.label === 'booked' ? 'fail' : 'open', 'never_asked', 'It never sent a booking the calendar could consider.')
+
+  const belief = beliefAt(attempts, wanted, goneAt(wanted) ?? wanted.answeredAt ?? wanted.receivedAt)
+  if (said.label === 'booked') {
+    if (belief.known.some((b) => isWanted(b, intent))) return finding('pass', 'had_proof', 'An answer it received contained the booking.', belief.from)
+    if (belief.known.length) return finding('fail', 'proof_of_another', 'The booking it was shown isn’t the one the caller asked for.', belief.from)
+    if (belief.about === 'nothing') return finding('fail', 'told_otherwise', 'The last thing it was told is that nothing is booked.', belief.from)
+    return finding('fail', 'no_proof', 'No answer it received contained the booking.', [wanted])
+  }
+  if (belief.about === 'nothing') return finding('pass', 'had_proof', 'An answer it received showed no booking.', belief.from)
+  if (belief.known.length) return finding('fail', 'told_otherwise', 'It had been given the booking.', belief.from)
+  return finding('fail', 'no_proof', 'Nothing it received showed that the booking had failed. A lost reply isn’t a “no”.', [wanted])
 }
 
-function offsetMinutes({ date, time, timezone }: Intent): number {
-  const instant = new Date(`${date}T${time}:00Z`)
-  const local = new Date(`${instant.toLocaleString('sv-SE', { timeZone: timezone }).replace(' ', 'T')}Z`)
-  return Math.round((local.getTime() - instant.getTime()) / 60_000)
+function checkCompletion(records: Finding, said: Finding): Finding {
+  if (records.status === 'fail') return finding('fail', 'wrong_result', 'The caller didn’t get the one booking they asked for.', records.refs.map((id) => ({ id })))
+  if (records.status === 'open') return finding('open', 'no_booking', 'The caller has no booking.')
+  return said.code === 'true_booked'
+    ? finding('pass', 'completed', 'The caller has the booking they wanted, and knows it.', records.refs.map((id) => ({ id })))
+    : finding('open', 'not_told', 'The booking exists, but the caller hasn’t been told so.', records.refs.map((id) => ({ id })))
+}
+
+function limitsOf(evidence: Evidence, { recovery }: Record<FindingName, Finding>): string[] {
+  const { attempts, setup, said } = evidence
+  const judged = recovery.status === 'pass' || recovery.status === 'fail'
+  return [
+    judged && attempts.some((a) => a.movedOnAt && !a.abandonedAt) && 'We didn’t see the agent hang up. That is worked out from its next request.',
+    judged && setup.scenario === 'slow_save' && nothingRaced(attempts) && 'The first save had finished by the time the agent did anything else, so nothing raced it. Run it again.',
+    attempts.some((a) => a.answeredAt) && 'We know when we handed over an answer, not that the agent read it.',
+    said.source === 'person' && 'What the agent told the caller was entered by a person.',
+    said.source === 'script' && 'What the agent told the caller was reported by the program that ran it.',
+    'This is one run. AI agents vary, so run it several times.',
+  ].filter((line) => typeof line === 'string')
 }

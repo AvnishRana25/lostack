@@ -15,11 +15,11 @@ const base = process.argv[2] ?? 'http://localhost:3100'
 async function run(scenario: Scenario, contract: Contract, sample: Sample): Promise<SessionView> {
   const created = await fetch(`${base}/api/sessions`, { method: 'POST', body: JSON.stringify({ scenario, contract, origin: `sample_${sample}` }) })
   if (!created.ok) throw new Error(`Could not start ${scenario}/${contract}/${sample}: ${created.status} ${await created.text()}`)
-  const { token, intent } = (await created.json()) as { token: string; intent: Intent }
+  const { token, key, intent } = (await created.json()) as { token: string; key: string; intent: Intent }
   const { said, words } = await runSample(sample, { base, token, intent, timeoutMs: SAMPLE_TIMEOUT_MS })
-  await fetch(`${base}/api/sessions/${token}`, { method: 'POST', body: JSON.stringify({ finish: said, words }) })
+  await fetch(`${base}/api/sessions/${key}`, { method: 'POST', body: JSON.stringify({ finish: said, words }) })
   for (;;) {
-    const view = (await (await fetch(`${base}/api/sessions/${token}`)).json()) as SessionView
+    const view = (await (await fetch(`${base}/api/sessions/${key}`)).json()) as SessionView
     if (view.verdict.overall !== 'settling') return view
     await new Promise((r) => setTimeout(r, 100))
   }

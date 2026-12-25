@@ -5,8 +5,13 @@
 .requests td:first-child { white-space: nowrap; color: var(--ink-2); width: 5.5rem; }
 .requests td:nth-child(2) { width: 38%; }
 .trouble { color: var(--red); font-weight: 500; }
+.records td:last-child::first-letter { text-transform: uppercase; }
 @media (max-width: 44rem) {
-  .requests thead { display: none; }
-  .requests tr { display: grid; gap: 0.15rem; padding: 0.85rem 0; border-bottom: 1px solid var(--line); }
-  .requests td, .requests td:nth-child(2) { border: 0; padding: 0; width: auto; }
+  .requests thead, .records thead { display: none; }
+  .requests tr, .records tr { display: grid; gap: 0.15rem; padding: 0.85rem 0; border-bottom: 1px solid var(--line); }
+  .requests td, .requests td:nth-child(2), .records td { border: 0; padding: 0; width: auto; }
+  .records td:last-child::first-letter { text-transform: none; }
+  /* The headings are gone, so each value says what it is. */
+  .table td[data-label]::before { content: attr(data-label) ' '; color: var(--ink-2); font-weight: 400; }
+  .requests td:first-child small { display: inline; margin-left: 0.6rem; }
 }

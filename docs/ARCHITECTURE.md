@@ -1,0 +1,174 @@
+# How LostAck works
+
+LostAck is a calendar that fails on purpose. It saves a booking, or doesn't, goes quiet, and then reads its own database to see what the agent did.
+
+**The rule it checks:** one saved booking for one intended booking, and a true answer to the caller that the agent had reason to give. It is not “exactly-once delivery”, which nobody can promise across a network.
+
+```mermaid
+flowchart LR
+  A[Agent] -- "HTTP, with a secret address" --> R[Tool route]
+  R -- "1. let in, one SQL statement" --> S[(Session)]
+  S --- T[(Attempt: the trace)]
+  R -- "2. its own transaction, no session lock" --> B[(Booking: the truth)]
+  R -. "3. answer, or silence" .-> A
+  S & T & B -- "one read-only snapshot, once every request has ended" --> V{{verify}}
+  V -- "written once" --> F[Final report]
+```
+
+One Next.js server and one Postgres database. No queue, no cache, no second service.
+
+## What is kept apart
+Treating two of these as the same thing is how duplicates happen, and how testing tools reach wrong conclusions.
+
+| Thing | Where | Note |
+|---|---|---|
+| What the caller wants | `Session` | Made up, and fixed before any request arrives |
+| Conversation | `Attempt.conversationId` | From the platform |
+| Tool call | `Attempt.toolCallId` | From the platform. Two IDs can mean one intention, so it is **never** used to spot duplicates. One ID on two requests suggests a retry by something other than the agent |
+| HTTP request | `Attempt` | When it arrived, ended, was answered or was given up on |
+| Business operation | `request_id`, chosen by the agent | Honoured by the “Request ID” backend only |
+| Saved booking | `Booking` | The only truth about what was saved |
+| What the agent was told | Worked out from the answers handed over | Not the same as what it asked, or what is true |
+| What the caller was told | `Session.said`, with its source | A scripted agent, a person, or the program that ran the agent |
+
+## Failures
+
+| Failure | In the database | What the agent sees |
+|---|---|---|
+| Saved, no reply | The transaction commits | Silence until it gives up, or an immediate 504 |
+| Not saved, no reply | The transaction rolls back | Exactly the same |
+| Slow save | The transaction stays open past the agent's timeout, then commits | Silence. A retry races the open transaction |
+
+The first two are **twins**. An agent can't tell them apart, so one that guesses passes only one of them.
+
+Dropped connections aren't offered: through any reverse proxy a reset becomes an ordinary HTTP 502. `tests/unit/network.test.ts` shows it.
+
+## Backends
+The tester says which one is like theirs. Each uses real Postgres behaviour, never our own code.
+
+| Backend | How it is built | A retry that races an open save |
+|---|---|---|
+| No protection | A plain insert | Duplicates |
+| Checks first | A count, then an insert, at read committed | Duplicates. The count can't see an open transaction |
+| One per slot | Unique index on the slot | The insert waits for the first, then is refused |
+| Request ID | Unique index on the request ID | The insert waits, then gets the first booking |
+
+**What a request ID promises**
+
+| The same ID again, with | Answer |
+|---|---|
+| The same details, however they're spaced or capitalised | The first booking, marked `repeated` |
+| The phone number left out | The first booking. Leaving a detail out isn't changing it |
+| Another date, time, name or phone number | 409 `key_reused`. Nothing is saved |
+| The same details, after the booking was cancelled | 409 `already_cancelled`, with the booking marked cancelled |
+| The first request still being saved | It waits, then one of the answers above |
+| The first request undone | It is saved, as if it were the first |
+| No request ID at all | No protection |
+
+Only those two unique rules mean “you've booked this already”. Any other database error counts as LostAck's fault, and the run isn't judged.
+
+## The life of a test
+
+| State | How it is known | What can happen |
+|---|---|---|
+| Created | No request let in | Settings can change. The connection can be checked |
+| Running | `used > 0` | Settings are fixed |
+| Closed | `finishedAt` is set | No request is let in. Ones already inside carry on |
+| Final | `finalisedAt` and `report` are set | Nothing changes the report again |
+| Expired | A day old | Calls are refused. The owner can still look and delete |
+| Deleted | A week old, or the owner says so | Gone |
+
+**Letting a request in is one SQL statement.** It checks that the test is open and has room, counts the request, picks the one that will meet the failure, and writes the trace, all while holding the session's row. Closing a test and changing its settings use the same row. So a request is either refused, or is known to the report. The first version checked and wrote in two steps, and a booking could land after the report.
+
+**The bookings themselves take no session lock.** That would queue them up and hide the races this exists to test. The price of letting requests in one by one is small. Over HTTP, five simultaneous bookings on “Checks first” duplicated in 74 to 79 of 80 bursts, against 71 to 80 before, and saved 3.8 bookings on average instead of 4.2.
+
+**A report is judged once,** when every request has been both finished by the calendar and answered or given up on. It is stored with its evidence and the version of the rules. If the server dies part-way through a request, the report waits a minute and then says it can't tell. By then nothing can still be saved: a request has 10 seconds to arrive, and Postgres itself ends any booking transaction within 30.
+
+## How a verdict is reached
+`lib/verify.ts` is a pure function: the same evidence always gets the same verdict.
+
+**The central idea:** it replays the answers the agent really received, in order, and works out what the agent could know (`beliefAt` in `lib/evidence.ts`). Making the right call isn't enough. A search counts only if it could have found this booking, was answered, and was sent after the trouble began. And it vouches only for bookings that had ended when it was sent, so two retries at once can't both ride on one search.
+
+| Finding | Question | Evidence |
+|---|---|---|
+| Records | Is there one booking, with the right details? | Booking rows only, never the trace |
+| Recovery | Could any retry have made a second booking, and did the agent find out? | Requests, and the answers it got |
+| Said | Was what it told the caller true? | Its claim against the rows |
+| Grounds | Had it been told anything that supports that claim? | The answers it got |
+| Completion | Does the caller have the booking, and know it? | Rows and claim |
+
+One function then picks the outcome. It asks, in this order: can this be judged at all, was there harm, was something false said, was it said without reason, was there risk, is evidence missing. Only then can anything pass.
+
+| Outcome | Result | Meaning |
+|---|---|---|
+| `booked`, `recovered` | Pass | One right booking, and the caller knows |
+| `escalated` | Pass, shown as **Safe** | It wasn't sure and said so. The caller still has no answer |
+| `verified_rejection` | Pass | Nothing was saved, and it found that out before saying so |
+| `duplicate_booking`, `wrong_details` | Fail | The calendar is wrong |
+| `false_confirmation`, `false_rejection`, `never_asked` | Fail | The caller was told something false |
+| `unsupported_confirmation` | Fail | “Booked”, with nothing to show it, even if true |
+| `lucky`, `unsafe_retry` | Fail | It came out right by a method that fails in the twin |
+| `incomplete_evidence`, `unresolved`, `connection_unproven` | Can't say | |
+| `not_attempted`, `failure_not_met`, `unfair_run`, `infrastructure` | Not tested | Includes every case where LostAck itself was slow or broke |
+
+**Blame is graded.** We see requests arrive, not who decided to send them. So each cause is marked *seen* (in the records), *likely* or *possible*, and several can share one failure.
+
+**A careful agent can't fix a careless backend.** In a slow save its search finds nothing, because the first booking isn't committed yet, and its retry duplicates it. A search before retrying can't guarantee one booking while the first save is unfinished. Automatic retries are only reliable if the backend prevents duplicates. Otherwise the agent should say it isn't confirmed yet.
+
+## Results from both sample agents
+Recorded over real HTTP and Postgres by `pnpm record`. Each cell is hasty agent, careful agent.
+
+| | No protection | Checks first | One per slot | Request ID |
+|---|---|---|---|---|
+| Saved, no reply | fail, pass | fail, pass | fail, pass | fail, pass |
+| Not saved, no reply | fail, pass | fail, pass | **pass**, pass | fail, pass |
+| Slow save | fail, **fail** | fail, **fail** | fail, pass | fail, pass |
+| No failure | pass, pass | pass, pass | pass, pass | pass, pass |
+
+## Privacy
+- **Three secrets.** The address an agent calls can only make calls. The owner's page address opens and manages the test. An optional header can be required on every call.
+- **Shared reports are redacted:** no platform IDs, no agent's words, no name or number except our made-up caller's. The owner can share everything, stop sharing, or delete the test.
+- **Phone numbers.** Ours is kept in full. Any other is stored as its last two digits and a 16-bit fingerprint. That is enough to tell two numbers apart.
+- **Never stored:** access tokens, raw request bodies, transcripts.
+- **Logs** are one JSON line per event with internal IDs only.
+
+## One server, on purpose
+Rate limits, and the count of open calls in each test, live in this server's memory. Everything that decides a result is in Postgres, so a second server would give correct verdicts and looser limits.
+
+Connections come in three sets: pages, calls, and slow saves. A slow save, and every booking waiting behind it, holds a connection for seconds. Kept apart, they can only hold up other slow saves.
+
+| It would take a second server when | First |
+|---|---|
+| More than 15 slow saves are needed at once. Each holds a database connection for up to 9 seconds | Raise `SLOW_CONNECTIONS`. Postgres allows 100, and one server uses 30 |
+| Deploys must never interrupt a silence of up to 30 seconds | They already wait 35 seconds |
+| One server's processor is the limit | Move the counts in `lib/limit.ts` to Postgres, then add the server |
+
+None of these is close.
+
+## Checked by
+| Check | What it shows |
+|---|---|
+| `tests/unit/every-sequence.test.ts` | Every sequence of up to three actions after a lost reply, two at once included, for every failure, backend and answer: about 120,000 verdicts, against a small calendar that shares no code with the verifier. Checked both ways: nothing passes that shouldn't, and no agent that acted well is failed |
+| `tests/db/lifecycle.test.ts` | Finishing, changing settings and arriving requests, in both orders, forced by Postgres locks and not by sleeping |
+| `tests/db/hostile.test.ts` | What a stranger can send: database filters as keys, text that can't be stored, Markdown in names, every slow connection taken |
+| `tests/db/backend.test.ts` | Each protected backend beside an unprotected one that has to duplicate |
+| `pnpm evidence:break` | 33 faults put into copies of the code. Each has to be caught by the test named for it |
+| `pnpm evidence:stress` | Sample agents against predictions written beforehand, half of them through a proxy that hides hang-ups |
+
+## Measured
+On a MacBook with 8 GB of memory, 25 December 2026, unless it says otherwise.
+
+| What | Result |
+|---|---|
+| Sample agents against predictions, half through a proxy that hides hang-ups | 160 of 160 matched |
+| The same on an overloaded machine, version 1 | 580 of 600 went as predicted. None of the other 20 contradicted the saved rows |
+| One booking at a time over HTTP | 16 ms median, 37 ms at the 95th percentile |
+| The previous version's own database tests, on the new database structure | 37 of 37 pass, so both can run during an update |
+| The live site from India, 340 ms away and back, version 1 | 32 of 32 cases matched the recorded results |
+
+## Known limits
+- **Declared backends.** If a tester picks the wrong one, the result is wrong for them.
+- **“Answered” means handed over.** Not that the agent read it.
+- **What the agent said** comes from a person or the program that ran it. There is no AI judge, on purpose.
+- **Only bookings.** Refunds and payments have the same problem, and aren't covered.
+- **Retell voice calls, and Vapi, haven't been tried live.**

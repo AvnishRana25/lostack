@@ -1,6 +1,6 @@
 import { afterAll, expect, test, vi } from 'vitest'
 import { GET as health } from '@/app/api/health/route'
-import { bookingDb, BOOKING_CONNECTIONS } from '@/lib/db'
+import { callDb, db, SLOW_CONNECTIONS, slowDb } from '@/lib/db'
 import { checkSettings } from '@/lib/startup'
 import { cleanUp, session, view } from '../helpers'
 
@@ -9,12 +9,12 @@ afterAll(cleanUp)
 test('slow saves can use up their own connections, and everything else still works', async () => {
   const { token } = await session()
   let busy = 0
-  const hogs = Array.from({ length: BOOKING_CONNECTIONS + 5 }, () =>
-    bookingDb().$transaction(async (tx) => {
+  const hogs = Array.from({ length: SLOW_CONNECTIONS + 5 }, () =>
+    slowDb().$transaction(async (tx) => {
       busy += 1
       await tx.$queryRaw`SELECT 1 FROM pg_sleep(2)`
     }, { timeout: 10_000, maxWait: 10_000 }))
-  await vi.waitFor(() => expect(busy).toBe(BOOKING_CONNECTIONS), { timeout: 5_000 })
+  await vi.waitFor(() => expect(busy).toBe(SLOW_CONNECTIONS), { timeout: 5_000 })
 
   const from = Date.now()
   expect((await view(token)).attempts).toEqual([])
@@ -31,4 +31,11 @@ test('the server refuses to start with settings that would mislead people', () =
   expect(checkSettings({ ...good, APP_URL: 'lostack.example' })).toEqual([expect.stringContaining('APP_URL')])
   expect(checkSettings({ ...good, APP_URL: 'http://lostack.example' })).toEqual([expect.stringContaining('https')])
   expect(checkSettings({ ...good, APP_URL: 'http://localhost:3100' })).toEqual([])
+})
+
+test('Postgres itself enforces the time limits, on every kind of connection', async () => {
+  for (const client of [db(), callDb(), slowDb()]) {
+    const [limits] = await client.$queryRaw<object[]>`SELECT current_setting('statement_timeout') AS statement, current_setting('idle_in_transaction_session_timeout') AS idle`
+    expect(limits).toEqual({ statement: '20s', idle: '30s' })
+  }
 })

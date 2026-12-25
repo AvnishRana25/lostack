@@ -1,6 +1,6 @@
 import type { SessionView } from './store'
 import type { AttemptRow, Said } from './types'
-import { goneAt } from './verify'
+import { goneAt } from './evidence'
 
 /** The three tracks, in drawing order. */
 export const STATIONS = ['Caller', 'Agent', 'Calendar'] as const
@@ -18,18 +18,19 @@ export type ChartInput = Pick<SessionView, 'attempts' | 'bookings' | 'said' | 'i
 const SAID_TEXT: Record<Said, string> = { booked: 'Told “booked”', not_booked: 'Told “not booked”', checking: 'Told “we’ll confirm”' }
 const SLOW_MS = 300
 
-/** Positions come from recorded times. Order and overlap are exact, and long gaps are shortened to fit. */
-export function layoutChart({ attempts, bookings, said, intent }: ChartInput): ChartLayout {
+/** Positions come from recorded times. Order and overlap are exact, and long gaps are shortened to fit. `numbered` adds the numbers the tables use. */
+export function layoutChart({ attempts, bookings, said, intent }: ChartInput, numbered = false): ChartLayout {
   const x = timeline(attempts)
   const lines: Line[] = [{ key: 'ask', from: { t: 0.2, s: CALLER! }, to: { t: 0.2 + TRAVEL, s: AGENT! }, tone: 'said', label: `wants ${intent.time}` }]
   const ticks: Tick[] = []
   const bands: Band[] = []
   const start = attempts[0]?.receivedAt
 
-  for (const a of attempts) {
+  for (const [i, a] of attempts.entries()) {
     const arrives = x(a.receivedAt)
     lines.push({ key: `${a.id}-ask`, from: { t: arrives - TRAVEL, s: AGENT! }, to: { t: arrives, s: CALENDAR! }, tone: 'request', label: requestLabel(a) })
-    if (a.tool === 'book') ticks.push({ t: arrives - TRAVEL, label: since(start!, a.receivedAt), tone: 'plain' })
+    const label = [numbered && `#${i + 1}`, a.tool === 'book' && since(start!, a.receivedAt)].filter(Boolean).join(' at ')
+    if (label) ticks.push({ t: arrives - TRAVEL, label, tone: 'plain' })
     const gone = goneAt(a)
     if (gone) ticks.push({ t: x(gone), label: 'gave up', tone: 'gave_up' })
     if (a.answeredAt && !gone) {
@@ -103,6 +104,7 @@ export function replyLabel({ outcome, reply, status, tool }: AttemptRow): string
 const OUTCOME = {
   saved: 'saved', already_saved: 'same booking', slot_taken: 'slot taken', key_reused: 'ID reused', not_saved: 'failed',
   cancelled: 'cancelled', read: 'free times', bad_request: 'unreadable', not_found: 'not found',
+  already_cancelled: 'was cancelled', not_offered: 'no such time', lostack_error: 'our error',
 } as const
 
 function since(start: string, at: string): string {

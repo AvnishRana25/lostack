@@ -16,3 +16,5 @@
   .controls { gap: 0.9rem; }
   .verdict { margin-left: 0; width: 100%; }
 }
+.quote { padding-top: 0.7rem; }
+.quote q { font-weight: 600; }

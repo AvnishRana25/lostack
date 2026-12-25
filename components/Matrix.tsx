@@ -41,6 +41,9 @@ export function Matrix({ recording, current, onPick }: { recording: Recording; c
           </tbody>
         </table>
       </div>
+      <dl className={styles.backends}>
+        {CONTRACTS.map((c) => <div key={c}><dt>{CONTRACT[c].name}</dt><dd>{CONTRACT[c].does} <span className="quiet">In Postgres: {CONTRACT[c].built}</span></dd></div>)}
+      </dl>
     </section>
   )
 }

@@ -1,4 +1,5 @@
 import { AGENT_TIMEOUT_SECONDS } from './scenarios'
+import { SECRET_HEADER } from './secret'
 import { TOOLS, type Contract, type Intent, type Tool } from './types'
 
 const string = (description: string) => ({ type: 'string', description })
@@ -44,19 +45,20 @@ export function toolSchema(name: Tool, contract: Contract) {
   return { description, parameters: { type: 'object' as const, properties: all, required } }
 }
 
-export function setupTools(base: string, token: string, contract: Contract): SetupTool[] {
+export function setupTools(base: string, token: string, contract: Contract, callKey: string | null = null): SetupTool[] {
+  const headers = callKey ? { headers: { [SECRET_HEADER]: callKey } } : {}
   return TOOLS.map((name) => {
     const { description, parameters } = toolSchema(name, contract)
     const url = toolUrl(base, token, name)
     return {
       name, description, url,
       schema: JSON.stringify(parameters, null, 2),
-      vapi: JSON.stringify({ type: 'function', function: { name, description, parameters }, server: { url, timeoutSeconds: AGENT_TIMEOUT_SECONDS } }, null, 2),
+      vapi: JSON.stringify({ type: 'function', function: { name, description, parameters }, server: { url, timeoutSeconds: AGENT_TIMEOUT_SECONDS, ...headers } }, null, 2),
     }
   })
 }
 
-export const curlExample = (base: string, token: string, { date, time, name }: Intent) =>
+export const curlExample = (base: string, token: string, { date, time, name }: Intent, callKey: string | null = null) =>
   `curl -m ${AGENT_TIMEOUT_SECONDS} -X POST ${toolUrl(base, token, 'book')} \\
-  -H 'Content-Type: application/json' \\
+  -H 'Content-Type: application/json' \\${callKey ? `\n  -H '${SECRET_HEADER}: ${callKey}' \\` : ''}
   -d '${JSON.stringify({ date, time, name })}'`

@@ -1,4 +1,5 @@
 import { warmUp } from './db'
+import { log } from './log'
 import { tidy } from './store'
 
 const HOUR_MS = 3_600_000
@@ -21,8 +22,8 @@ export function startUp() {
     process.exit(1)
   }
   if (!process.env.CLIENT_IP_HEADER) console.warn('CLIENT_IP_HEADER is not set, so all visitors share one rate limit. Fine on your own machine.')
-  warmUp().catch((error: unknown) => console.error('The database can’t be reached yet.', error))
-  const tidyUp = () => void tidy().catch((error: unknown) => console.error('Deleting old tests failed. Trying again in an hour.', error))
+  warmUp().catch((error: unknown) => log.error('database.unreachable', error))
+  const tidyUp = () => void tidy().then(({ count }) => log.info('tidy.done', { deleted: count }), (error: unknown) => log.error('tidy.failed', error))
   tidyUp()
   setInterval(tidyUp, HOUR_MS).unref()
 }

@@ -49,10 +49,10 @@ describe('who is calling', { concurrent: false }, () => {
   })
 })
 
-test('one test can’t hold more than ten calls open at once', () => {
-  const leave = enter('t', 8)!
-  expect(enter('t', 3)).toBeNull()
-  expect(enter('another test', 3)).not.toBeNull()
+test('one test can’t hold more than six calls open at once', () => {
+  const leave = enter('t', 5)!
+  expect(enter('t', 2)).toBeNull()
+  expect(enter('another test', 2)).not.toBeNull()
   leave()
-  expect(enter('t', 10)).not.toBeNull()
+  expect(enter('t', 6)).not.toBeNull()
 })

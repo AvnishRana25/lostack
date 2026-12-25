@@ -7,7 +7,7 @@ export default function Busy() {
       <Header />
       <main className={`wrap ${styles.message}`}>
         <h1>That’s a lot of tests.</h1>
-        <p>You’ve started more than 20 in the last minute. Wait a moment, then go back and try again.</p>
+        <p>Too many have been started from your connection, or by everyone together. Wait a minute, then go back and try again. If that doesn’t help, try tomorrow.</p>
       </main>
     </>
   )

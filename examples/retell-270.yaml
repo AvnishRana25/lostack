@@ -1,0 +1,21 @@
+# A proposed experiment with real models: 3 models x 2 prompts x 3 failures x 3 backends x 5 runs = 270 chats.
+# NOBODY HAS RUN THIS. It costs money. See the plan first, for free:
+#   pnpm lostack run examples/retell-270.yaml --dry-run
+version: 1
+name: retell-270
+
+agents:
+  - driver: retell
+    # Check these against Retell's current model list before running.
+    models: [gpt-4.1, gpt-5-mini, claude-4.5-haiku]
+    prompts: [plain, careful]      # word for word in lib/prompts.ts
+    cents_per_run: 7               # measured on tell-1 on 25 December 2026. Other models will differ
+
+scenarios: [saved_no_reply, unsaved_no_reply, slow_save]
+backend: [checks_first, unique_slot, request_key]
+repetitions: 5
+concurrency: 3
+seed: 20261225
+
+assertions:
+  required_share: 0.9
