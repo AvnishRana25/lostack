@@ -2,7 +2,7 @@
 
 > **Status:** live at <https://lostack-production.up.railway.app> since 25 December 2026, on Railway's 30-day trial. All 7 outside checks passed.
 >
-> **It runs commit `a6c7dcc`**, version 2 of the rules, since the evening of 25 December 2026. The update took 74 seconds with no failed health check. Change this line after each deploy.
+> **It runs commit `ebf95cd`**, version 2 of the rules. Updates on 25 December 2026 took 57 and 74 seconds, with no failed health check. Change this line after each deploy.
 
 **To update it:** wait for CI, or run `pnpm check` and `pnpm test:e2e`. Then `railway up --service lostack`, then `pnpm smoke https://lostack-production.up.railway.app`.
 
