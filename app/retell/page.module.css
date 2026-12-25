@@ -1,0 +1,27 @@
+.opening { background: var(--yellow); padding-block: clamp(1rem, 2.4vw, 2rem) clamp(1.5rem, 2.6vw, 2.1rem); }
+.opening h1 { font-size: clamp(2.25rem, 4.6vw, 4.25rem); line-height: 1.02; letter-spacing: -0.035em; max-width: 18em; }
+.opening p { font-size: clamp(1.0625rem, 1.4vw, 1.1875rem); max-width: 50rem; margin-top: clamp(0.9rem, 1.6vw, 1.3rem); }
+
+.body { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(2.75rem, 5.5vw, 4.75rem); padding-block: clamp(3rem, 6vw, 5rem); }
+.body section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.body section > p, .body ul, .body ol, .body blockquote { max-width: 68ch; }
+.body blockquote { margin: 0; padding: 0.9rem 1.1rem; background: var(--sheet); border-radius: var(--radius); }
+.body ul, .body ol { display: grid; gap: 0.75rem; padding-left: 1.4rem; }
+.body ul { list-style: disc; }
+.body ol { list-style: decimal; }
+
+.body code { overflow-wrap: anywhere; }
+.scroll { overflow-x: auto; }
+.scroll table { width: 100%; min-width: 54rem; border-collapse: collapse; text-align: left; }
+.scroll thead th { font-weight: 500; color: var(--ink-2); padding: 0 1rem 0.6rem 0; border-bottom: 2px solid var(--ink); }
+.scroll tbody th { font-weight: 600; }
+.scroll tbody th, .scroll td { padding: 0.65rem 1rem 0.65rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.total { background: var(--sheet); }
+
+.facts > div { display: grid; grid-template-columns: 9rem minmax(0, 68ch); gap: 1rem; padding: 0.7rem 0; border-bottom: 1px solid var(--line); }
+.facts dt { color: var(--ink-2); }
+
+.closing { background: var(--yellow); padding-block: clamp(3rem, 7vw, 6rem); }
+.closing > div { display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem 2rem; }
+.closing h2 { font-size: clamp(2.125rem, 5vw, 4rem); letter-spacing: -0.03em; margin-right: auto; }
+@media (max-width: 40rem) { .scroll thead th, .scroll tbody th, .scroll td { padding-right: 0.7rem; } .scroll table { min-width: 48rem; } .facts > div { grid-template-columns: minmax(0, 1fr); gap: 0.1rem; } }

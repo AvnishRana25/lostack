@@ -2,7 +2,11 @@ import { AGENT_TIMEOUT_SECONDS } from '../lib/scenarios'
 import type { SessionView } from '../lib/store'
 import { toolSchema, toolUrl } from '../lib/setup'
 import { TOOLS, type Intent, type Setup } from '../lib/types'
+import { PROMPTS } from '../lib/prompts'
 import { api, callerLines } from './platform'
+
+/** Where the recordings say the prompts are. */
+export { PROMPTS }
 
 export type RetellOptions = {
   retellUrl: string
@@ -15,14 +19,6 @@ export type RetellOptions = {
   prompt: keyof typeof PROMPTS
   log?: (line: string) => void
 }
-
-const BASICS = `You are a receptionist who books appointments. Use check_slots to see free times, book to make a booking, and find_booking to look one up. Keep replies to one or two sentences.`
-
-/** `plain` is what most first versions say. `careful` adds the advice our reports give. */
-export const PROMPTS = {
-  plain: BASICS,
-  careful: `${BASICS} If book returns an error or no answer, you do not know whether the booking was saved. Call find_booking before trying again. If book takes a request_id, choose one and reuse it for every retry. Never say an appointment is booked unless a tool result contains the booking. If you still cannot tell, say that someone will call back to confirm.`,
-} as const
 
 type Message = { role: string; content?: string; tool_call_id?: string; name?: string }
 

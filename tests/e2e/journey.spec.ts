@@ -231,8 +231,23 @@ test('nothing spills off a very narrow phone', async ({ page, request }) => {
   for (let i = 0; i < 6; i++) await send(request, token, 'check_slots', { date: ask.date })
   await expect(page.getByText('6 requests so far, 0 to book.')).toBeVisible()
   await noSidewaysScroll(page)
+  for (const path of ['/', '/retell', '/busy']) {
+    await page.goto(path)
+    await noSidewaysScroll(page)
+  }
+})
+
+test('the study of a real agent compares both prompts, from its own recordings', async ({ page }) => {
   await page.goto('/')
+  await page.getByRole('link', { name: 'See 40 chats with a real Retell agent' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('What happens when an AI booking agent loses the reply?')
+  await expect(page.getByText('0 of 10 callers told the truth.')).toBeVisible()
+  await expect(page.getByText('Not yet. Would you like to book for 9:00 or 11:30 on December 28th?')).toBeVisible()
   await noSidewaysScroll(page)
+  await accessible(page)
+  await page.getByRole('radio', { name: 'Not saved' }).check()
+  await expect(page.getByText('10 of 10 callers told the truth.')).toHaveCount(2)
+  await expect(page.getByRole('row', { name: /^Plain Both/ })).toContainText('10 of 20')
 })
 
 test('a wrong link explains itself', async ({ page }) => {

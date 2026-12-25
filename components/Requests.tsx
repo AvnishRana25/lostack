@@ -15,10 +15,10 @@ export function Requests({ attempts, timezone }: { attempts: readonly AttemptRow
           const earlier = attempt.toolCallId ? attempts.findIndex((a) => a.toolCallId === attempt.toolCallId) : i
           return (
             <tr key={attempt.id}>
-              <td>{i + 1}<small><time dateTime={attempt.receivedAt}>{clockText(attempt.receivedAt, timezone)}</time></small></td>
+              <td data-label="Request">{i + 1}<small><time dateTime={attempt.receivedAt}>{clockText(attempt.receivedAt, timezone)}</time></small></td>
               <td>{asked}{attempt.toolCallId && <small>{earlier < i ? `Same call ID as request ${earlier + 1}` : `Call ID ${attempt.toolCallId}`}</small>}</td>
-              <td>{did}</td>
-              <td className={trouble ? styles.trouble : undefined}>{got}</td>
+              <td data-label="Calendar">{did}</td>
+              <td data-label="Agent got" className={trouble ? styles.trouble : undefined}>{got}</td>
             </tr>
           )
         })}

@@ -39,11 +39,10 @@ export function Report({ report, owner }: { report: SessionView; owner?: string 
         </div>
         <section className={styles.field} aria-label="What happened">
           <div className={styles.scroll} tabIndex={0}>
-            <Chart replay run={report} summary={`${verdict.headline} The table below lists each request.`} />
+            <Chart replay numbered run={report} summary={`${verdict.headline} The table below lists each request.`} />
           </div>
         </section>
         <div className={`wrap ${styles.body}`}>
-          {owner && <Manage owner={owner} sharing={report.sharing} />}
           <Findings view={report} />
           {verdict.causes.length > 0 && (
             <section className={styles.fix}>
@@ -84,6 +83,7 @@ export function Report({ report, owner }: { report: SessionView; owner?: string 
               <pre tabIndex={0}>{JSON.stringify({ setup, intent, bookings, attempts, said: report.said, connections: report.connections, verdict }, null, 2)}</pre>
             </details>
           </section>
+          {owner && <Manage owner={owner} sharing={report.sharing} />}
         </div>
         <section className={styles.next}>
           <div className="wrap">
@@ -103,9 +103,9 @@ export function Report({ report, owner }: { report: SessionView; owner?: string 
 function agentText({ origin, attempts, secretHeader }: SessionView): string {
   if (origin === 'sample_hasty') return 'Our sample agent that books again when it hears nothing. It’s scripted, but its requests and these records are real.'
   if (origin === 'sample_careful') return 'Our sample agent that looks before it retries. It’s scripted, but its requests and these records are real.'
-  const platform = attempts[0]?.platform
-  if (!platform) return 'It sent no requests.'
-  return `Connected by whoever ran the test, using ${PLATFORM[platform]}. ${secretHeader
+  const formats = [...new Set(attempts.map((a) => a.platform))].map((platform) => PLATFORM[platform])
+  if (!formats.length) return 'It sent no requests.'
+  return `Connected by whoever ran the test, using ${formats.join(' and ')}. ${secretHeader
     ? 'Every request carried the test’s secret header.'
     : 'That is the shape of the requests, not proof of who sent them. Anyone with the address could have.'}`
 }

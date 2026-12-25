@@ -8,7 +8,7 @@
 .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3rem clamp(2rem, 5vw, 5rem); padding-block: clamp(2rem, 4vw, 3.5rem) 6rem; align-items: start; }
 .column { display: grid; gap: 3rem; min-width: 0; }
 .follow { position: sticky; top: 2rem; }
-.column section { display: grid; gap: 1rem; min-width: 0; }
+.column section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; min-width: 0; }
 .column h2 { font-size: 1.5rem; }
 .error { color: var(--red); font-weight: 500; }
 

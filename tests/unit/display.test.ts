@@ -35,6 +35,12 @@ group('the chart', () => {
     expect(line('a-reply').to.s).toBeGreaterThan(1)
     expect(slow.ticks.find((t) => t.tone === 'gave_up')!.t).toBeLessThan(line('b-ask').to.t)
   })
+  test('requests are numbered only where a table uses the numbers', () => {
+    const run = { intent: INTENT, said: { label: null, source: null, words: null }, bookings: [], attempts: [book('look', { tool: 'find_booking', receivedAt: ms(0), answeredAt: ms(6) }), book('b', { receivedAt: ms(710), answeredAt: ms(716) })] }
+    const labels = (numbered: boolean) => layoutChart(run, numbered).ticks.map((t) => t.label)
+    expect(labels(false)).toEqual(['0.7 s'])
+    expect(labels(true)).toEqual(['#1', '#2 at 0.7 s'])
+  })
   test('two rows are two bars, whatever the requests say', () => {
     expect(slow.lanes).toBe(2)
     expect(chart({ attempts: [book('a', { answeredAt: ms(6) })], bookings: [row('a'), row('ghost')] }).lanes).toBe(2)

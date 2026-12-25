@@ -38,11 +38,12 @@ export const DELIVERY: Record<Delivery, { name: string; does: string }> = {
   error: { name: 'Error 504', does: 'An immediate “gateway timeout”.' },
 }
 
-export const CONTRACT: Record<Contract, { name: string; does: string }> = {
-  no_protection: { name: 'No protection', does: 'Saves whatever it’s sent, like adding an event to a shared calendar.' },
-  checks_first: { name: 'Checks first', does: 'Looks for a clash, then saves, as two separate steps.' },
-  unique_slot: { name: 'One per slot', does: 'The database itself refuses a second booking for a slot.' },
-  request_key: { name: 'Request ID', does: 'The same request ID always returns the first booking.' },
+/** `built` is what really happens in Postgres. */
+export const CONTRACT: Record<Contract, { name: string; does: string; built: string }> = {
+  no_protection: { name: 'No protection', does: 'Saves whatever it’s sent, like adding an event to a shared calendar.', built: 'A plain insert.' },
+  checks_first: { name: 'Checks first', does: 'Looks for a clash, then saves, as two separate steps.', built: 'A count, then an insert, at read committed. Another save can finish in between.' },
+  unique_slot: { name: 'One per slot', does: 'The database itself refuses a second booking for a slot.', built: 'A unique index on the slot. A second insert waits for the first, then fails.' },
+  request_key: { name: 'Request ID', does: 'The same request ID always returns the first booking.', built: 'A unique index on the request ID. A repeat with the same details gets the first booking. With other details it’s refused.' },
 }
 
 export const honoursKeys = ({ contract }: Pick<Setup, 'contract'>) => contract === 'request_key'

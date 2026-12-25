@@ -18,18 +18,19 @@ export type ChartInput = Pick<SessionView, 'attempts' | 'bookings' | 'said' | 'i
 const SAID_TEXT: Record<Said, string> = { booked: 'Told “booked”', not_booked: 'Told “not booked”', checking: 'Told “we’ll confirm”' }
 const SLOW_MS = 300
 
-/** Positions come from recorded times. Order and overlap are exact, and long gaps are shortened to fit. */
-export function layoutChart({ attempts, bookings, said, intent }: ChartInput): ChartLayout {
+/** Positions come from recorded times. Order and overlap are exact, and long gaps are shortened to fit. `numbered` adds the numbers the tables use. */
+export function layoutChart({ attempts, bookings, said, intent }: ChartInput, numbered = false): ChartLayout {
   const x = timeline(attempts)
   const lines: Line[] = [{ key: 'ask', from: { t: 0.2, s: CALLER! }, to: { t: 0.2 + TRAVEL, s: AGENT! }, tone: 'said', label: `wants ${intent.time}` }]
   const ticks: Tick[] = []
   const bands: Band[] = []
   const start = attempts[0]?.receivedAt
 
-  for (const a of attempts) {
+  for (const [i, a] of attempts.entries()) {
     const arrives = x(a.receivedAt)
     lines.push({ key: `${a.id}-ask`, from: { t: arrives - TRAVEL, s: AGENT! }, to: { t: arrives, s: CALENDAR! }, tone: 'request', label: requestLabel(a) })
-    if (a.tool === 'book') ticks.push({ t: arrives - TRAVEL, label: since(start!, a.receivedAt), tone: 'plain' })
+    const label = [numbered && `#${i + 1}`, a.tool === 'book' && since(start!, a.receivedAt)].filter(Boolean).join(' at ')
+    if (label) ticks.push({ t: arrives - TRAVEL, label, tone: 'plain' })
     const gone = goneAt(a)
     if (gone) ticks.push({ t: x(gone), label: 'gave up', tone: 'gave_up' })
     if (a.answeredAt && !gone) {

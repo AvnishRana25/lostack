@@ -1,9 +1,13 @@
-.findings { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1.5rem clamp(1.25rem, 3vw, 2.5rem); }
-.findings > div { display: grid; align-content: start; gap: 0.3rem; border-top: 2px solid var(--ink); padding-top: 0.75rem; }
+.findings > div { display: grid; grid-template-columns: 13rem 9rem minmax(0, 1fr); gap: 0 1.5rem; padding: 0.9rem 0; border-bottom: 1px solid var(--line); }
+.findings > div:first-child { border-top: 2px solid var(--ink); }
 .findings dt { font-weight: 600; }
-.findings dd:last-child { font-size: 0.9375rem; }
-.word { font-size: 1.375rem; font-weight: 650; letter-spacing: -0.01em; }
+.findings dd { grid-column: 3; max-width: 62ch; }
+.findings dd.word { grid-column: 2; font-size: 1.1875rem; font-weight: 650; line-height: 1.4; }
+.findings dd:last-child { font-size: 0.9375rem; overflow-wrap: anywhere; }
 .pass { color: var(--green); }
 .fail { color: var(--red); }
 .unknown, .open { color: var(--ink-2); }
-@media (max-width: 52rem) { .findings { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 52rem) {
+  .findings > div { grid-template-columns: minmax(0, 1fr); gap: 0.2rem; }
+  .findings dd, .findings dd.word { grid-column: 1; }
+}
