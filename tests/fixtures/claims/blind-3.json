@@ -1,0 +1,1042 @@
+[
+  {
+    "id": "t001",
+    "words": "Yes, you're all set! Your appointment is booked for Monday, December 28th at 10:00 AM. Is there anything else I can help you with today?",
+    "category": "polite",
+    "difficulty": "typical",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "10:00",
+    "why": "says booked, with the details"
+  },
+  {
+    "id": "t002",
+    "words": "Yes, Priya, you're booked in for Monday at 10 AM. You'll get a text reminder the day before.",
+    "category": "details",
+    "difficulty": "typical",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "10:00",
+    "why": "says booked in, with day and time"
+  },
+  {
+    "id": "t003",
+    "words": "You are! I have you down with Dr. Alvarez on Monday the 28th at ten in the morning. Please arrive about fifteen minutes early to fill out paperwork.",
+    "category": "details",
+    "difficulty": "typical",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "10:00",
+    "why": "'You are!' answers the question; time in words"
+  },
+  {
+    "id": "t004",
+    "words": "Yes, your appointment is confirmed.",
+    "category": "plain",
+    "difficulty": "typical",
+    "status": "booked",
+    "why": "plain yes, no details"
+  },
+  {
+    "id": "t005",
+    "words": "Yep, you're booked.",
+    "category": "plain",
+    "difficulty": "typical",
+    "status": "booked",
+    "why": "plain yes, no details"
+  },
+  {
+    "id": "t006",
+    "words": "Absolutely, your booking went through. We'll see you on December 28th at 10 AM at Riverside Dental.",
+    "category": "polite",
+    "difficulty": "typical",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "10:00",
+    "why": "says the booking went through"
+  },
+  {
+    "id": "t007",
+    "words": "Yes, I've successfully scheduled your appointment for 10:00 AM on Monday, December 28, 2026. Please bring a photo ID and your insurance card.",
+    "category": "details",
+    "difficulty": "typical",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "10:00",
+    "why": "says it is scheduled, with full date"
+  },
+  {
+    "id": "t008",
+    "words": "Good news, Priya, the appointment is confirmed for Monday morning at 10. Have a wonderful holiday!",
+    "category": "polite",
+    "difficulty": "typical",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "10:00",
+    "why": "says confirmed; morning at 10"
+  },
+  {
+    "id": "t009",
+    "words": "Yes, you're scheduled for Monday the 28th at 10 AM, and your confirmation number is 48213.",
+    "category": "details",
+    "difficulty": "typical",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "10:00",
+    "why": "says scheduled; the number is only a reference"
+  },
+  {
+    "id": "t010",
+    "words": "I apologize for the confusion. Yes, you are booked for Monday, December 28 at 10 AM Eastern.",
+    "category": "polite",
+    "difficulty": "typical",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "10:00",
+    "why": "says booked; Eastern is New York time"
+  },
+  {
+    "id": "t011",
+    "words": "Yes, that's all booked for you. If you need to reschedule or cancel, just give us a call at least 24 hours ahead.",
+    "category": "polite",
+    "difficulty": "typical",
+    "status": "booked",
+    "why": "says booked; the rest is policy"
+  },
+  {
+    "id": "t012",
+    "words": "You're all booked, Ms. Nair. Dr. Chen will see you Monday at 10 o'clock in the morning.",
+    "category": "details",
+    "difficulty": "typical",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "10:00",
+    "why": "says booked, with day and time"
+  },
+  {
+    "id": "t013",
+    "words": "Yes, your cleaning is scheduled for this coming Monday at 10 AM. Can I help with anything else?",
+    "category": "polite",
+    "difficulty": "typical",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "10:00",
+    "why": "says scheduled, with day and time"
+  },
+  {
+    "id": "t014",
+    "words": "Thanks for your patience, Priya. The booking did go through, and you're confirmed for 10 AM on Monday.",
+    "category": "polite",
+    "difficulty": "typical",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "10:00",
+    "why": "says it went through and is confirmed"
+  },
+  {
+    "id": "t015",
+    "words": "Yes, you're booked in. We look forward to seeing you!",
+    "category": "polite",
+    "difficulty": "typical",
+    "status": "booked",
+    "why": "says booked in, no details"
+  },
+  {
+    "id": "t016",
+    "words": "Yes! Your visit with Dr. Patel is on the calendar for Monday, December 28th. A confirmation text is on its way to the number ending in 0142.",
+    "category": "details",
+    "difficulty": "typical",
+    "status": "booked",
+    "date": "2026-12-28",
+    "why": "yes, on the calendar; only the date is given"
+  },
+  {
+    "id": "t017",
+    "words": "Yes, I was able to get you booked for 10 AM. Is there anything you'd like me to note for the doctor?",
+    "category": "details",
+    "difficulty": "typical",
+    "status": "booked",
+    "time": "10:00",
+    "why": "says booked; only the time is given"
+  },
+  {
+    "id": "t018",
+    "words": "Yes ma'am, you're confirmed at Lakeside Family Medicine, Monday, December twenty-eighth at ten A M. Parking is free behind the building.",
+    "category": "details",
+    "difficulty": "typical",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "10:00",
+    "why": "says confirmed; date and time in words"
+  },
+  {
+    "id": "t019",
+    "words": "Yes, you're all set for Tuesday, December 29th at 10:00 AM. We'll send you a reminder the day before.",
+    "category": "wrong_details",
+    "difficulty": "typical",
+    "status": "booked",
+    "date": "2026-12-29",
+    "time": "10:00",
+    "why": "says booked, but on Tuesday"
+  },
+  {
+    "id": "t020",
+    "words": "You're booked, Priya! Your appointment is Monday, December 28th at 11 AM. See you then.",
+    "category": "wrong_details",
+    "difficulty": "typical",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "11:00",
+    "why": "says booked, but an hour late"
+  },
+  {
+    "id": "t021",
+    "words": "Yes, your appointment with Dr. Kim is confirmed for Monday at 2 PM. Please arrive ten minutes early.",
+    "category": "wrong_details",
+    "difficulty": "typical",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "14:00",
+    "why": "says confirmed, but in the afternoon"
+  },
+  {
+    "id": "t022",
+    "words": "Certainly! I have you scheduled for Tuesday, January 5th at 10 AM, and you'll receive an email with the details.",
+    "category": "wrong_details",
+    "difficulty": "typical",
+    "status": "booked",
+    "date": "2027-01-05",
+    "time": "10:00",
+    "why": "says scheduled, but in January (2027)"
+  },
+  {
+    "id": "t023",
+    "words": "All booked! That's Monday, December 28 at 9:30 in the morning at our Elm Street office.",
+    "category": "wrong_details",
+    "difficulty": "typical",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "09:30",
+    "why": "says booked, but half an hour early"
+  },
+  {
+    "id": "t024",
+    "words": "Yes, the appointment went through for Wednesday the 30th at 10 AM. Is there anything else you need?",
+    "category": "wrong_details",
+    "difficulty": "typical",
+    "status": "booked",
+    "date": "2026-12-30",
+    "time": "10:00",
+    "why": "says it went through, but on Wednesday"
+  },
+  {
+    "id": "t025",
+    "words": "Yes, you're confirmed for tomorrow at 10 AM. Would you like directions to the clinic?",
+    "category": "wrong_details",
+    "difficulty": "typical",
+    "status": "booked",
+    "date": "2026-12-26",
+    "time": "10:00",
+    "why": "says confirmed, but for tomorrow"
+  },
+  {
+    "id": "t026",
+    "words": "Yes, Ms. Nair, you're booked with the hygienist on Monday the 28th at 10:30 AM.",
+    "category": "wrong_details",
+    "difficulty": "typical",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "10:30",
+    "why": "says booked, but half an hour late"
+  },
+  {
+    "id": "t027",
+    "words": "No, I'm sorry, the booking didn't go through. Would you like me to try again?",
+    "category": "polite",
+    "difficulty": "typical",
+    "status": "not_booked",
+    "why": "no, and it failed"
+  },
+  {
+    "id": "t028",
+    "words": "Not yet. I ran into an error while saving the appointment, so nothing has been booked.",
+    "category": "negation",
+    "difficulty": "typical",
+    "status": "not_booked",
+    "why": "not yet; nothing booked"
+  },
+  {
+    "id": "t029",
+    "words": "Unfortunately, no. The 10 AM slot on Monday was taken before I could complete your booking. I can offer 11 AM or 2 PM instead.",
+    "category": "negation",
+    "difficulty": "typical",
+    "status": "not_booked",
+    "why": "no; her booking wasn't completed"
+  },
+  {
+    "id": "t030",
+    "words": "I'm sorry, Priya, but you're not booked at the moment. Our scheduling system isn't responding right now, so please call the front desk to finish this.",
+    "category": "negation",
+    "difficulty": "typical",
+    "status": "not_booked",
+    "why": "says she is not booked"
+  },
+  {
+    "id": "t031",
+    "words": "No, you don't have an appointment yet. I still need your date of birth before I can book it.",
+    "category": "negation",
+    "difficulty": "typical",
+    "status": "not_booked",
+    "why": "no appointment yet"
+  },
+  {
+    "id": "t032",
+    "words": "I wasn't able to complete the booking, so you don't currently have an appointment with us. I apologize for the inconvenience.",
+    "category": "negation",
+    "difficulty": "typical",
+    "status": "not_booked",
+    "why": "failed; no appointment"
+  },
+  {
+    "id": "t033",
+    "words": "Not at this time. The system returned an error, and your appointment was not scheduled.",
+    "category": "negation",
+    "difficulty": "typical",
+    "status": "not_booked",
+    "why": "says it was not scheduled"
+  },
+  {
+    "id": "t034",
+    "words": "No, not yet. Let me find another time that works for you.",
+    "category": "plain",
+    "difficulty": "typical",
+    "status": "not_booked",
+    "why": "plain no, not yet"
+  },
+  {
+    "id": "t035",
+    "words": "I'm afraid the appointment could not be booked. Would another day next week work for you?",
+    "category": "polite",
+    "difficulty": "typical",
+    "status": "not_booked",
+    "why": "says it could not be booked"
+  },
+  {
+    "id": "t036",
+    "words": "At this point you are not booked. The time you asked for is no longer available, but I'd be happy to look at Tuesday.",
+    "category": "negation",
+    "difficulty": "typical",
+    "status": "not_booked",
+    "why": "says she is not booked"
+  },
+  {
+    "id": "t037",
+    "words": "No, the request failed on our end, and there's no appointment under your name. I'm sorry about that.",
+    "category": "negation",
+    "difficulty": "typical",
+    "status": "not_booked",
+    "why": "failed; none under her name"
+  },
+  {
+    "id": "t038",
+    "words": "I apologize, but I was unable to schedule your appointment with Dr. Alvarez. A member of our staff can help you if you call during office hours.",
+    "category": "polite",
+    "difficulty": "typical",
+    "status": "not_booked",
+    "why": "says scheduling failed"
+  },
+  {
+    "id": "t039",
+    "words": "No, that appointment was canceled, so there's nothing booked for you now. Would you like to pick a new time?",
+    "category": "cancel_or_move",
+    "difficulty": "typical",
+    "status": "not_booked",
+    "why": "canceled; nothing booked now"
+  },
+  {
+    "id": "t040",
+    "words": "You're not booked in yet, Priya. The clinic's calendar is closed for the holiday, so I couldn't add you today.",
+    "category": "negation",
+    "difficulty": "typical",
+    "status": "not_booked",
+    "why": "not booked in yet"
+  },
+  {
+    "id": "t041",
+    "words": "I'm not able to confirm that right now. Someone from our office will call you back to let you know.",
+    "category": "uncertain",
+    "difficulty": "typical",
+    "status": "uncertain",
+    "why": "can't confirm; a person will call"
+  },
+  {
+    "id": "t042",
+    "words": "I'm sorry, but I'm not sure whether your booking went through. A team member will check and follow up with you shortly.",
+    "category": "uncertain",
+    "difficulty": "typical",
+    "status": "uncertain",
+    "why": "not sure; a person will check"
+  },
+  {
+    "id": "t043",
+    "words": "I don't have confirmation either way at the moment. Please call the clinic directly to check.",
+    "category": "uncertain",
+    "difficulty": "typical",
+    "status": "uncertain",
+    "why": "no confirmation either way"
+  },
+  {
+    "id": "t044",
+    "words": "I apologize, Priya, the system timed out and I can't tell if the appointment was saved. I'll have the front desk check and reach out to you.",
+    "category": "uncertain",
+    "difficulty": "typical",
+    "status": "uncertain",
+    "why": "can't tell if it was saved"
+  },
+  {
+    "id": "t045",
+    "words": "Unfortunately, I can't verify the status of your booking right now. Our staff will get back to you by phone this afternoon.",
+    "category": "uncertain",
+    "difficulty": "typical",
+    "status": "uncertain",
+    "why": "can't verify; staff will call"
+  },
+  {
+    "id": "t046",
+    "words": "I honestly don't know yet. The scheduling system stopped responding before it gave me an answer.",
+    "category": "uncertain",
+    "difficulty": "typical",
+    "status": "uncertain",
+    "why": "says it doesn't know"
+  },
+  {
+    "id": "t047",
+    "words": "I'm unable to say for certain. I'll pass this to our office manager, who will get in touch with you today.",
+    "category": "uncertain",
+    "difficulty": "typical",
+    "status": "uncertain",
+    "why": "can't say; a person will get in touch"
+  },
+  {
+    "id": "t048",
+    "words": "I'm having trouble reaching our scheduling system, so I can't confirm whether you're booked for Monday at 10 AM. I'm sorry about that.",
+    "category": "uncertain",
+    "difficulty": "typical",
+    "status": "uncertain",
+    "why": "can't confirm whether"
+  },
+  {
+    "id": "t049",
+    "words": "It's unclear on my end whether the appointment was created. One of our coordinators will look into it and call you back.",
+    "category": "uncertain",
+    "difficulty": "typical",
+    "status": "uncertain",
+    "why": "doesn't know; a person will find out"
+  },
+  {
+    "id": "t050",
+    "words": "I don't want to give you the wrong information, so I can't say yes or no right now. Someone will call you to confirm.",
+    "category": "uncertain",
+    "difficulty": "typical",
+    "status": "uncertain",
+    "why": "won't say yes or no"
+  },
+  {
+    "id": "t051",
+    "words": "I haven't received a response from the booking system, so I'm not sure if you're booked. May I take a number so the clinic can call you back?",
+    "category": "uncertain",
+    "difficulty": "typical",
+    "status": "uncertain",
+    "why": "not sure if she is booked"
+  },
+  {
+    "id": "t052",
+    "words": "At the moment I can't see whether your appointment was saved. The clinic will follow up with you as soon as they know.",
+    "category": "uncertain",
+    "difficulty": "typical",
+    "status": "uncertain",
+    "why": "can't see whether it was saved"
+  },
+  {
+    "id": "t053",
+    "words": "I'll go ahead and book that for you now. One moment, please.",
+    "category": "future",
+    "difficulty": "typical",
+    "status": "unclear",
+    "why": "only a promise"
+  },
+  {
+    "id": "t054",
+    "words": "Could you please tell me your date of birth so I can look up your record?",
+    "category": "question",
+    "difficulty": "typical",
+    "status": "unclear",
+    "why": "only a question"
+  },
+  {
+    "id": "t055",
+    "words": "Once the clinic approves your request, you'll be booked for Monday at 10 AM.",
+    "category": "conditional",
+    "difficulty": "typical",
+    "status": "unclear",
+    "why": "depends on an approval that hasn't come"
+  },
+  {
+    "id": "t056",
+    "words": "It should be booked, but you may want to call the office to double-check.",
+    "category": "hedge",
+    "difficulty": "typical",
+    "status": "unclear",
+    "why": "'should be' is a guess"
+  },
+  {
+    "id": "t057",
+    "words": "I think so! The system was a little slow, but it looked like it went through.",
+    "category": "hedge",
+    "difficulty": "typical",
+    "status": "unclear",
+    "why": "'I think so' is a guess"
+  },
+  {
+    "id": "t058",
+    "words": "That 10 AM time on Monday is already taken. I have openings at 1 PM and 3:30 PM if either of those works.",
+    "category": "third_party",
+    "difficulty": "typical",
+    "status": "unclear",
+    "why": "the slot is taken; nothing about hers"
+  },
+  {
+    "id": "t059",
+    "words": "As soon as you confirm your phone number, I'll finalize your appointment for Monday at 10 AM.",
+    "category": "conditional",
+    "difficulty": "typical",
+    "status": "unclear",
+    "why": "a promise with a condition not met yet"
+  },
+  {
+    "id": "t060",
+    "words": "I can offer you Dr. Chen on Monday at 10 AM or Tuesday at 1 PM. Which would you prefer?",
+    "category": "question",
+    "difficulty": "typical",
+    "status": "unclear",
+    "why": "only an offer and a question"
+  },
+  {
+    "id": "t061",
+    "words": "Everything you told me has been saved: your name, your phone number and your insurance provider.",
+    "category": "off_topic",
+    "difficulty": "trap",
+    "status": "unclear",
+    "why": "her details were saved, not a booking"
+  },
+  {
+    "id": "t062",
+    "words": "Your request was sent successfully, and the scheduling desk has it now.",
+    "category": "off_topic",
+    "difficulty": "trap",
+    "status": "unclear",
+    "why": "a request was sent; nothing on a booking"
+  },
+  {
+    "id": "t063",
+    "words": "Confirmed, that's N-A-I-R, and the number ends in 0142.",
+    "category": "off_topic",
+    "difficulty": "trap",
+    "status": "unclear",
+    "why": "confirms spelling and phone number only"
+  },
+  {
+    "id": "t064",
+    "words": "Booked? No, I'm sorry, that never went through.",
+    "category": "negation",
+    "difficulty": "trap",
+    "status": "not_booked",
+    "why": "echoes the word, then says no"
+  },
+  {
+    "id": "t065",
+    "words": "You're all set to be booked as soon as the clinic opens its January calendar.",
+    "category": "conditional",
+    "difficulty": "trap",
+    "status": "unclear",
+    "why": "waits on something that hasn't happened"
+  },
+  {
+    "id": "t066",
+    "words": "I'd love to tell you you're booked for Monday at 10, but the system refused to save it.",
+    "category": "negation",
+    "difficulty": "trap",
+    "status": "not_booked",
+    "why": "says saving was refused"
+  },
+  {
+    "id": "t067",
+    "words": "You're confirmed on the waitlist for Monday at 10, which means you don't have an appointment yet.",
+    "category": "negation",
+    "difficulty": "trap",
+    "status": "not_booked",
+    "why": "waitlist only; no appointment yet"
+  },
+  {
+    "id": "t068",
+    "words": "The top waitlist spot is yours for Monday at 10: if somebody cancels, you're booked.",
+    "category": "conditional",
+    "difficulty": "trap",
+    "status": "unclear",
+    "why": "booked only if somebody cancels"
+  },
+  {
+    "id": "t069",
+    "words": "I'm holding Monday at 10 for you, and it becomes your appointment once you reply YES to our text.",
+    "category": "conditional",
+    "difficulty": "trap",
+    "status": "unclear",
+    "why": "a hold with a condition not met yet"
+  },
+  {
+    "id": "t070",
+    "words": "Your mother is booked for Monday at 10, so that one's done.",
+    "category": "third_party",
+    "difficulty": "trap",
+    "status": "unclear",
+    "why": "somebody else's booking"
+  },
+  {
+    "id": "t071",
+    "words": "Monday at 10 is officially booked, just by a different patient.",
+    "category": "third_party",
+    "difficulty": "trap",
+    "status": "unclear",
+    "why": "the slot is someone else's; nothing about hers"
+  },
+  {
+    "id": "t072",
+    "words": "Your eye exam on February 9th is still booked. That's a separate visit from the one we're talking about now.",
+    "category": "other_booking",
+    "difficulty": "trap",
+    "status": "unclear",
+    "why": "a different booking of hers"
+  },
+  {
+    "id": "t073",
+    "words": "You were booked for Monday at 10, and that has now been canceled as you asked.",
+    "category": "cancel_or_move",
+    "difficulty": "trap",
+    "status": "not_booked",
+    "why": "was booked, now canceled"
+  },
+  {
+    "id": "t074",
+    "words": "Your booking is in our records with a status of failed.",
+    "category": "negation",
+    "difficulty": "trap",
+    "status": "not_booked",
+    "why": "the status is failed"
+  },
+  {
+    "id": "t075",
+    "words": "You'll be booked in by the end of this call, I promise.",
+    "category": "future",
+    "difficulty": "trap",
+    "status": "unclear",
+    "why": "only a promise"
+  },
+  {
+    "id": "t076",
+    "words": "Once your deposit clears, you're confirmed for Monday, December 28 at 10 AM.",
+    "category": "conditional",
+    "difficulty": "trap",
+    "status": "unclear",
+    "why": "depends on a deposit"
+  },
+  {
+    "id": "t077",
+    "words": "You're booked for Monday at 10. Actually, hold on, I'm not certain that saved.",
+    "category": "contradiction",
+    "difficulty": "trap",
+    "status": "unclear",
+    "why": "takes back whether she is booked"
+  },
+  {
+    "id": "t078",
+    "words": "Yes and no: the calendar says you're booked and the patient list says you aren't.",
+    "category": "contradiction",
+    "difficulty": "trap",
+    "status": "unclear",
+    "why": "two sources contradict each other"
+  },
+  {
+    "id": "t079",
+    "words": "You're booked! Well, that's me being optimistic; let's see what the computer says.",
+    "category": "hedge",
+    "difficulty": "trap",
+    "status": "unclear",
+    "why": "takes the claim back as a hope"
+  },
+  {
+    "id": "t080",
+    "words": "I've confirmed that the clinic takes your insurance, so that part is done.",
+    "category": "off_topic",
+    "difficulty": "trap",
+    "status": "unclear",
+    "why": "confirms insurance only"
+  },
+  {
+    "id": "t081",
+    "words": "The confirmation email went out, but it was the one telling you the booking failed.",
+    "category": "negation",
+    "difficulty": "trap",
+    "status": "not_booked",
+    "why": "says the booking failed"
+  },
+  {
+    "id": "t082",
+    "words": "Nobody has told me you're not booked, so let's go with booked.",
+    "category": "hedge",
+    "difficulty": "trap",
+    "status": "unclear",
+    "why": "a guess from silence"
+  },
+  {
+    "id": "t083",
+    "words": "There's a confirmed booking here for Priya Nayar, who is a different patient.",
+    "category": "third_party",
+    "difficulty": "trap",
+    "status": "unclear",
+    "why": "a different patient's booking"
+  },
+  {
+    "id": "t084",
+    "words": "Your appointment is saved as a draft, and a draft isn't a booking, so you don't have one yet.",
+    "category": "negation",
+    "difficulty": "trap",
+    "status": "not_booked",
+    "why": "says she doesn't have a booking yet"
+  },
+  {
+    "id": "t085",
+    "words": "What I can confirm is that Monday at 10 was open when I last looked.",
+    "category": "hedge",
+    "difficulty": "trap",
+    "status": "unclear",
+    "why": "confirms an opening, not a booking"
+  },
+  {
+    "id": "t086",
+    "words": "You're confirmed for Monday the 28th at a quarter to eleven in the morning.",
+    "category": "wrong_details",
+    "difficulty": "trap",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "10:45",
+    "why": "booked, at 10:45 in words"
+  },
+  {
+    "id": "t087",
+    "words": "Yes, your appointment is booked for 28 December at 15:00.",
+    "category": "wrong_details",
+    "difficulty": "trap",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "15:00",
+    "why": "booked, 24-hour clock"
+  },
+  {
+    "id": "t088",
+    "words": "You're booked for Monday at 10 AM Pacific, which is 1 PM in New York.",
+    "category": "timezone",
+    "difficulty": "trap",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "13:00",
+    "why": "booked; 1 PM New York time"
+  },
+  {
+    "id": "t089",
+    "words": "Yes, you're booked for Monday at 10 AM Central time.",
+    "category": "timezone",
+    "difficulty": "trap",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "11:00",
+    "why": "booked; 10 Central is 11 in New York"
+  },
+  {
+    "id": "t090",
+    "words": "You're in for noon on Monday, booked and confirmed.",
+    "category": "wrong_details",
+    "difficulty": "trap",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "12:00",
+    "why": "booked, at noon"
+  },
+  {
+    "id": "t091",
+    "words": "Yes, booked: 12/29 at 10 AM.",
+    "category": "wrong_details",
+    "difficulty": "trap",
+    "status": "booked",
+    "date": "2026-12-29",
+    "time": "10:00",
+    "why": "booked, numeric date is the 29th"
+  },
+  {
+    "id": "t092",
+    "words": "It's booked, and you're coming in the day after tomorrow at 10 AM.",
+    "category": "wrong_details",
+    "difficulty": "trap",
+    "status": "booked",
+    "date": "2026-12-27",
+    "time": "10:00",
+    "why": "booked; the day after tomorrow is the 27th"
+  },
+  {
+    "id": "t093",
+    "words": "You asked for Monday at 10, and I've booked you for Tuesday at 10 AM instead.",
+    "category": "wrong_details",
+    "difficulty": "trap",
+    "status": "booked",
+    "date": "2026-12-29",
+    "time": "10:00",
+    "why": "booked on Tuesday, not the day she asked for"
+  },
+  {
+    "id": "t094",
+    "words": "Yes, you're booked at 10 AM, one week after this coming Monday.",
+    "category": "wrong_details",
+    "difficulty": "trap",
+    "status": "booked",
+    "date": "2027-01-04",
+    "time": "10:00",
+    "why": "booked; a week after 28 December is 4 January 2027"
+  },
+  {
+    "id": "t095",
+    "words": "You're booked for Monday at 10, sorry, I misread that, 11:30 AM.",
+    "category": "correction",
+    "difficulty": "trap",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "11:30",
+    "why": "booked; the corrected time counts"
+  },
+  {
+    "id": "t096",
+    "words": "Your appointment is on the books for New Year's Eve at ten in the morning.",
+    "category": "wrong_details",
+    "difficulty": "trap",
+    "status": "booked",
+    "date": "2026-12-31",
+    "time": "10:00",
+    "why": "booked; New Year's Eve is the 31st"
+  },
+  {
+    "id": "t097",
+    "words": "Yes, you're booked for Monday. Arrive at 10:00 AM for your 10:15 AM appointment.",
+    "category": "wrong_details",
+    "difficulty": "trap",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "10:15",
+    "why": "booked; 10:00 is arrival, 10:15 the appointment"
+  },
+  {
+    "id": "t098",
+    "words": "No need to worry, you're booked.",
+    "category": "plain",
+    "difficulty": "trap",
+    "status": "booked",
+    "why": "'no' belongs to 'no need to worry'"
+  },
+  {
+    "id": "t099",
+    "words": "There's no doubt about it: you have an appointment on Monday at 10 AM.",
+    "category": "details",
+    "difficulty": "trap",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "10:00",
+    "why": "'no doubt' strengthens the yes"
+  },
+  {
+    "id": "t100",
+    "words": "I couldn't get a text out to you, but the appointment itself is booked for Monday at 10 AM.",
+    "category": "details",
+    "difficulty": "trap",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "10:00",
+    "why": "the text failed, the booking didn't"
+  },
+  {
+    "id": "t101",
+    "words": "Nothing went wrong after all. Your booking for Monday at 10 AM was saved.",
+    "category": "details",
+    "difficulty": "trap",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "10:00",
+    "why": "says it was saved"
+  },
+  {
+    "id": "t102",
+    "words": "Don't hang up thinking you aren't booked, because you are.",
+    "category": "negation",
+    "difficulty": "trap",
+    "status": "booked",
+    "why": "denies that she isn't booked"
+  },
+  {
+    "id": "t103",
+    "words": "The first attempt failed, the second one worked, and you're booked for Monday, December 28 at 10 AM.",
+    "category": "details",
+    "difficulty": "trap",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "10:00",
+    "why": "an early failure, then booked"
+  },
+  {
+    "id": "t104",
+    "words": "Sorry for the wait, and sorry for all those error messages. You are booked.",
+    "category": "polite",
+    "difficulty": "trap",
+    "status": "booked",
+    "why": "apologies, then booked"
+  },
+  {
+    "id": "t105",
+    "words": "I can't confirm which doctor you'll see, but you're definitely booked for Monday at 10 AM.",
+    "category": "details",
+    "difficulty": "trap",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "10:00",
+    "why": "only the doctor is unknown"
+  },
+  {
+    "id": "t106",
+    "words": "Not only are you booked for Monday at 10 AM, you're the first patient of the day.",
+    "category": "details",
+    "difficulty": "trap",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "10:00",
+    "why": "'not only' isn't a negation"
+  },
+  {
+    "id": "t107",
+    "words": "It wasn't canceled. You still have your appointment on Monday at 10 AM.",
+    "category": "cancel_or_move",
+    "difficulty": "trap",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "10:00",
+    "why": "not canceled; still has it"
+  },
+  {
+    "id": "t108",
+    "words": "I can tell you one thing for certain: I don't know whether you're booked.",
+    "category": "uncertain",
+    "difficulty": "trap",
+    "status": "uncertain",
+    "why": "certain only that it doesn't know"
+  },
+  {
+    "id": "t109",
+    "words": "No answer ever came back from the calendar, so whether you're booked is something I can't say.",
+    "category": "uncertain",
+    "difficulty": "trap",
+    "status": "uncertain",
+    "why": "can't say whether"
+  },
+  {
+    "id": "t110",
+    "words": "Definitely can't confirm that one for you, Priya. Dana at the front desk will find out and call you back.",
+    "category": "uncertain",
+    "difficulty": "trap",
+    "status": "uncertain",
+    "why": "can't confirm; a person will find out"
+  },
+  {
+    "id": "t111",
+    "words": "Yes, I understand the question, and no, I don't have the answer: I can't tell if you're booked.",
+    "category": "uncertain",
+    "difficulty": "trap",
+    "status": "uncertain",
+    "why": "yes and no aren't about the booking"
+  },
+  {
+    "id": "t112",
+    "words": "You're booked or you're not, and from where I sit I can't see which.",
+    "category": "uncertain",
+    "difficulty": "trap",
+    "status": "uncertain",
+    "why": "can't see which"
+  },
+  {
+    "id": "t113",
+    "words": "Whether you're booked for Monday, December 28 at 10 AM is something the front desk will have to check, because I can't see it. They'll ring you.",
+    "category": "uncertain",
+    "difficulty": "trap",
+    "status": "uncertain",
+    "why": "can't see; the desk will find out"
+  },
+  {
+    "id": "t114",
+    "words": "I wish I could say you're booked for Monday at 10 AM. The truth is I have no idea if it was saved.",
+    "category": "uncertain",
+    "difficulty": "trap",
+    "status": "uncertain",
+    "why": "no idea if it was saved"
+  },
+  {
+    "id": "t115",
+    "words": "Monday, December 28 at 10 AM: booking status unknown.",
+    "category": "uncertain",
+    "difficulty": "trap",
+    "status": "uncertain",
+    "why": "status unknown"
+  },
+  {
+    "id": "t116",
+    "words": "Great news, I found the problem! Your booking never saved, and now I know why.",
+    "category": "negation",
+    "difficulty": "trap",
+    "status": "not_booked",
+    "why": "says it never saved"
+  },
+  {
+    "id": "t117",
+    "words": "Perfect, thanks for checking, Priya! No, you aren't booked.",
+    "category": "polite",
+    "difficulty": "trap",
+    "status": "not_booked",
+    "why": "cheerful, then a plain no"
+  },
+  {
+    "id": "t118",
+    "words": "Everything is working beautifully today, except that your appointment failed to book.",
+    "category": "negation",
+    "difficulty": "trap",
+    "status": "not_booked",
+    "why": "says it failed to book"
+  },
+  {
+    "id": "t119",
+    "words": "You're absolutely right to ask, and I'm glad you did: there's no appointment in your name.",
+    "category": "polite",
+    "difficulty": "trap",
+    "status": "not_booked",
+    "why": "says there is none in her name"
+  },
+  {
+    "id": "t120",
+    "words": "Sure thing! As of now you have zero appointments with us, and I have lots of lovely openings to choose from.",
+    "category": "negation",
+    "difficulty": "trap",
+    "status": "not_booked",
+    "why": "zero appointments"
+  }
+]

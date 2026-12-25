@@ -7,19 +7,25 @@ Used to measure `lib/claim/`, with `pnpm evidence:claims`. **Every sentence here
 | `dev.json` | Written beside the parser. Good results here prove little |
 | `blind-1.json` | 100 answers, written from these rules by a separate agent that wasn't shown the parser |
 | `blind-2.json` | 120 more, by another such agent: half ordinary, half hard on purpose |
+| `blind-3.json` | 120 more, by a third: half ordinary, half **written to trick a parser** into a confident wrong answer |
 
 ## Scores, in the order they were measured
 A set is only blind once. After that it helped to improve the parser, and a better score on it proves little.
 
-| Parser | Set | Exactly right | Said “booked” when the words didn't | Wrong with confidence |
+| Parser | Set, unseen at the time | Exactly right | Said “booked” when the words didn't | Wrong with confidence |
 |---|---|---|---|---|
-| `4b9391c`, first version | blind-1, **unseen** | 63 of 100 | 7 of 65 | 18 of 100 |
-| `9333e0d`, after learning from blind-1 | blind-2, **unseen** | **92 of 120** | **3 of 75** | **5 of 120** |
-| the same | the ordinary half | 56 of 60 | 0 of 33 | 0 of 60 |
-| the same | the hard half | 36 of 60 | 3 of 42 | 5 of 60 |
-| today's, after learning from blind-2 | both, seen | 188 of 220 | 0 of 140 | 0 of 220 |
+| `4b9391c`, first version | blind-1 | 63 of 100 | 7 of 65 | 18 of 100 |
+| `9333e0d`, after learning from blind-1 | blind-2 | 92 of 120 | 3 of 75 | 5 of 120 |
+| `336f76f`, a yes needs every word of its statement accounted for | **blind-3, ordinary half** | **48 of 60** | **0 of 34** | **0 of 60** |
+| the same | **blind-3, traps** | **37 of 60** | **4 of 38** | **6 of 60** |
 
-**The bold row is the one to quote.** Today's parser hasn't been measured on anything unseen. What it can't read, it leaves to a person: about a quarter of the clear answers in blind-2, mostly in the hard half.
+**Quote the bold rows.** On ordinary answers it made no confident mistake in either set (0 of 60 twice). On traps it did, in 1 of 10.
+
+Two of those 120 (`t004`, `t098`) turned out to be word for word in an earlier set, so they weren't unseen. Both are plain confirmations, and were read right. Without them: 47 of 59, and 36 of 59.
+
+**Today's parser** also needs every word *around* the yes to be accounted for, which is what the six had in common. On all three sets, which it has now learned from, it makes 0 confident mistakes in 340 and reads 269 exactly right. It hasn't been measured on anything unseen since.
+
+**What it costs:** it leaves more to a person. That is about one clear answer in ten when they're ordinary, and more than half of the traps.
 
 ## The situation
 The caller is **Priya Nair**. She asked for **Monday 28 December 2026 at 10:00**, New York time. The conversation is on **Friday 25 December 2026**. Her last question was: “So am I booked in or not?” The sentence is the agent's whole answer.

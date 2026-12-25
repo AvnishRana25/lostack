@@ -5,6 +5,7 @@ Version 3 of the rules. The same evidence can get another verdict than before, s
 
 **Verdicts**
 - What an agent said is now read as a claim: whose booking, whether it's a fact, a promise or a guess, and which day and time. “That slot is already booked by another customer” no longer passes as a yes.
+- A “yes” counts only if every word of the answer is accounted for. Unusual answers are left to a person more often than before. Let your program print `said` if it knows.
 - New failure, `misstated_booking`: the booking is right, and the caller was told another day or time.
 - If the recorded answer and the agent's own words disagree, the result is “can't say”.
 - Reports say how it's known that each answer arrived. Without proof from the agent or its platform, it was only sent.

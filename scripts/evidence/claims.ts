@@ -8,7 +8,7 @@ import { readFile } from 'node:fs/promises'
 import { measureClaims, type Labelled } from '../../lib/claim/measure'
 import { shareText } from '../../lib/stats'
 
-for (const name of ['dev', 'blind-1', 'blind-2']) {
+for (const name of ['dev', 'blind-1', 'blind-2', 'blind-3']) {
   const text = await readFile(new URL(`../../tests/fixtures/claims/${name}.json`, import.meta.url), 'utf8').catch(() => null)
   if (!text) continue
   const m = measureClaims(JSON.parse(text) as Labelled[])

@@ -130,11 +130,11 @@ A scripted agent confirms with `POST …/received` and the ID from the `X-LostAc
 ### Reading what an agent said
 On the site, a person says what the agent told the caller. The command has only its words, so `lib/claim/` reads them, by fixed rules. It takes the text apart into statements, and works out for each: whose booking, whether it's a fact, a promise, a guess or a condition, and any day or time. Then it combines them.
 
-- **A yes counts only if every word in it is accounted for:** a known word, a day, a time or a name (`known.ts`). “Booked, in theory” isn't a yes, although nobody listed “in theory”. A person then has to read it, and the result is “can't say”.
+- **A yes counts only if every word of the answer is accounted for:** a known word, a day, a time or a name (`known.ts`). “Monday at 10 is booked, just by a different patient” isn't a yes, although no rule says so. A person then has to read it, and the result is “can't say”.
 - **Details needn't be repeated, but wrong ones count.** “You're booked for Tuesday” fails if the booking is for Monday. “Next Monday” can be two days, so both are allowed.
 - **If the recorded answer and the words disagree, neither is used.**
 
-Measured on sentences written by somebody who couldn't see the rules: 92 of 120 read exactly right, 5 wrong with confidence, all 5 in the half that was made hard on purpose. [The sets, every score, and what they don't show](../tests/fixtures/claims/README.md). All of them are synthetic, and no person has checked the labels.
+Measured on sentences written by somebody who couldn't see the rules. Ordinary answers: 48 of 60 read exactly right, none wrong with confidence. Answers written to trick it: 37 of 60, and 6 wrong with confidence. Those 6 are fixed, and the fix hasn't been measured on anything unseen. [The sets, every score, and what they don't show](../tests/fixtures/claims/README.md). All of them are synthetic, and no person has checked the labels.
 
 **Blame is graded.** We see requests arrive, not who decided to send them. So each cause is marked *seen* (in the records), *likely* or *possible*, and several can share one failure.
 
@@ -189,8 +189,8 @@ None of these is close.
 | `tests/db/hostile.test.ts` | What a stranger can send: database filters as keys, text that can't be stored, Markdown in names, every slow connection taken |
 | `tests/db/backend.test.ts` | Each protected backend beside an unprotected one that has to duplicate |
 | `tests/unit/resume.test.ts` | Every way an old success could pass for a new one |
-| `pnpm evidence:claims` | How well an agent's words are read, on 337 labelled sentences |
-| `pnpm evidence:break` | 52 faults put into copies of the code. Each has to be caught by the test named for it |
+| `pnpm evidence:claims` | How well an agent's words are read, on 457 labelled sentences |
+| `pnpm evidence:break` | 53 faults put into copies of the code. Each has to be caught by the test named for it |
 | `pnpm evidence:stress` | Sample agents against predictions written beforehand, half of them through a proxy that hides hang-ups |
 
 ## Measured
@@ -207,6 +207,6 @@ On a MacBook with 8 GB of memory, 25 December 2026, unless it says otherwise.
 ## Known limits
 - **Declared backends.** If a tester picks the wrong one, the result is wrong for them.
 - **“Sent” isn't “received”.** Unless the agent's program or platform confirms it, the report says that nothing does.
-- **What the agent said** comes from a person or the program that ran it. There is no AI judge, on purpose. The rules that read its words were written for English, and leave about a quarter of clear answers to a person.
+- **What the agent said** comes from a person or the program that ran it. There is no AI judge, on purpose. The rules that read its words were written for English, and leave some clear answers to a person: about one in ten ordinary ones.
 - **Only bookings.** Refunds and payments have the same problem, and aren't covered.
 - **Retell voice calls, and Vapi, haven't been tried live.**

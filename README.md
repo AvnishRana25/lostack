@@ -56,7 +56,7 @@ Most checks ask which calls the agent made. LostAck asks what the agent had been
 
 No AI judges anything. With no evidence there's no verdict. If LostAck was slow or broke, the run doesn't count. An answer was only “sent”, unless your agent or its platform confirms that it arrived.
 
-**The command reads what an agent said by fixed rules.** On sentences written by somebody who couldn't see them, it read 92 of 120 exactly right and 5 wrong with confidence. What it can't read, it leaves to a person. All of those sentences are synthetic. [Every score](tests/fixtures/claims/README.md).
+**The command reads what an agent said by fixed rules.** It believes a “yes” only if every word of the answer is accounted for, and leaves the rest to a person. On ordinary answers it had never seen, it read 48 of 60 exactly right and none wrong with confidence. On ones written to trick it, 6 of 60 were wrong. Those are fixed since. All of these sentences are synthetic. [Every score](tests/fixtures/claims/README.md).
 
 **Real transactions.** Each kind of backend is real Postgres behaviour: a plain insert, a check then an insert, a unique slot, or a request ID with a full contract for repeats. Bookings race without any lock of ours. [More](docs/ARCHITECTURE.md)
 
@@ -113,7 +113,7 @@ It needs `RETELL_API_KEY` and `PUBLIC_URL` in `.env`. Retell charges about 7 cen
 ```bash
 pnpm check           # types, unit and database tests with coverage, production build
 pnpm test:e2e        # browser tests on desktop and phone, with accessibility
-pnpm evidence:break  # puts 52 faults into copies of the code, and names the test that has to catch each
+pnpm evidence:break  # puts 53 faults into copies of the code, and names the test that has to catch each
 pnpm evidence:claims # how well an agent's words are read
 ```
 

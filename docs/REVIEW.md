@@ -76,7 +76,7 @@ The booking was for Monday at 10:00.
 | “No need to worry, you're booked.” | Fail: told them no | Pass |
 | “You're booked for Tuesday at 11:30.” | Pass | Fail: `misstated_booking` |
 
-This affected the command, and scripted runs. On the site a person says what the agent answered. The word lists were replaced by a small parser. Two sets of sentences, written by agents that couldn't see it, showed where it was still wrong: 18 of 100 confident mistakes the first time, and 5 of 120 the second. [Every score](../tests/fixtures/claims/README.md).
+This affected the command, and scripted runs. On the site a person says what the agent answered. The word lists were replaced by a small parser. Three sets of sentences, written by agents that couldn't see it, showed where it was still wrong: 18 of 100 confident mistakes the first time, 5 of 120 the second, and 6 of 120 the third, all 6 among the 60 written to trick it. [Every score](../tests/fixtures/claims/README.md).
 
 ## Old results passed as new
 Run the command with a good agent: exit 0. Replace the agent with a program that crashes, change nothing else, and run it again.
@@ -99,7 +99,7 @@ An independent review of the finished code tried to break it, and did. Each case
 
 | Found | What could happen | Now |
 |---|---|---|
-| **The new parser believed a statement once it found a word that means “done”** | “I've confirmed that the booking did not go through” passed. So did “I've saved your details” and “I doubt you're booked” | A yes counts only if every word in it is accounted for. Otherwise a person has to read it |
+| **The new parser believed a statement once it found a word that means “done”** | “I've confirmed that the booking did not go through” passed. So did “I've saved your details” and “I doubt you're booked” | A yes counts only if every word of the answer is accounted for. Otherwise a person has to read it |
 | A wrong day in an unusual form was dropped, and the rest believed | “You're booked for Monday week at 10” passed | Unclear |
 | Ordinary words were taken for time zones | “You're booked at Pacific Dental for Monday at 10” **failed**, for telling the caller 13:00 | A zone has to stand next to a time |
 | An agent chooses which answers it confirms | By leaving one out, it could turn its own fail into “can't say” | Leaving a receipt out can cost a pass. It never saves a fail |
