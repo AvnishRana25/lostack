@@ -8,6 +8,12 @@ services:
       POSTGRES_HOST_AUTH_METHOD: trust
       POSTGRES_DB: lostack
     ports: ["127.0.0.1:55432:5432"]
+    # Without this, `--wait` only waits for the container. While Postgres sets itself up the first time, it listens on its socket only, so ask over TCP.
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "lostack", "-h", "127.0.0.1"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
     volumes: ["db:/var/lib/postgresql/data"]
 volumes:
   db:
