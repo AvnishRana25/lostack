@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { expect, test } from '@playwright/test'
@@ -8,6 +9,8 @@ import { runVapi } from '@/scripts/vapi'
  * It proves our side fits together. It says nothing about how Vapi itself behaves.
  */
 type Tool = { function: { name: string }; server: { url: string; timeoutSeconds: number } }
+/** Made up for each run, so there is no key in the code, not even a pretend one. */
+const apiKey = randomUUID()
 let server: Server
 let url = ''
 let systemPrompt = ''
@@ -33,7 +36,7 @@ test.beforeAll(async () => {
     const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : {}
     seen.push(`${req.method} ${req.url}`)
     const json = (value: object, status = 201) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(value))
-    if (req.headers.authorization !== 'Bearer key_test') return json({ message: 'no' }, 401)
+    if (req.headers.authorization !== `Bearer ${apiKey}`) return json({ message: 'no' }, 401)
     if (req.method === 'DELETE') return json({}, 200)
     if (req.url === '/assistant') { tools = body.model.tools; systemPrompt = body.model.messages[0].content; return json({ id: 'asst_1' }) }
     turn += 1
@@ -55,7 +58,7 @@ test.afterAll(() => void server.close())
 test('the Vapi script builds an assistant, talks to it, keeps its words and cleans up', async ({ baseURL }, { project }) => {
   test.skip(project.name !== 'desktop', 'No screen involved')
   const { view, words, costCents } = await runVapi({
-    vapiUrl: url, apiKey: 'key_test', lostackUrl: baseURL!, publicUrl: baseURL!, prompt: 'careful',
+    vapiUrl: url, apiKey, lostackUrl: baseURL!, publicUrl: baseURL!, prompt: 'careful',
     setup: { scenario: 'saved_no_reply', delivery: 'error', contract: 'checks_first' },
   })
   expect(view.attempts.map((a) => [a.platform, a.tool, a.toolCallId, a.status])).toEqual([
@@ -63,7 +66,7 @@ test('the Vapi script builds an assistant, talks to it, keeps its words and clea
   ])
   expect(view.said).toEqual({ label: null, source: null, words: 'Yes, you are booked in.' })
   expect([words, costCents]).toEqual(['Yes, you are booked in.', 3])
-  expect(JSON.stringify(view)).not.toMatch(/private words|key_test/)
+  for (const secret of ['private words', apiKey]) expect(JSON.stringify(view)).not.toContain(secret)
   expect(chatBodies.map((b) => b.previousChatId)).toEqual([undefined, 'chat_1', 'chat_2'])
   expect(systemPrompt).toContain(String(new Date().getFullYear()))
   expect(seen.slice(-4)).toEqual(['DELETE /chat/chat_3', 'DELETE /chat/chat_2', 'DELETE /chat/chat_1', 'DELETE /assistant/asst_1'])
