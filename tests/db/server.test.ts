@@ -1,6 +1,6 @@
 import { afterAll, expect, test, vi } from 'vitest'
 import { GET as health } from '@/app/api/health/route'
-import { SLOW_CONNECTIONS, slowDb } from '@/lib/db'
+import { callDb, db, SLOW_CONNECTIONS, slowDb } from '@/lib/db'
 import { checkSettings } from '@/lib/startup'
 import { cleanUp, session, view } from '../helpers'
 
@@ -31,4 +31,11 @@ test('the server refuses to start with settings that would mislead people', () =
   expect(checkSettings({ ...good, APP_URL: 'lostack.example' })).toEqual([expect.stringContaining('APP_URL')])
   expect(checkSettings({ ...good, APP_URL: 'http://lostack.example' })).toEqual([expect.stringContaining('https')])
   expect(checkSettings({ ...good, APP_URL: 'http://localhost:3100' })).toEqual([])
+})
+
+test('Postgres itself enforces the time limits, on every kind of connection', async () => {
+  for (const client of [db(), callDb(), slowDb()]) {
+    const [limits] = await client.$queryRaw<object[]>`SELECT current_setting('statement_timeout') AS statement, current_setting('idle_in_transaction_session_timeout') AS idle`
+    expect(limits).toEqual({ statement: '20s', idle: '30s' })
+  }
 })

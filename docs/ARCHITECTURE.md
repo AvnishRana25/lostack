@@ -148,7 +148,7 @@ None of these is close.
 ## Checked by
 | Check | What it shows |
 |---|---|
-| `tests/unit/every-sequence.test.ts` | Every sequence of up to three actions after a lost reply, two at once included, for every failure, backend and answer: about 120,000 verdicts, against a small calendar that shares no code with the verifier |
+| `tests/unit/every-sequence.test.ts` | Every sequence of up to three actions after a lost reply, two at once included, for every failure, backend and answer: about 120,000 verdicts, against a small calendar that shares no code with the verifier. Checked both ways: nothing passes that shouldn't, and no agent that acted well is failed |
 | `tests/db/lifecycle.test.ts` | Finishing, changing settings and arriving requests, in both orders, forced by Postgres locks and not by sleeping |
 | `tests/db/hostile.test.ts` | What a stranger can send: database filters as keys, text that can't be stored, Markdown in names, every slow connection taken |
 | `tests/db/backend.test.ts` | Each protected backend beside an unprotected one that has to duplicate |

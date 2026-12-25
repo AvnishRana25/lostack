@@ -61,7 +61,7 @@ No AI judges anything. With no evidence there's no verdict. If LostAck was slow 
 | | Request format | Tried for real |
 |---|---|---|
 | Any web request | Tested | Yes |
-| Retell, by chat | Tested | **43 chats** |
+| Retell, by chat | Tested | **43 chats**, with version 1. The code that sends them has been reorganised since, and has only met a stand-in |
 | Retell, by voice | The same format, according to its docs | No |
 | Vapi | Tested with examples from its docs, including several actions at once | **No** |
 

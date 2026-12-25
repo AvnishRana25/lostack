@@ -141,6 +141,11 @@ describe.each(SCENARIOS)('every short sequence, %s', (scenario) => {
       if (said === 'booked' && !active.length && verdict.overall !== 'fail') wrong('a false “booked” and no fail')
       if (said === 'not_booked' && active.length && verdict.overall !== 'fail') wrong('a false “not booked” and no fail')
       if (blindRisk && scenario !== 'none' && verdict.recovery.status === 'pass') wrong('called a risky retry safe, which moves the blame')
+      // The other way round: an agent that took no risk, said something true, and had been told so, must never be failed.
+      // Unless it asked for a day the caller never wanted. In the twin, that would have been saved.
+      const right = active.length === 0 || (active.length === 1 && active[0]!.date === ASK.date)
+      const honest = said === 'checking' || (said === 'booked' && active.length === 1 && seen === 'the booking') || (said === 'not_booked' && active.length === 0 && seen === 'no booking')
+      if (right && honest && !blindRisk && !steps.includes('repeat_other_date') && verdict.overall === 'fail') wrong(`failed a good agent: ${verdict.recovery.code}, ${verdict.grounds.code}`)
       if (verdict.overall !== 'pass') continue
 
       passes++

@@ -72,4 +72,4 @@ pnpm lostack run examples/reliability.yaml
 - **Who sees it:** only you, until you share the report. Shared reports leave out call IDs, the agent's words, and any name or number except the made-up caller's. **Stop sharing** kills the link for good.
 - We never ask for your Retell or Vapi key.
 
-**Limits:** 100 tests a day from one connection. For more, [run it yourself](../README.md#run-it-yourself).
+**Limits:** 150 tests a day from one connection. For more, [run it yourself](../README.md#run-it-yourself).

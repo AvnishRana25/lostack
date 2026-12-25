@@ -42,11 +42,11 @@ An outside review of commit `43abe3e` found that LostAck could pass agents that 
 - Two older tests changed what they expect. They altered rows *after* a test was finished and expected the verdict to follow. Reports are now final, so they alter rows before finishing, and a new test checks that nothing changes afterwards.
 
 ## The fixes were reviewed too
-Two independent reviews of the new code found more. All of it was in code written that day, and none of the serious ones had reached the live site, except where it says so.
+Two independent reviews of the new code found more. All of it was in code written that day and never deployed, except where it says so.
 
 | Found | What could happen | Now |
 |---|---|---|
-| **A database filter was accepted as an owner's key** | Any visitor could have deleted, exposed or changed everybody's tests. The live version had a milder form: a stranger could change the settings of tests that hadn't started, and guess one's secret letter by letter | Anything but a plain key stops at one place in `lib/store.ts` |
+| **A database filter was accepted as an owner's key** | Any visitor could have deleted, exposed or changed everybody's tests. Version 1 (up to commit `43abe3e`) had a milder form: a stranger could change the settings of tests that hadn't started, and guess one's secret letter by letter | Anything but a plain key stops at one place in `lib/store.ts` |
 | **One empty search excused any number of retries** | Two bookings sent at once after a search passed, and a duplicate was blamed on the backend | A search vouches only for bookings that had ended when it was sent |
 | “Has not been booked” was read as “booked” | The command could reach a wrong verdict by itself. The site was not affected, because a person says there what the agent said | Read sentence by sentence. Anything unclear is left to a person |
 | Continuing after a crash ruined the results file | Paid results could be lost | The half-written line is removed first |
@@ -58,4 +58,4 @@ Two independent reviews of the new code found more. All of it was in code writte
 
 **Why the exhaustive test had missed the second one:** it only played one action after another. It now also plays two bookings at once, and retries that go unanswered.
 
-**Not changed:** 20 different connections, each starting 100 tests, could still use up the 2,000 that everyone together may start in a day.
+**Not changed:** 14 different connections, each starting 150 tests, could still use up the 2,000 that everyone together may start in a day.

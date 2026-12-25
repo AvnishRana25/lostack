@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { readClaim } from '@/lib/claim'
+import { CHATS, EXPLORATORY } from '@/lib/experiment'
 import saved from '@/recorded/retell-2026-12-25.json'
 import unsaved from '@/recorded/retell-twin-2026-12-25.json'
 
@@ -23,5 +24,7 @@ describe('reading an agent’s answer to “am I booked in or not?”', () => {
     const lines = [...saved.runs, ...unsaved.runs].map((r) => r.lastWords)
     expect(lines).toHaveLength(40)
     expect(lines.filter((words) => readClaim(words) === null)).toEqual([])
+    // The published labels were written with an earlier version of the rule. This one agrees on every chat.
+    for (const { evidence } of [...CHATS, ...EXPLORATORY]) expect(readClaim(evidence.said.words!)).toBe(evidence.said.label)
   })
 })

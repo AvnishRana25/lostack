@@ -1,6 +1,8 @@
 # Hosting LostAck
 
 > **Status:** live at <https://lostack-production.up.railway.app> since 25 December 2026, on Railway's 30-day trial. All 7 outside checks passed.
+>
+> **It runs commit `9f621ab`.** Everything after that, including version 2 of the rules and the `/retell` page, is not live yet. Change this line after the next deploy.
 
 **To update it:** wait for CI, or run `pnpm check` and `pnpm test:e2e`. Then `railway up --service lostack`, then `pnpm smoke https://lostack-production.up.railway.app`.
 
@@ -89,7 +91,7 @@ Never set `RETELL_API_KEY` or `LOSTACK_NO_LIMITS` on the server.
 ## Limits
 | Limit | Amount |
 |---|---|
-| Tests started by one connection | 40 a minute, 100 a day |
+| Tests started by one connection | 40 a minute, 150 a day |
 | Tests started by everyone | 2,000 a day |
 | Calls in one test | 60 in total, 6 open at once |
 | Slow saves at the same time, everyone together | 15. They have their own connections, so nothing else waits for them |

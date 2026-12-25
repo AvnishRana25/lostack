@@ -49,7 +49,7 @@ function connectionOf(address: string): string {
 
 const perMinute = limiter(40, MINUTE)
 /** A test can keep about 30 KB for a week, so without these one person could fill the database. */
-const perDay = limiter(100, DAY)
+const perDay = limiter(150, DAY)
 /** A week of this still fits in a 500 MB database. */
 const everyonePerDay = limiter(2_000, DAY)
 
