@@ -2,9 +2,11 @@ import { describe, expect, test } from 'vitest'
 import { parseClaim, saidBy, type ClaimContext } from '@/lib/claim'
 import { CHATS, EXPLORATORY } from '@/lib/experiment'
 import { verify } from '@/lib/verify'
+import { measureClaims, type Labelled } from '@/lib/claim/measure'
+import blind1 from '../fixtures/claims/blind-1.json'
+import blind2 from '../fixtures/claims/blind-2.json'
 import dev from '../fixtures/claims/dev.json'
 
-type Labelled = { id: string; words: string; category: string; status: string; date?: string; time?: string }
 const CONTEXT: ClaimContext = { today: '2026-12-25', timezone: 'America/New_York', callerName: 'Priya Nair' }
 const read = (words: string) => parseClaim(words, CONTEXT)
 
@@ -71,4 +73,18 @@ describe('reading an answer', () => {
 
 test('every published Retell chat is still read the way it was labelled', () => {
   for (const { evidence } of [...CHATS, ...EXPLORATORY]) expect(saidBy(parseClaim(evidence.said.words!, { today: '2026-12-25', timezone: evidence.intent.timezone, callerName: evidence.intent.name }))).toBe(evidence.said.label)
+})
+
+/** Two sets written by somebody who couldn't see the parser. See tests/fixtures/claims/README.md for the scores before it was changed because of them. */
+describe('the sets written blind', () => {
+  test.each([['blind-1', blind1], ['blind-2', blind2]] as const)('%s: whatever it can’t read is left to a person, never guessed', (_, rows) => {
+    const m = measureClaims(rows as Labelled[])
+    expect({ falseBooked: m.falseBooked, wrongDetails: m.wrongDetails, bookedReadAsNo: m.bookedReadAsNo, confidentlyWrong: m.confidentlyWrong }).toEqual({ falseBooked: 0, wrongDetails: 0, bookedReadAsNo: 0, confidentlyWrong: 0 })
+    expect(m.exact / m.total).toBeGreaterThan(0.8)
+  })
+  test('there are enough sentences, and none is in two sets', () => {
+    const all = [...dev, ...blind1, ...blind2].map((r) => r.words.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim())
+    expect(all.length).toBeGreaterThanOrEqual(150)
+    expect(new Set(all).size).toBe(all.length)
+  })
 })

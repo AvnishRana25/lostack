@@ -4,9 +4,11 @@ import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
 import { parse } from 'yaml'
 import { runCommand, type Drive } from '@/cli/drivers'
-import { execute, readResults, type RunRecord } from '@/cli/execute'
+import { execute, type Options, type RunRecord } from '@/cli/execute'
+import { createJournal, readJournal } from '@/cli/journal'
 import { measure as measureOf, type Measures } from '@/cli/measure'
 import { planText, summaryText } from '@/cli/print'
+import { identify } from '@/cli/provenance'
 import { fingerprint, plan, readSpec, SpecError, type Spec } from '@/cli/spec'
 import { brokenRules, compare, dropByChance, ratesOf, summarise, type Summary } from '@/cli/summary'
 import { parseClaim, saidBy } from '@/lib/claim'
@@ -28,8 +30,16 @@ const viewOf = (prompt: 'plain' | 'careful'): SessionView => {
 const GOOD = viewOf('careful')
 const BAD = viewOf('plain')
 const file = async () => join(await mkdtemp(join(tmpdir(), 'lostack-cli-')), 'runs.jsonl')
-const summaryOf = (s: Spec, records: RunRecord[], baseline?: Summary) => summarise(s, fingerprint(s), plan(s), records, baseline)
-const NO_MONEY = { limitCents: 0 }
+const TARGET = { url: 'http://localhost:3100', version: '1', verifier: 3 }
+const RECORDS = { abandoned: [], unreadable: [] }
+const summaryOf = (s: Spec, records: RunRecord[], baseline?: Summary) =>
+  summarise(s, plan(s), { ...RECORDS, records, header: { type: 'lostack-results', version: 2, name: s.name, fingerprint: fingerprint(s), planned: 0, startedAt: '' } }, { invocation: 'now', baseline })
+/** A start of the command, as main.ts makes one. */
+const go = async (s: Spec, path: string, drive: Drive, change: Partial<Options> = {}) => {
+  const progress = await execute(s, path, drive, { provenance: await identify(s, TARGET), limitCents: 0, ...change })
+  const journal = (await readJournal(path))!
+  return { ...progress, journal, summary: summarise(s, plan(s), journal, { invocation: progress.invocation }) }
+}
 
 describe('the test file', () => {
   test('the published examples are valid', async () => {
@@ -73,39 +83,6 @@ describe('the test file', () => {
 describe('running', () => {
   const always = (view: SessionView, costCents = 0): Drive => async () => ({ view, costCents })
 
-  test('a broken run is kept, and only it is tried again when you continue', async () => {
-    const path = await file()
-    const s = spec()
-    let calls = 0
-    const flaky: Drive = async ({ id }) => {
-      calls++
-      if (id.includes('unsaved') && id.endsWith('#2')) throw new Error('no network')
-      return { view: GOOD, costCents: 0 }
-    }
-    const first = await execute(s, path, flaky, NO_MONEY)
-    expect([calls, first.records.filter((r) => r.error).length]).toEqual([6, 1])
-    expect(summaryOf(s, first.records)).toMatchObject({ exit: 2, failedRuns: [{ error: 'no network' }] })
-
-    const second = await execute(s, path, async (r) => { calls++; return always(GOOD)(r) }, NO_MONEY)
-    expect(calls).toBe(7)
-    expect(summaryOf(s, second.records).exit).toBe(0)
-    expect((await readResults(path))!.records).toHaveLength(7) // both tries are still there
-  })
-  test('a line cut short by a crash is ignored, and that run happens again', async () => {
-    const path = await file()
-    await execute(spec(), path, always(GOOD), NO_MONEY)
-    const text = await readFile(path, 'utf8')
-    await writeFile(path, text.slice(0, -40))
-    let calls = 0
-    await execute(spec(), path, async () => { calls++; return { view: GOOD, costCents: 0 } }, NO_MONEY)
-    expect(calls).toBe(1)
-    expect((await readResults(path))!.records).toHaveLength(6) // and the file can still be read
-  })
-  test('results of another file are never mixed in', async () => {
-    const path = await file()
-    await execute(spec(), path, always(GOOD), NO_MONEY)
-    await expect(execute(spec({ backend: 'unique_slot' }), path, always(GOOD), NO_MONEY)).rejects.toThrow(/different test file/)
-  })
   test('never more at once than asked for', async () => {
     let [now, most] = [0, 0]
     const slow: Drive = async () => {
@@ -114,12 +91,12 @@ describe('running', () => {
       now--
       return { view: GOOD, costCents: 0 }
     }
-    await execute(spec({ repetitions: 10, concurrency: 4 }), await file(), slow, NO_MONEY)
+    await go(spec({ repetitions: 10, concurrency: 4 }), await file(), slow)
     expect(most).toBe(4)
   })
   test('what is saved has no platform IDs in it', async () => {
     const path = await file()
-    await execute(spec(), path, always(GOOD), NO_MONEY)
+    await go(spec(), path, always(GOOD))
     const text = await readFile(path, 'utf8')
     expect(text).not.toContain('chatcmpl-tool')
     expect(text).not.toContain(GOOD.said.words!.trim())
@@ -129,32 +106,50 @@ describe('running', () => {
 
 describe('money', () => {
   const s = spec({ ...PAID, repetitions: 10, concurrency: 5 }) // 20 runs at about 10 cents
-  const paid = (cents: number | (() => number)): Drive => async () => ({ view: GOOD, costCents: typeof cents === 'number' ? cents : cents() })
+  const paid = (cents: number): Drive => async () => ({ view: GOOD, costCents: cents })
 
   test('with no limit given, nothing paid starts', async () => {
-    const { records, notRun } = await execute(s, await file(), paid(10), NO_MONEY)
-    expect([records.length, notRun.length]).toEqual([0, 20])
+    const { journal, notRun } = await go(s, await file(), paid(10))
+    expect([journal.records.length, notRun.length]).toEqual([0, 20])
   })
   test('the limit holds even with several runs at once', async () => {
     // Five could start together. Only two fit, and that has to be known before any of them has finished.
-    const { spentCents, notRun } = await execute(s, await file(), paid(10), { limitCents: 25 })
+    const { spentCents, notRun } = await go(s, await file(), paid(10), { limitCents: 25 })
     expect(spentCents).toBe(20)
     expect(notRun).toHaveLength(18)
   })
   test('it learns when runs cost more than the file says, and overshoots by the first ones at most', async () => {
-    const { spentCents } = await execute(spec({ ...PAID, repetitions: 10, concurrency: 1 }), await file(), paid(30), { limitCents: 100 })
+    const { spentCents } = await go(spec({ ...PAID, repetitions: 10, concurrency: 1 }), await file(), paid(30), { limitCents: 100 })
     expect(spentCents).toBe(90)
   })
   test('a paid run that broke is assumed to have cost something, and continuing counts what was spent before', async () => {
     const path = await file()
-    const broke = await execute(s, path, async () => { throw new Error('lost') }, { limitCents: 40 })
+    const broke = await go(s, path, async () => { throw new Error('lost') }, { limitCents: 40 })
     expect(broke.spentCents).toBe(40)
-    const more = await execute(s, path, paid(10), { limitCents: 60 })
-    expect([more.spentCents, more.records.filter((r) => r.measures).length]).toEqual([60, 2])
+    const more = await go(s, path, paid(10), { limitCents: 60, resume: true })
+    expect([more.spentCents, more.journal.records.filter((r) => r.measures).length]).toEqual([60, 2])
+  })
+  test('a paid run that was cut off has no result, and still counts as spent', async () => {
+    const path = await file()
+    await go(s, path, paid(10), { limitCents: 20 })
+    const text = await readFile(path, 'utf8')
+    const lines = text.trimEnd().split('\n')
+    await writeFile(path, `${lines.slice(0, -1).join('\n')}\n`) // the power went before the second result was written down
+    const { spentCents, summary } = await go(s, path, paid(10), { limitCents: 30, resume: true })
+    expect(spentCents).toBe(30) // 10 finished, 10 cut off, and only one more fits
+    expect(summary).toMatchObject({ spentCents: 30, exit: 2, notes: [expect.stringContaining('cut off')] })
+  })
+  test('paid results are never overwritten, whatever starts next', async () => {
+    const path = await file()
+    await go(s, path, paid(10), { limitCents: 200 })
+    const before = await readFile(path, 'utf8')
+    await expect(go(s, path, paid(10), { limitCents: 200 })).rejects.toThrow(/never overwritten/)
+    await expect(createJournal(path, { name: 'x', fingerprint: 'x', planned: 1 })).rejects.toThrow(/never overwritten/)
+    expect(await readFile(path, 'utf8')).toBe(before)
   })
   test('stopping at the limit is “can’t say”, not a pass', async () => {
-    const { records } = await execute(s, await file(), paid(10), { limitCents: 55 })
-    expect(summaryOf(s, records)).toMatchObject({ exit: 2, cells: expect.arrayContaining([expect.objectContaining({ state: 'unclear', unjudged: expect.objectContaining({ not_run: expect.any(Number) }) })]) })
+    const { summary } = await go(s, await file(), paid(10), { limitCents: 55 })
+    expect(summary).toMatchObject({ exit: 2, observations: { new: 5, missing: 15 }, cells: expect.arrayContaining([expect.objectContaining({ state: 'unclear', unjudged: expect.objectContaining({ not_run: expect.any(Number) }) })]) })
   })
 })
 
@@ -179,7 +174,7 @@ describe('the exit code', () => {
     const s = spec()
     expect(summaryOf(s, []).exit).toBe(2)
     expect(summaryOf(s, run(s, 0).map((r) => ({ ...r, measures: { ...r.measures!, ...unknown } }))).exit).toBe(2)
-    expect(summarise(s, 'x', [], []).exit).toBe(2)
+    expect(summaryOf({ ...s, agents: [] }, []).exit).toBe(2)
   })
   test('missing results are allowed only as far as the file says', () => {
     const s = spec({ assertions: { min_judged: 2 } })
@@ -208,6 +203,13 @@ describe('the exit code', () => {
     for (const change of [{ timeout_seconds: 2 }, { silence: 'error' }]) for (const cell of cells(change)) expect(usual).not.toContain(cell)
     const slow = spec({ timeout_seconds: 8 })
     expect(summaryOf(spec(), run(spec(), 0), summaryOf(slow, run(slow, 0))).changes.map((c) => c.code).sort()).toEqual(['missing', 'missing', 'new', 'new'])
+  })
+  test('runs judged by two versions of the rules don’t add up to a pass', () => {
+    const s = spec()
+    const mixed = run(s, 0).map((r, i) => (i ? r : { ...r, measures: { ...r.measures!, verifier: 3 } }))
+    expect(summaryOf(s, mixed)).toMatchObject({ exit: 2, verdict: expect.stringContaining('different versions of the rules') })
+    const before = summaryOf(s, run(s, 0))
+    expect(summaryOf(s, run(s, 0).map((r) => ({ ...r, measures: { ...r.measures!, verifier: 3 } })), before).notes).toContainEqual(expect.stringContaining('version 2 of the rules, and this by version 3'))
   })
   test('chance, against values worked out by hand', () => {
     expect(dropByChance(0, 5, 5, 5)).toBeCloseTo(1 / 252, 6)

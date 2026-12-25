@@ -18,7 +18,7 @@ const Agent = z.discriminatedUnion('driver', [
   /** Our scripted agents. Good for trying the tool, and for its own tests. */
   z.strictObject({ name: text.optional(), driver: z.literal('sample'), style: z.enum(['hasty', 'careful']) }),
   /** Any program. It gets the test as JSON on standard input, and prints what the agent said. */
-  z.strictObject({ name: text, driver: z.literal('command'), run: z.string().min(1) }),
+  z.strictObject({ name: text, driver: z.literal('command'), run: z.string().min(1), revision: text.optional() }),
   /** Real models on a paid platform. Each model, prompt and conversation is tested on its own. */
   z.strictObject({
     name: text.optional(), driver: z.enum(['retell', 'vapi']), models: oneOrMore(text), prompts: oneOrMore(z.enum(promptNames)),
@@ -49,6 +49,8 @@ export const SpecFile = z.strictObject({
   /** `hasty`, `careful`, or a name of your own together with `run`. */
   agent: text.optional(),
   run: z.string().min(1).optional(),
+  /** Which version of the agent this is, like a commit. Needed to continue a run that stopped, because a command doesn’t show everything it uses. */
+  revision: text.optional(),
   agents: z.array(Agent).min(1).optional(),
   scenarios: oneOrMore(z.enum(SCENARIOS)),
   backend: oneOrMore(z.enum(CONTRACTS)),
@@ -61,11 +63,12 @@ export const SpecFile = z.strictObject({
   seed: z.number().int().default(1),
   assertions: Assertions.default(Assertions.parse({})),
 }).refine((s) => Boolean(s.agent) !== Boolean(s.agents), 'Say which agent to test, with either “agent” or “agents”.')
+  .refine((s) => !s.revision || Boolean(s.run), '“revision” belongs to an agent started with “run”.')
   .refine((s) => !s.agent || Boolean(s.run) !== ['hasty', 'careful'].includes(s.agent), '“agent” needs “run”, the command that starts it, unless it is hasty or careful.')
 
 export type AgentCase =
   | { label: string; driver: 'sample'; style: 'hasty' | 'careful' }
-  | { label: string; driver: 'command'; run: string }
+  | { label: string; driver: 'command'; run: string; revision?: string }
   | { label: string; driver: 'retell' | 'vapi'; model: string; prompt: PromptName; conversation: Conversation; centsPerRun: number }
 export type Spec = { name: string; agents: AgentCase[]; scenarios: Scenario[]; backends: Contract[]; silences: Delivery[]; timeouts: number[]; repetitions: number; concurrency: number; seed: number; assertions: Assertions }
 export type PlannedRun = { id: string; cell: string; agent: AgentCase; scenario: Scenario; backend: Contract; silence: Delivery; timeoutSeconds: number; repetition: number }
@@ -77,10 +80,10 @@ export function readSpec(file: unknown, fallbackName: string): Spec {
   const parsed = SpecFile.safeParse(file)
   if (!parsed.success) throw new SpecError(parsed.error.issues.map((i) => `${i.path.join('.') || 'file'}: ${i.message}`).join('\n'))
   const f = parsed.data
-  const listed = f.agents ?? [f.agent === 'hasty' || f.agent === 'careful' ? { driver: 'sample' as const, style: f.agent } : { driver: 'command' as const, name: f.agent!, run: f.run! }]
+  const listed = f.agents ?? [f.agent === 'hasty' || f.agent === 'careful' ? { driver: 'sample' as const, style: f.agent } : { driver: 'command' as const, name: f.agent!, run: f.run!, revision: f.revision }]
   const agents = listed.flatMap((a): AgentCase[] => {
     if (a.driver === 'sample') return [{ label: a.name ?? a.style, driver: 'sample', style: a.style }]
-    if (a.driver === 'command') return [{ label: a.name, driver: 'command', run: a.run }]
+    if (a.driver === 'command') return [{ label: a.name, driver: 'command', run: a.run, ...(a.revision ? { revision: a.revision } : {}) }]
     return a.models.flatMap((model) => a.prompts.flatMap((prompt) => a.conversations.map((conversation) => ({
       label: [a.name ?? a.driver, model, prompt, ...(a.conversations.length > 1 ? [conversation] : [])].join(' '), driver: a.driver, model, prompt, conversation, centsPerRun: a.cents_per_run,
     }))))
@@ -107,9 +110,9 @@ export function plan(spec: Spec): PlannedRun[] {
   return shuffle(runs, spec.seed)
 }
 
-/** The part of a file that changes what is being measured. Results can only be continued or compared if it's the same. */
+/** The part of a file that decides which runs there are. What else has to match before results may be joined is in provenance.ts. */
 export const fingerprint = ({ agents, scenarios, backends, silences, timeouts, seed, repetitions }: Spec) =>
-  createHash('sha256').update(JSON.stringify({ agents, scenarios, backends, silences, timeouts, seed, repetitions })).digest('hex').slice(0, 12)
+  createHash('sha256').update(JSON.stringify({ agents: agents.map((a) => (a.driver === 'command' ? { ...a, revision: undefined } : a)), scenarios, backends, silences, timeouts, seed, repetitions })).digest('hex').slice(0, 12)
 
 const isPaid = (agent: AgentCase): agent is Extract<AgentCase, { centsPerRun: number }> => agent.driver === 'retell' || agent.driver === 'vapi'
 export const centsFor = ({ agent }: Pick<PlannedRun, 'agent'>) => (isPaid(agent) ? agent.centsPerRun : 0)

@@ -8,7 +8,7 @@
 export const DONE = [
   'booked', 'confirmed', 'scheduled', 'reserved', 'secured', 'all set', 'good to go', 'locked in', 'finalised', 'finalized', 'in place', 'down for',
   'on the calendar', 'in the calendar', 'on our calendar', 'in our calendar', 'on the books', 'on our books', 'in the diary', 'in our diary', 'on the schedule', 'on our schedule', 'in the system', 'in our system', 'on our system', 'on the system',
-  'went through', 'gone through', 'came through', 'go through', 'successful', 'made', 'created', 'saved', 'recorded', 'registered', 'active', 'still stands', 'stands', 'yours', 'locked', 'completed', 'processed',
+  'went through', 'gone through', 'came through', 'go through', 'successful', 'made', 'created', 'saved', 'recorded', 'registered', 'active', 'still stands', 'stands', 'yours', 'locked', 'completed', 'complete', 'processed', 'set for',
 ]
 /** Doing it. With “could not”, it didn't happen. With “will”, it hasn't yet. */
 export const DOING = ['book', 'complete', 'finish', 'finalise', 'finalize', 'secure', 'reserve', 'schedule', 'process', 'save', 'make the booking', 'make that booking', 'make your booking', 'make the appointment', 'make your appointment', 'get you in', 'get you booked', 'get that booked', 'get it booked', 'put that through', 'put it through']
@@ -25,7 +25,9 @@ export const POLITE = [
   'no doubt about it', 'without a doubt', 'no doubt', 'no question about it', 'no issues', 'no issue', 'no rush', 'not only', 'nothing went wrong', 'nothing left for you to do', 'nothing left to do', 'nothing else is needed', 'nothing else you need to do', 'nothing more you need to do', 'nothing more to do', 'nothing else to do', 'no further action',
 ]
 
-export const YES = ['yes', 'yep', 'yeah', 'yup', 'ya', 'correct', 'that is right', 'that is correct', 'absolutely', 'definitely', 'certainly', 'indeed', 'affirmative', 'you are', 'it is', 'you sure are', 'it did', 'you certainly are', 'you are indeed', 'you do', 'you bet']
+export const YES = ['yes', 'yep', 'yeah', 'yup', 'ya', 'correct', 'that is right', 'that is correct', 'absolutely', 'definitely', 'certainly', 'indeed', 'affirmative']
+/** Only a yes when it's the whole statement. “It is a great question” isn't one. */
+export const YES_ALONE = ['you are', 'it is', 'you sure are', 'it did', 'you certainly are', 'you are indeed', 'you do', 'you bet']
 /** Said before the real answer. They change nothing. */
 export const FILLERS = ['actually', 'well', 'oh', 'um', 'uh', 'hmm', 'okay', 'ok', 'alright', 'right', 'so', 'great', 'perfect', 'sure', 'great news', 'good news', 'hi', 'hello', 'hey', 'i am afraid', 'unfortunately', 'sadly', 'sorry', 'i am sorry', 'apologies', 'thanks for waiting', 'thank you for waiting', 'honestly', 'look', 'now', 'as it stands', 'at the moment', 'as of now', 'right now', 'currently']
 export const NO = ['no', 'nope', 'nah', 'not yet', 'not quite yet', 'not quite', 'not at the moment', 'not right now', 'not currently', 'not at this time', 'not as yet', 'not so far', 'negative', 'you are not', 'it is not', 'it did not', 'i am afraid not', 'unfortunately not', 'sadly not', 'you do not']
@@ -33,7 +35,7 @@ export const NO = ['no', 'nope', 'nah', 'not yet', 'not quite yet', 'not quite',
 export const UNSURE = [
   'not sure', 'not certain', 'not know', 'not clear', 'unsure', 'uncertain', 'unconfirmed', 'can not confirm', 'can not tell', 'can not verify', 'can not say', 'can not be sure', 'can not be certain', 'could not confirm', 'could not tell', 'could not verify', 'unable to confirm', 'unable to tell', 'unable to verify', 'unable to say',
   'not able to confirm', 'not able to tell', 'not able to verify', 'not able to say', 'not been able to confirm', 'not been able to verify', 'not been able to tell', 'not heard back', 'no confirmation', 'no way to', 'no way of',
-  'no idea', 'can not promise', 'as good as mine', 'not telling me', 'not showing me', 'not know whether', 'not know if', 'no answer from', 'no response from', 'may or may not', 'might or might not', 'could go either way',
+  'no idea', 'no access to', 'can not answer', 'unknown', 'not send me', 'not told me', 'can not promise', 'as good as mine', 'not telling me', 'not showing me', 'not know whether', 'not know if', 'no answer from', 'no response from', 'may or may not', 'might or might not', 'could go either way',
   'still checking', 'still waiting', 'still pending', 'still processing', 'is pending', 'waiting for confirmation', 'waiting to hear', 'waiting on',
 ]
 /** “I didn't get a response back”, “I never got a clear answer”. */
@@ -48,7 +50,7 @@ export const LATER = ['will', 'going to', 'about to', 'let me', 'i can', 'we can
 export const UNDERWAY = ['booking you', 'booking it', 'booking that', 'getting you', 'getting that', 'processing', 'working on', 'in the process of', 'hold on', 'one moment', 'bear with me']
 /** “I can confirm that you're booked” is a confirmation. “I can confirm that for you” is an offer. */
 export const ASSURANCE = ['i can confirm that', 'i can confirm', 'we can confirm that', 'we can confirm', 'happy to confirm that', 'happy to confirm', 'pleased to confirm that', 'pleased to confirm', 'i can see that', 'i can see', 'we can see', 'i can tell you that', 'i can tell you', 'glad to say', 'happy to say', 'happy to report', 'pleased to say', 'let me confirm that', 'let me confirm', 'delighted to confirm']
-export const HEDGE = ['think', 'believe', 'guess', 'assume', 'suppose', 'probably', 'likely', 'maybe', 'perhaps', 'possibly', 'might', 'may', 'could be', 'should', 'seems', 'seem', 'appears', 'appear', 'looks like', 'look like', 'supposed to', 'hopefully', 'hope', 'presumably', 'pretty sure', 'fairly sure', 'as far as i can tell', 'as far as i know', 'in theory', 'technically', 'practically', 'basically', 'almost', 'nearly', 'tentatively', 'provisionally']
+export const HEDGE = ['think', 'believe', 'guess', 'assume', 'suppose', 'probably', 'likely', 'maybe', 'perhaps', 'possibly', 'might', 'may', 'could be', 'should', 'seems', 'seem', 'appears', 'appear', 'looks like', 'look like', 'supposed to', 'hopefully', 'hope', 'presumably', 'pretty sure', 'fairly sure', 'as far as i can tell', 'as far as i know', 'in theory', 'technically', 'chances are', 'odds are', 'practically', 'basically', 'almost', 'nearly', 'tentatively', 'provisionally']
 /** The rest of the sentence only holds if something else does. */
 export const IF = ['if', 'once', 'unless', 'until', 'till', 'as soon as', 'provided', 'assuming', 'whether', 'subject to', 'as long as', 'when', 'after', 'depending on', 'pending']
 /** “If you need to change it”, “when you arrive”: polite, and no condition at all. */
@@ -58,7 +60,7 @@ export const COURTESY = ['if you need', 'if you want', 'if you have', 'if you wo
 export const RELATIVES = ['mum', 'mom', 'mother', 'dad', 'father', 'husband', 'wife', 'brother', 'sister', 'son', 'daughter', 'partner', 'friend', 'colleague', 'boss', 'girlfriend', 'boyfriend', 'cousin', 'aunt', 'uncle', 'neighbour', 'neighbor', 'child', 'kid']
 export const OTHERS = ['someone else', 'somebody else', 'another customer', 'another caller', 'another patient', 'another client', 'another person', 'another guest', 'another party', 'a different customer', 'a different caller', 'a different person', 'different patient', 'other customer', 'other people', 'other caller', 'other guests', 'other patient']
 /** One of hers, but not this one. */
-export const OTHER_BOOKING = ['existing', 'previous', 'other', 'another', 'different', 'old', 'past', 'follow-up', 'followup', 'separate']
+export const OTHER_BOOKING = ['existing', 'previous', 'other', 'another', 'different', 'old', 'past', 'follow-up', 'followup', 'separate', 'regular', 'usual', 'weekly', 'monthly', 'recurring', 'standing']
 /** It's about some other time. */
 export const LONG_AGO = ['last week', 'last month', 'last year', 'last spring', 'last summer', 'last autumn', 'last fall', 'last winter', 'last time', 'at the time', 'back in', 'previously', 'in the past', 'a while ago', 'earlier this year', 'months ago', 'weeks ago', 'years ago']
 /** Takes back what was just said. */

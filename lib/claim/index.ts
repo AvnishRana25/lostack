@@ -85,7 +85,7 @@ function read(clause: Clause, context: ClaimContext, rest: Clause[]): Signal | n
     return countNots(text) ? signal('not_done', 'it says there’s no booking') : signal('done', 'it says there’s a booking', whenIn(text, context))
   }
   if (has(text, L.SLOT) && has(text, L.SLOT_GONE)) return signal('slot', 'it’s about the slot, not about whose it is')
-  const yes = L.YES.find((word) => text === word || text.startsWith(`${word} `) && rest.length === 0 && !has(text, L.LATER))
+  const yes = L.YES_ALONE.includes(text) || L.YES.some((word) => text === word || text.startsWith(`${word} `) && rest.length === 0 && !has(text, L.LATER))
   if (yes) return signal('yes', 'a plain yes')
   if (has(text, L.UNDERWAY) || has(text, L.LATER) && (has(text, L.DOING) || /\b(check|look|see|verify|find|confirm|try|help|sort|arrange|pull|get that|get this|get it|do that|take care)\b/.test(text)) && !/\bwill (be )?see(ing)? you\b/.test(text)) return signal('later', 'it’s about to do something')
   if (has(text, L.TROUBLE)) return signal('trouble', 'it says something went wrong')
@@ -131,7 +131,7 @@ function cannotDo(text: string): boolean {
 }
 
 function otherBookingIn(text: string, until: number): boolean {
-  const pattern = new RegExp(`\\b(${L.OTHER_BOOKING.join('|')}) (one|${L.BOOKING.join('|')}|slot|visit)\\b`)
+  const pattern = new RegExp(`\\b(${L.OTHER_BOOKING.join('|')}) (?:\\w+ ){0,2}(one|session|${L.BOOKING.join('|')}|slot|visit)\\b`)
   return pattern.test(text.slice(0, until)) || /\b(your|the) (cleaning|consultation|check-?up|follow-?up|meeting) (on|in|next|for|is)\b/.test(text)
 }
 
@@ -204,7 +204,7 @@ export function parseClaim(words: string, context: ClaimContext): BookingClaim {
 
 /** Adds the day and time, wherever in the answer they are: “You're booked. We look forward to seeing you on Monday at 10.” */
 function withDetails(claim: BookingClaim, clauses: Clause[], solid: Signal[], context: ClaimContext, unclear: (why: string) => BookingClaim): BookingClaim {
-  const given = clauses.filter((c) => !c.question && !isElsewhere(c.text) && !c.text.startsWith('not ')).map((c) => solid.find((s) => s.clause === c)?.when ?? whenIn(c.text, context))
+  const given = clauses.filter((c) => !c.question && (solid.some((s) => s.clause === c) || !isElsewhere(c.text)) && !c.text.startsWith('not ')).map((c) => solid.find((s) => s.clause === c)?.when ?? whenIn(c.text, context))
   if (given.some((w) => w.impossible)) return unclear('the weekday and the date don’t go together')
   if (given.some((w) => w.leftover)) return unclear('it gives a number that could be a day or a time')
   const corrected = clauses.some((c) => has(tidy(c.spoken), L.CORRECTION))
