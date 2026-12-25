@@ -1,0 +1,142 @@
+import { offsetMinutes } from '../zones'
+
+/** Reads the day and time out of a statement. Where the words allow more than one reading, all of them are kept: nobody should be failed over an ambiguity. */
+
+export type When = {
+  /** Every day it could mean, as YYYY-MM-DD, the likeliest first. Empty if none was given. */
+  dates: string[]
+  /** Every time it could mean, 24-hour, in the caller's timezone. */
+  times: string[]
+  /** The zone it named, in its own words. */
+  zone?: string
+  /** “Tuesday the 28th” when the 28th is a Monday. */
+  impossible: boolean
+}
+export type Moment = { today: string; timezone: string }
+
+const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
+const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
+const UNITS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty']
+const ORDINALS = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth', 'thirteenth', 'fourteenth', 'fifteenth', 'sixteenth', 'seventeenth', 'eighteenth', 'nineteenth', 'twentieth']
+const ZONES: [RegExp, string[]][] = [
+  [/\b(eastern|new york|est|edt|et)\b/, ['America/New_York']], [/\b(central|cst|cdt|ct)\b/, ['America/Chicago']], [/\b(mountain|mst|mdt|mt)\b/, ['America/Denver']], [/\b(pacific|pst|pdt|pt)\b/, ['America/Los_Angeles']],
+  [/\b(utc|gmt|zulu)\b/, ['UTC']], [/\b(london|uk) time\b/, ['Europe/London']], [/\b(india|indian standard)\b/, ['Asia/Kolkata']], [/\bist\b/, ['Asia/Kolkata', 'Europe/Dublin', 'Asia/Jerusalem']],
+]
+
+const pad = (n: number) => String(n).padStart(2, '0')
+const DAY_MS = 86_400_000
+const shift = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10)
+const weekday = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay()
+const isReal = (date: string) => !Number.isNaN(Date.parse(`${date}T00:00:00Z`)) && new Date(`${date}T00:00:00Z`).toISOString().startsWith(date)
+
+/** Numbers written out, as speech-to-text and careful speakers do. */
+function digits(text: string): string {
+  let out = text.replace(/\btwenty[- ](\w+)\b/g, (all, unit: string) => (UNITS.indexOf(unit) > 0 && UNITS.indexOf(unit) < 10 ? String(20 + UNITS.indexOf(unit)) : ORDINALS.indexOf(unit) > 0 && ORDINALS.indexOf(unit) < 10 ? `${20 + ORDINALS.indexOf(unit)}th` : all))
+    .replace(/\bthirty[- ]first\b/g, '31st').replace(/\bthirtieth\b/g, '30th')
+  out = out.replace(/\bhalf past (\w+)/g, (all, h: string) => clock(h, 30) ?? all).replace(/\bquarter past (\w+)/g, (all, h: string) => clock(h, 15) ?? all).replace(/\bquarter to (\w+)/g, (all, h: string) => clock(h, -15) ?? all)
+  out = out.replace(/\b(\w+)[- ](thirty|fifteen|forty[- ]five|o'?clock|o clock)\b/g, (all, h: string, m: string) => (/clock/.test(m) ? clock(h, 0) : clock(h, m === 'thirty' ? 30 : m === 'fifteen' ? 15 : 45)) ?? all)
+  return out.replace(/\b[a-z]+\b/g, (word) => (ORDINALS.indexOf(word) > 3 || word === 'first' ? `${ORDINALS.indexOf(word)}th` : UNITS.indexOf(word) > 1 ? String(UNITS.indexOf(word)) : word))
+}
+function clock(word: string, minutes: number): string | null {
+  const hour = /^\d{1,2}$/.test(word) ? Number(word) : UNITS.indexOf(word)
+  if (hour < 1 || hour > 12) return null
+  return minutes < 0 ? `${hour === 1 ? 12 : hour - 1}:${60 + minutes}` : `${hour}:${pad(minutes)}`
+}
+
+export function whenIn(clause: string, { today, timezone }: Moment): When {
+  const text = digits(clause)
+  const { dates, impossible, rest } = datesIn(text, today)
+  const local = timesIn(rest)
+  const zone = ZONES.find(([name]) => name.test(text))
+  const times = zone && local.length ? local.flatMap((time) => zone[1].map((from) => convert(dates[0] ?? today, time, from, timezone))) : local
+  return { dates, times: [...new Set(times)], impossible, ...(zone ? { zone: zone[0].exec(text)![0] } : {}) }
+}
+
+/** The same instant, on the caller's own clock. The day may change too, but nobody books around midnight, and the time alone shows a mistake. */
+function convert(date: string, time: string, from: string, to: string): string {
+  const minutes = Number(time.slice(0, 2)) * 60 + Number(time.slice(3)) - offsetMinutes({ date, time, timezone: from }) + offsetMinutes({ date, time, timezone: to })
+  const wrapped = ((minutes % 1440) + 1440) % 1440
+  return `${pad(Math.floor(wrapped / 60))}:${pad(wrapped % 60)}`
+}
+
+function datesIn(text: string, today: string): { dates: string[]; impossible: boolean; rest: string } {
+  let rest = text
+  const take = (pattern: RegExp) => {
+    const match = pattern.exec(rest)
+    if (match) rest = `${rest.slice(0, match.index)} ${rest.slice(match.index + match[0].length)}`
+    return match
+  }
+  /** The next time this day and month come round, unless a year was said. */
+  const upcoming = (month: number, day: number, year?: number) => {
+    const inYear = (y: number) => `${y}-${pad(month)}-${pad(day)}`
+    const now = Number(today.slice(0, 4))
+    return year ? inYear(year) : inYear(now) >= today ? inYear(now) : inYear(now + 1)
+  }
+  const yearOf = (y?: string) => (y ? Number(y.length === 2 ? `20${y}` : y) : undefined)
+  const months = MONTHS.map((m) => (m === 'may' ? 'may' : `${m.slice(0, 3)}(?:${m.slice(3)}|t)?`)).join('|')
+  const monthOf = (name: string) => MONTHS.findIndex((m) => m.startsWith(name.slice(0, 3))) + 1
+
+  let named: string[] = []
+  const iso = take(/\b(\d{4})-(\d\d)-(\d\d)\b/)
+  const monthFirst = !iso && take(new RegExp(`\\b(${months}) (?:the )?(\\d{1,2})(?:st|nd|rd|th)?\\b(?!:)(?: (\\d{4}))?`))
+  const dayFirst = !iso && !monthFirst && take(new RegExp(`\\b(?:the )?(\\d{1,2})(?:st|nd|rd|th)?(?: of)? (${months})\\b(?: (\\d{4}))?`))
+  const slashes = !iso && !monthFirst && !dayFirst && take(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/)
+  const dayOnly = !iso && !monthFirst && !dayFirst && !slashes && take(/\b(?:the )?(\d{1,2})(?:st|nd|rd|th)\b/)
+  if (iso) named = [iso[0]]
+  else if (monthFirst) named = [upcoming(monthOf(monthFirst[1]!), Number(monthFirst[2]), yearOf(monthFirst[3]))]
+  else if (dayFirst) named = [upcoming(monthOf(dayFirst[2]!), Number(dayFirst[1]), yearOf(dayFirst[3]))]
+  else if (slashes) {
+    const [a, b, y] = [Number(slashes[1]), Number(slashes[2]), yearOf(slashes[3])]
+    named = [a <= 12 ? upcoming(a, b, y) : '', b <= 12 ? upcoming(b, a, y) : '']
+  } else if (dayOnly) {
+    const day = pad(Number(dayOnly[1]))
+    const month = today.slice(0, 7)
+    const next = shift(`${month}-28`, 5).slice(0, 7)
+    named = [`${month}-${day}` >= today ? `${month}-${day}` : `${next}-${day}`]
+  }
+  named = [...new Set(named)].filter(isReal)
+
+  const day = take(new RegExp(`\\b(next |this |coming )?(${DAYS.map((d) => `${d.slice(0, 3)}(?:${d.slice(3)}${d === 'tuesday' ? '|s' : d === 'thursday' ? '|rs?' : ''})?`).join('|')})\\b`))
+  if (day) {
+    const wanted = DAYS.findIndex((d) => d.startsWith(day[2]!.slice(0, 3)))
+    if (named.length) return { dates: named.filter((d) => weekday(d) === wanted), impossible: !named.some((d) => weekday(d) === wanted), rest }
+    const soon = shift(today, (wanted - weekday(today) + 7) % 7 || 7)
+    // “Next Monday” said on a Friday can mean this coming one, or the one after.
+    return { dates: day[1] === 'next ' ? [soon, shift(soon, 7)] : [soon], impossible: false, rest }
+  }
+  if (named.length) return { dates: named, impossible: false, rest }
+  if (take(/\bday after tomorrow\b/)) return { dates: [shift(today, 2)], impossible: false, rest }
+  if (take(/\btomorrow\b/)) return { dates: [shift(today, 1)], impossible: false, rest }
+  if (take(/\b(today|tonight|this (morning|afternoon|evening))\b/)) return { dates: [today], impossible: false, rest }
+  const away = take(/\bin (\d{1,2}) days\b|\b(\d{1,2}) days from (?:now|today)\b/)
+  return { dates: away ? [shift(today, Number(away[1] ?? away[2]))] : [], impossible: false, rest }
+}
+
+/** Appointments happen by day, so a bare “2” is 14:00. “10 pm” is taken at its word. */
+function timesIn(text: string): string[] {
+  const read = (h: string, m: string | undefined, half: string | undefined, tail: string): string[] => {
+    const [hour, minute] = [Number(h), Number(m ?? 0)]
+    if (hour > 23 || minute > 59) return []
+    const part = half ?? (/^\s*in the morning/.test(tail) ? 'am' : /^\s*(in the (afternoon|evening)|at night)/.test(tail) ? 'pm' : undefined)
+    if (part && hour <= 12) return [`${pad((hour % 12) + (part === 'pm' ? 12 : 0))}:${pad(minute)}`]
+    if (hour > 12 || hour === 0 || h.length === 2 && h.startsWith('0')) return [`${pad(hour)}:${pad(minute)}`]
+    return hour < 7 ? [`${pad(hour + 12)}:${pad(minute)}`, `${pad(hour)}:${pad(minute)}`] : [`${pad(hour)}:${pad(minute)}`]
+  }
+  const found: string[][] = []
+  // When to arrive, or how long it takes, isn't when it is.
+  const skip = (before: string) => /\b(arrive|come in|be here|show up|check in|get here|call|ring|open|opens|close|closes|before|until|by|lasts?|takes?|about)\s*(at|by|from|for)?\s*(around|about)?\s*$/.test(before)
+  const clocks = /\b(\d{1,2}):(\d\d)\s*(am|pm)?\b|\b(\d{1,2})\s*(am|pm)\b|\b(?:at|for|is)\s+(\d{1,2})\b(?![:\d])(?!\s*(?:am\b|pm\b|minutes?|mins?|hours?|days?|people|guests?|weeks?|dollars?|%|\/))/g
+  for (const m of text.matchAll(clocks)) {
+    if (skip(text.slice(0, m.index))) continue
+    const tail = text.slice(m.index + m[0].length)
+    const times = m[1] ? read(m[1], m[2], m[3], tail) : m[4] ? read(m[4], undefined, m[5], tail) : read(m[6]!, undefined, undefined, tail)
+    if (times.length) found.push(times)
+  }
+  if (/\b(noon|midday)\b/.test(text)) found.push(['12:00'])
+  if (/\bmidnight\b/.test(text)) found.push(['00:00'])
+  // “From 10 to 10:30” starts at 10. Anything else with two times is for the caller of this to notice.
+  if (found.length === 2 && /\b(from|between)\b/.test(text)) return found[0]!
+  return found.length > 1 && new Set(found.map((f) => f[0])).size > 1 ? found.flat().concat(SEVERAL) : found[0] ?? []
+}
+/** Marks that more than one time was given. Never a real time. */
+export const SEVERAL = 'several'

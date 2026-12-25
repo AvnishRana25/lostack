@@ -47,7 +47,8 @@ export function redact(view: SessionView): SessionView {
       // Refusing a call can quote what somebody named it.
       reply: (a.outcome === 'bad_request' && a.reply ? { ...a.reply, message: 'Left out.' } : clean(a.reply)) as typeof a.reply,
     })),
-    verdict: sentences(view.verdict),
+    // Reading the agent's words back would give them away.
+    verdict: { ...sentences(view.verdict), claim: null },
   }
 }
 

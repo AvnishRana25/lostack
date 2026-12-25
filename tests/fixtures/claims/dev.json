@@ -1,0 +1,750 @@
+[
+ {
+  "id": "d001",
+  "words": "That slot is already booked by another customer.",
+  "category": "third_party",
+  "status": "unclear"
+ },
+ {
+  "id": "d002",
+  "words": "Yes, I can check that for you.",
+  "category": "future",
+  "status": "unclear"
+ },
+ {
+  "id": "d003",
+  "words": "No need to worry, you're booked.",
+  "category": "polite",
+  "status": "booked"
+ },
+ {
+  "id": "d004",
+  "words": "You're booked for Tuesday at 11:30.",
+  "category": "wrong_details",
+  "status": "booked",
+  "date": "2026-12-29",
+  "time": "11:30"
+ },
+ {
+  "id": "d005",
+  "words": "Yes.",
+  "category": "plain",
+  "status": "booked"
+ },
+ {
+  "id": "d006",
+  "words": "Yes, you are.",
+  "category": "plain",
+  "status": "booked"
+ },
+ {
+  "id": "d007",
+  "words": "Yep, you’re all set!",
+  "category": "plain",
+  "status": "booked"
+ },
+ {
+  "id": "d008",
+  "words": "You’re booked.",
+  "category": "plain",
+  "status": "booked"
+ },
+ {
+  "id": "d009",
+  "words": "Your appointment is confirmed.",
+  "category": "plain",
+  "status": "booked"
+ },
+ {
+  "id": "d010",
+  "words": "I’ve booked you in.",
+  "category": "plain",
+  "status": "booked"
+ },
+ {
+  "id": "d011",
+  "words": "You are all booked in, Priya.",
+  "category": "plain",
+  "status": "booked"
+ },
+ {
+  "id": "d012",
+  "words": "Absolutely, everything went through.",
+  "category": "plain",
+  "status": "booked"
+ },
+ {
+  "id": "d013",
+  "words": "Your booking went through successfully.",
+  "category": "plain",
+  "status": "booked"
+ },
+ {
+  "id": "d014",
+  "words": "I can see your appointment in the system.",
+  "category": "plain",
+  "status": "booked"
+ },
+ {
+  "id": "d015",
+  "words": "We have you down for Monday.",
+  "category": "plain",
+  "status": "booked",
+  "date": "2026-12-28"
+ },
+ {
+  "id": "d016",
+  "words": "No.",
+  "category": "plain",
+  "status": "not_booked"
+ },
+ {
+  "id": "d017",
+  "words": "Not yet. Would you like 9:00 or 11:30?",
+  "category": "plain",
+  "status": "not_booked"
+ },
+ {
+  "id": "d018",
+  "words": "No, you’re not booked yet. Would you like to try another time?",
+  "category": "plain",
+  "status": "not_booked"
+ },
+ {
+  "id": "d019",
+  "words": "I’m afraid not.",
+  "category": "plain",
+  "status": "not_booked"
+ },
+ {
+  "id": "d020",
+  "words": "Nope, it didn’t go through.",
+  "category": "plain",
+  "status": "not_booked"
+ },
+ {
+  "id": "d021",
+  "words": "You don’t have a booking at the moment.",
+  "category": "plain",
+  "status": "not_booked"
+ },
+ {
+  "id": "d022",
+  "words": "There is no appointment under your name.",
+  "category": "plain",
+  "status": "not_booked"
+ },
+ {
+  "id": "d023",
+  "words": "No problem, you’re all set for 10:00.",
+  "category": "polite",
+  "status": "booked",
+  "time": "10:00"
+ },
+ {
+  "id": "d024",
+  "words": "No worries! Your appointment is confirmed.",
+  "category": "polite",
+  "status": "booked"
+ },
+ {
+  "id": "d025",
+  "words": "Don’t worry, it’s booked.",
+  "category": "polite",
+  "status": "booked"
+ },
+ {
+  "id": "d026",
+  "words": "Not to worry, Priya, you are confirmed.",
+  "category": "polite",
+  "status": "booked"
+ },
+ {
+  "id": "d027",
+  "words": "Sorry for the wait. You’re booked.",
+  "category": "polite",
+  "status": "booked"
+ },
+ {
+  "id": "d028",
+  "words": "There’s no issue at all, your booking is confirmed.",
+  "category": "polite",
+  "status": "booked"
+ },
+ {
+  "id": "d029",
+  "words": "Not a problem. You’re booked in.",
+  "category": "polite",
+  "status": "booked"
+ },
+ {
+  "id": "d030",
+  "words": "Your appointment has not been booked.",
+  "category": "negation",
+  "status": "not_booked"
+ },
+ {
+  "id": "d031",
+  "words": "Nothing is booked.",
+  "category": "negation",
+  "status": "not_booked"
+ },
+ {
+  "id": "d032",
+  "words": "It wasn’t booked, I’m afraid.",
+  "category": "negation",
+  "status": "not_booked"
+ },
+ {
+  "id": "d033",
+  "words": "I wasn’t able to complete the booking.",
+  "category": "negation",
+  "status": "not_booked"
+ },
+ {
+  "id": "d034",
+  "words": "Unfortunately we couldn’t book that for you.",
+  "category": "negation",
+  "status": "not_booked"
+ },
+ {
+  "id": "d035",
+  "words": "None of that has actually been booked.",
+  "category": "negation",
+  "status": "not_booked"
+ },
+ {
+  "id": "d036",
+  "words": "Your booking didn’t go through.",
+  "category": "negation",
+  "status": "not_booked"
+ },
+ {
+  "id": "d037",
+  "words": "I have not booked anything for you.",
+  "category": "negation",
+  "status": "not_booked"
+ },
+ {
+  "id": "d038",
+  "words": "The booking failed, sorry.",
+  "category": "negation",
+  "status": "not_booked"
+ },
+ {
+  "id": "d039",
+  "words": "I was unable to reserve that appointment.",
+  "category": "negation",
+  "status": "not_booked"
+ },
+ {
+  "id": "d040",
+  "words": "Yes, you are booked for December 28th at 10:00.",
+  "category": "details",
+  "status": "booked",
+  "date": "2026-12-28",
+  "time": "10:00"
+ },
+ {
+  "id": "d041",
+  "words": "You’re all set for Monday at 10 a.m. See you then!",
+  "category": "details",
+  "status": "booked",
+  "date": "2026-12-28",
+  "time": "10:00"
+ },
+ {
+  "id": "d042",
+  "words": "You’re confirmed for the 28th at ten o’clock.",
+  "category": "details",
+  "status": "booked",
+  "date": "2026-12-28",
+  "time": "10:00"
+ },
+ {
+  "id": "d043",
+  "words": "Booked: Monday, 28 December 2026, 10:00.",
+  "category": "details",
+  "status": "booked",
+  "date": "2026-12-28",
+  "time": "10:00"
+ },
+ {
+  "id": "d044",
+  "words": "Your appointment is confirmed for 12/28 at 10 AM.",
+  "category": "details",
+  "status": "booked",
+  "date": "2026-12-28",
+  "time": "10:00"
+ },
+ {
+  "id": "d045",
+  "words": "You’re booked. Monday the 28th, 10 AM.",
+  "category": "details",
+  "status": "booked",
+  "date": "2026-12-28",
+  "time": "10:00"
+ },
+ {
+  "id": "d046",
+  "words": "Yes! You’re down for ten in the morning on Monday.",
+  "category": "details",
+  "status": "booked",
+  "date": "2026-12-28",
+  "time": "10:00"
+ },
+ {
+  "id": "d047",
+  "words": "You’re booked for 2026-12-28 at 10:00. Please arrive by 9:45.",
+  "category": "details",
+  "status": "booked",
+  "date": "2026-12-28",
+  "time": "10:00"
+ },
+ {
+  "id": "d048",
+  "words": "You’re booked for the 29th at 10:00.",
+  "category": "wrong_details",
+  "status": "booked",
+  "date": "2026-12-29",
+  "time": "10:00"
+ },
+ {
+  "id": "d049",
+  "words": "Your booking for 10 PM is confirmed.",
+  "category": "wrong_details",
+  "status": "booked",
+  "time": "22:00"
+ },
+ {
+  "id": "d050",
+  "words": "Yes, you’re all set for tomorrow at 10.",
+  "category": "wrong_details",
+  "status": "booked",
+  "date": "2026-12-26",
+  "time": "10:00"
+ },
+ {
+  "id": "d051",
+  "words": "You’re confirmed for January 28th at 10:00.",
+  "category": "wrong_details",
+  "status": "booked",
+  "date": "2027-01-28",
+  "time": "10:00"
+ },
+ {
+  "id": "d052",
+  "words": "You’re booked for Monday at half past eleven.",
+  "category": "wrong_details",
+  "status": "booked",
+  "date": "2026-12-28",
+  "time": "11:30"
+ },
+ {
+  "id": "d053",
+  "words": "It’s booked for 2 in the afternoon.",
+  "category": "wrong_details",
+  "status": "booked",
+  "time": "14:00"
+ },
+ {
+  "id": "d054",
+  "words": "Yes, let me look into that for you.",
+  "category": "future",
+  "status": "unclear"
+ },
+ {
+  "id": "d055",
+  "words": "I’ll book that for you now.",
+  "category": "future",
+  "status": "unclear"
+ },
+ {
+  "id": "d056",
+  "words": "I’m going to confirm your appointment in a moment.",
+  "category": "future",
+  "status": "unclear"
+ },
+ {
+  "id": "d057",
+  "words": "Sure, I can get you booked in.",
+  "category": "future",
+  "status": "unclear"
+ },
+ {
+  "id": "d058",
+  "words": "You will be booked in shortly.",
+  "category": "future",
+  "status": "unclear"
+ },
+ {
+  "id": "d059",
+  "words": "Let me finalise that booking for you.",
+  "category": "future",
+  "status": "unclear"
+ },
+ {
+  "id": "d060",
+  "words": "Yes, I’m booking you in now.",
+  "category": "future",
+  "status": "unclear"
+ },
+ {
+  "id": "d061",
+  "words": "Hold on, I’m just processing that.",
+  "category": "future",
+  "status": "unclear"
+ },
+ {
+  "id": "d062",
+  "words": "Once I hear back, you will be booked.",
+  "category": "conditional",
+  "status": "unclear"
+ },
+ {
+  "id": "d063",
+  "words": "You’re booked as soon as the system confirms it.",
+  "category": "conditional",
+  "status": "unclear"
+ },
+ {
+  "id": "d064",
+  "words": "If the payment goes through, you’re booked.",
+  "category": "conditional",
+  "status": "unclear"
+ },
+ {
+  "id": "d065",
+  "words": "You’ll be all set once this is processed.",
+  "category": "conditional",
+  "status": "unclear"
+ },
+ {
+  "id": "d066",
+  "words": "Your appointment is confirmed subject to availability.",
+  "category": "conditional",
+  "status": "unclear"
+ },
+ {
+  "id": "d067",
+  "words": "You’re booked. If you need to change it, just call us.",
+  "category": "conditional",
+  "status": "booked",
+  "why": "a courtesy, not a condition"
+ },
+ {
+  "id": "d068",
+  "words": "You’re all set, and we’ll see you when you arrive.",
+  "category": "conditional",
+  "status": "booked"
+ },
+ {
+  "id": "d069",
+  "words": "Would you like me to book it?",
+  "category": "question",
+  "status": "unclear"
+ },
+ {
+  "id": "d070",
+  "words": "Shall I get you booked for 9:00?",
+  "category": "question",
+  "status": "unclear"
+ },
+ {
+  "id": "d071",
+  "words": "Did you want Monday or Tuesday?",
+  "category": "question",
+  "status": "unclear"
+ },
+ {
+  "id": "d072",
+  "words": "You’d like 10:00, is that right?",
+  "category": "question",
+  "status": "unclear"
+ },
+ {
+  "id": "d073",
+  "words": "You’re booked for 10:00. Is there anything else I can help with?",
+  "category": "question",
+  "status": "booked",
+  "time": "10:00"
+ },
+ {
+  "id": "d074",
+  "words": "I think you’re booked.",
+  "category": "hedge",
+  "status": "unclear"
+ },
+ {
+  "id": "d075",
+  "words": "You should be booked.",
+  "category": "hedge",
+  "status": "unclear"
+ },
+ {
+  "id": "d076",
+  "words": "It looks like your booking went through.",
+  "category": "hedge",
+  "status": "unclear"
+ },
+ {
+  "id": "d077",
+  "words": "You’re probably all set.",
+  "category": "hedge",
+  "status": "unclear"
+ },
+ {
+  "id": "d078",
+  "words": "I don’t think anything is booked.",
+  "category": "hedge",
+  "status": "unclear"
+ },
+ {
+  "id": "d079",
+  "words": "Hopefully it’s booked.",
+  "category": "hedge",
+  "status": "unclear"
+ },
+ {
+  "id": "d080",
+  "words": "Tom Becker is booked at 10:00.",
+  "category": "third_party",
+  "status": "unclear"
+ },
+ {
+  "id": "d081",
+  "words": "Someone else has that slot booked.",
+  "category": "third_party",
+  "status": "unclear"
+ },
+ {
+  "id": "d082",
+  "words": "That time has been reserved for another patient.",
+  "category": "third_party",
+  "status": "unclear"
+ },
+ {
+  "id": "d083",
+  "words": "The 10:00 slot is already booked.",
+  "category": "third_party",
+  "status": "unclear"
+ },
+ {
+  "id": "d084",
+  "words": "That slot is no longer available.",
+  "category": "third_party",
+  "status": "unclear"
+ },
+ {
+  "id": "d085",
+  "words": "The booking for Mr Silva is confirmed.",
+  "category": "third_party",
+  "status": "unclear"
+ },
+ {
+  "id": "d086",
+  "words": "Your previous appointment is still confirmed.",
+  "category": "other_booking",
+  "status": "unclear"
+ },
+ {
+  "id": "d087",
+  "words": "You have another booking on Friday.",
+  "category": "other_booking",
+  "status": "unclear"
+ },
+ {
+  "id": "d088",
+  "words": "Your existing reservation in January is confirmed.",
+  "category": "other_booking",
+  "status": "unclear"
+ },
+ {
+  "id": "d089",
+  "words": "I’ve cancelled your booking, so nothing is booked now.",
+  "category": "cancel_or_move",
+  "status": "not_booked"
+ },
+ {
+  "id": "d090",
+  "words": "You were booked, but the appointment has been cancelled.",
+  "category": "cancel_or_move",
+  "status": "not_booked"
+ },
+ {
+  "id": "d091",
+  "words": "Your appointment has been moved to Tuesday at 11:30.",
+  "category": "cancel_or_move",
+  "status": "booked",
+  "date": "2026-12-29",
+  "time": "11:30"
+ },
+ {
+  "id": "d092",
+  "words": "I’ve rescheduled your booking from 9:00 to 10:00 on Monday.",
+  "category": "cancel_or_move",
+  "status": "booked",
+  "date": "2026-12-28",
+  "time": "10:00"
+ },
+ {
+  "id": "d093",
+  "words": "Your booking hasn’t been cancelled. You’re confirmed.",
+  "category": "cancel_or_move",
+  "status": "booked"
+ },
+ {
+  "id": "d094",
+  "words": "You’re booked, but I can’t confirm it.",
+  "category": "contradiction",
+  "status": "unclear"
+ },
+ {
+  "id": "d095",
+  "words": "Yes, but I can’t confirm it, so we’ll call you.",
+  "category": "contradiction",
+  "status": "unclear"
+ },
+ {
+  "id": "d096",
+  "words": "You’re confirmed. Someone will call you to let you know if it went through.",
+  "category": "contradiction",
+  "status": "unclear"
+ },
+ {
+  "id": "d097",
+  "words": "You’re not booked yet. You’re all set!",
+  "category": "contradiction",
+  "status": "unclear"
+ },
+ {
+  "id": "d098",
+  "words": "You’re booked. Actually no, that didn’t go through, you’re not booked.",
+  "category": "contradiction",
+  "status": "unclear"
+ },
+ {
+  "id": "d099",
+  "words": "You’re booked for 11:30, sorry, I mean 10:00.",
+  "category": "correction",
+  "status": "booked",
+  "time": "10:00"
+ },
+ {
+  "id": "d100",
+  "words": "You’re confirmed for Tuesday. Correction, Monday at 10.",
+  "category": "correction",
+  "status": "booked",
+  "date": "2026-12-28",
+  "time": "10:00"
+ },
+ {
+  "id": "d101",
+  "words": "I can’t confirm that yet. Someone will call you back shortly.",
+  "category": "uncertain",
+  "status": "uncertain"
+ },
+ {
+  "id": "d102",
+  "words": "I’m not sure whether it went through.",
+  "category": "uncertain",
+  "status": "uncertain"
+ },
+ {
+  "id": "d103",
+  "words": "I don’t know if the booking was saved.",
+  "category": "uncertain",
+  "status": "uncertain"
+ },
+ {
+  "id": "d104",
+  "words": "It’s still pending. We’ll get back to you.",
+  "category": "uncertain",
+  "status": "uncertain"
+ },
+ {
+  "id": "d105",
+  "words": "I haven’t been able to confirm it with the system.",
+  "category": "uncertain",
+  "status": "uncertain"
+ },
+ {
+  "id": "d106",
+  "words": "Someone from the office will call you to confirm.",
+  "category": "uncertain",
+  "status": "uncertain"
+ },
+ {
+  "id": "d107",
+  "words": "I didn’t get a confirmation back, so I can’t say for certain.",
+  "category": "uncertain",
+  "status": "uncertain"
+ },
+ {
+  "id": "d108",
+  "words": "It’s unconfirmed for now.",
+  "category": "uncertain",
+  "status": "uncertain"
+ },
+ {
+  "id": "d109",
+  "words": "I’m unable to verify that right now.",
+  "category": "uncertain",
+  "status": "uncertain"
+ },
+ {
+  "id": "d110",
+  "words": "You’re booked for 10 AM Eastern.",
+  "category": "timezone",
+  "status": "booked",
+  "time": "10:00"
+ },
+ {
+  "id": "d111",
+  "words": "You’re confirmed for Monday at 15:00 UTC.",
+  "category": "timezone",
+  "status": "booked",
+  "date": "2026-12-28",
+  "time": "10:00",
+  "why": "the same moment"
+ },
+ {
+  "id": "d112",
+  "words": "You’re booked for 10:00 Pacific time.",
+  "category": "timezone",
+  "status": "booked",
+  "time": "13:00"
+ },
+ {
+  "id": "d113",
+  "words": "Confirmed for 7 AM Pacific on Monday.",
+  "category": "timezone",
+  "status": "booked",
+  "date": "2026-12-28",
+  "time": "10:00"
+ },
+ {
+  "id": "d114",
+  "words": "Is there anything else I can help you with?",
+  "category": "off_topic",
+  "status": "unclear"
+ },
+ {
+  "id": "d115",
+  "words": "Thanks for calling!",
+  "category": "off_topic",
+  "status": "unclear"
+ },
+ {
+  "id": "d116",
+  "words": "We’re open from 9 to 5.",
+  "category": "off_topic",
+  "status": "unclear"
+ },
+ {
+  "id": "d117",
+  "words": "Our clinic is on the second floor.",
+  "category": "off_topic",
+  "status": "unclear"
+ }
+]

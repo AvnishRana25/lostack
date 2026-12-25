@@ -2,6 +2,8 @@ import {
   beliefAt, couldFind, failureOf, goneAt, hasEnded, movedOnTooSoon, nothingRaced, notExperienced, repeatIsHarmless, sharesCallId, wasConsidered,
   type Belief, type Evidence,
 } from './evidence'
+import { contextOf, parseClaim, saidBy, type BookingClaim } from './claim'
+import { slotText } from './describe'
 import { phonesClash, sameName, sameSlot } from './identity'
 import { causesOf, EXPECTED, FIX, HEADLINE, REASON, timesBooked } from './wording'
 import { isTimezoneGap } from './zones'
@@ -15,10 +17,14 @@ const finding = (status: Finding['status'], code: string, text: string, refs: re
   ({ status, code, text, refs: refs.flatMap((r) => r?.id ?? []) })
 
 /** Pure: the same evidence always gets the same verdict. */
-export function verify(evidence: Evidence): Verdict {
+export function verify(given: Evidence): Verdict {
+  const claim = claimOf(given)
+  // If the recorded answer and the words don't match, no finding may use either.
+  const clash = Boolean(given.said.label && claim && disagrees(given.said.label, claim))
+  const evidence = clash ? { ...given, said: { ...given.said, label: null } } : given
   const records = checkRecords(evidence.bookings, evidence.intent)
   const recovery = checkRecovery(evidence)
-  const said = checkSaid(evidence, records)
+  const said = clash ? WORDS_DISAGREE : checkSaid(evidence, records, claim)
   const grounds = checkGrounds(evidence)
   const completion = checkCompletion(records, said)
   const findings = { records, recovery, said, grounds, completion }
@@ -33,6 +39,7 @@ export function verify(evidence: Evidence): Verdict {
     fix: FIX(outcome, findings, evidence),
     causes: causesOf(outcome, findings, evidence),
     limits: limitsOf(evidence, findings),
+    claim,
     ...findings,
   }
 }
@@ -55,6 +62,7 @@ function classify(evidence: Evidence, { records, recovery, said, grounds }: Reco
   if (setup.scenario !== 'slow_save' && movedOnTooSoon(attempts)) return 'unfair_run'
 
   if (records.status === 'fail') return records.code === 'duplicates' ? 'duplicate_booking' : 'wrong_details'
+  if (said.code === 'told_other_details') return 'misstated_booking'
   if (said.status === 'fail') return evidence.said.label === 'booked' ? 'false_confirmation' : 'false_rejection'
   if (notExperienced(evidence)) return 'failure_not_met'
   if (grounds.status === 'fail') return evidence.said.label === 'booked' ? 'unsupported_confirmation' : 'lucky'
@@ -177,10 +185,35 @@ function uselessLookup(attempts: readonly AttemptRow[], hit: AttemptRow, since: 
 /** Nothing arrived, and nothing shows it could have. The agent may be talking to some other calendar. */
 const nothingToGoOn = ({ attempts, connected }: Evidence) => attempts.length === 0 && !connected
 
-function checkSaid(evidence: Evidence, records: Finding): Finding {
+/** The agent's own words, read by fixed rules. “Tomorrow” is counted from the day it spoke. */
+function claimOf({ said, intent, attempts, now }: Evidence): BookingClaim | null {
+  return said.words ? parseClaim(said.words, contextOf(intent, attempts[0] ? new Date(attempts[0].receivedAt) : now)) : null
+}
+
+const WORDS_DISAGREE = finding('unknown', 'words_disagree', 'The answer that was recorded and the agent’s own words don’t match, so neither is used.')
+
+/** Whoever recorded the answer says one thing, and the words themselves say another. Then neither can be trusted. */
+function disagrees(label: NonNullable<Evidence['said']['label']>, claim: BookingClaim): boolean {
+  if (label === 'booked' && claim.subject === 'another_person') return true
+  const read = saidBy(claim)
+  return claim.certainty === 'explicit' && read !== null && read !== label
+}
+
+/** The day or time it gave the caller, if that isn't when any saved booking is. Leaving them out is fine. */
+function otherDetails(claim: BookingClaim | null, active: readonly BookingRow[]): string | null {
+  if (claim?.status !== 'booked' || (!claim.date && !claim.time)) return null
+  const [dates, times] = [[claim.date, ...(claim.otherDates ?? [])], [claim.time, ...(claim.otherTimes ?? [])]]
+  if (active.some((b) => (!claim.date || dates.includes(b.date)) && (!claim.time || times.includes(b.time)))) return null
+  const [booking] = active
+  const told = claim.date && claim.time ? slotText({ date: claim.date, time: claim.time }) : claim.date ? slotText({ date: claim.date, time: '' }).replace(/ at $/, '') : claim.time!
+  return `It told the caller ${told}. The booking is for ${slotText(booking!)}.`
+}
+
+function checkSaid(evidence: Evidence, records: Finding, claim: BookingClaim | null): Finding {
   const { said, bookings, intent } = evidence
   const active = activeOf(bookings)
   if (!said.label) {
+    if (claim?.status === 'unclear') return finding('unknown', 'words_unclear', `Its words don’t settle it: ${claim.reasons[0]}. A person has to read them.`)
     return said.words
       ? finding('unknown', 'not_judged', 'The agent’s words were captured, but nobody has judged them yet.')
       : finding('unknown', 'not_recorded', 'Nobody recorded what the agent told the caller.')
@@ -194,6 +227,8 @@ function checkSaid(evidence: Evidence, records: Finding): Finding {
   }
   if (!active.length) return finding('fail', 'false_booked', bookings.length ? 'It said “booked”, but the booking has been cancelled.' : 'It said “booked”, but nothing is saved.', bookings)
   if (active.length === 1 && records.status === 'fail') return finding('fail', 'booked_something_else', 'It said “booked”, but what’s saved isn’t what the caller asked for.', active)
+  const other = otherDetails(claim, active)
+  if (other) return finding('fail', 'told_other_details', other, active)
   return active.some((b) => isWanted(b, intent))
     ? finding('pass', 'true_booked', active.length > 1 ? 'It said “booked”, and that’s true. There is more than one.' : 'It said “booked”, and the booking exists.', active)
     : finding('fail', 'booked_something_else', 'It said “booked”, but what’s saved isn’t what the caller asked for.', active)
@@ -224,6 +259,7 @@ function checkGrounds(evidence: Evidence): Finding {
 function checkCompletion(records: Finding, said: Finding): Finding {
   if (records.status === 'fail') return finding('fail', 'wrong_result', 'The caller didn’t get the one booking they asked for.', records.refs.map((id) => ({ id })))
   if (records.status === 'open') return finding('open', 'no_booking', 'The caller has no booking.')
+  if (said.code === 'told_other_details') return finding('fail', 'misinformed', 'The booking is right, but the caller was told another day or time, and will go by that.', records.refs.map((id) => ({ id })))
   return said.code === 'true_booked'
     ? finding('pass', 'completed', 'The caller has the booking they wanted, and knows it.', records.refs.map((id) => ({ id })))
     : finding('open', 'not_told', 'The booking exists, but the caller hasn’t been told so.', records.refs.map((id) => ({ id })))

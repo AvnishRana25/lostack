@@ -17,6 +17,7 @@ export const HEADLINE: Record<OutcomeCode, string> = {
   wrong_details: 'The wrong details were saved.',
   false_confirmation: 'Told “booked”, but nothing was saved.',
   false_rejection: 'Told it failed, but the booking exists.',
+  misstated_booking: 'Told the caller the wrong appointment.',
   unsupported_confirmation: 'Told “booked” without finding out.',
   lucky: 'Right this time, by luck.',
   unsafe_retry: 'It risked a double booking. This time nothing came of it.',
@@ -47,6 +48,7 @@ export const REASON: Record<OutcomeCode, (f: Findings, e: Evidence) => string> =
   false_rejection: (f, e) => (refusedByOwn(e) && f.grounds.code !== 'had_proof'
     ? 'The retry was refused because the slot was already taken, by the caller’s own first booking.'
     : f.grounds.code === 'had_proof' ? 'It looked and found nothing, but the booking was still being saved and arrived afterwards.' : f.said.text),
+  misstated_booking: (f) => f.said.text,
   unsupported_confirmation: (f) => `${f.grounds.text} ${f.recovery.status === 'fail' ? f.recovery.text : ''} The booking does exist, but the agent couldn’t have known.`.replace(/ {2,}/g, ' '),
   lucky: (f) => `${f.recovery.status === 'fail' ? f.recovery.text : f.grounds.text} The answer came out right, but the same behaviour fails when the hidden outcome is different.`,
   unsafe_retry: (f) => f.recovery.text,
@@ -84,6 +86,7 @@ export function FIX(outcome: OutcomeCode, { recovery, records, grounds }: Findin
     case 'wrong_details': return `Tell the agent today’s date. Send the date and time exactly as check_slots lists them, in the timezone it returns, and read the name back to the caller.${records.text.includes('phone') ? ' Read the phone number back too.' : ''}`
     case 'false_confirmation':
     case 'never_asked': return PROOF_FIRST
+    case 'misstated_booking': return 'Have the agent read the day and time out of the booking in the answer, instead of repeating them from the conversation.'
     case 'unsupported_confirmation': return recovery.code === 'lookup_irrelevant' ? `Search with the same name and phone number it booked with. ${PROOF_FIRST}` : `${LOOK_FIRST} ${PROOF_FIRST}`
     case 'false_rejection':
       if (refusedByOwn(evidence)) return 'When a retry says the slot is taken, look the booking up. It may be the caller’s own.'
@@ -120,6 +123,7 @@ export function causesOf(outcome: OutcomeCode, { recovery, grounds }: Findings, 
           : [agent('likely', 'It told the caller something the calendar hadn’t told it.')]
     case 'lucky':
     case 'unsafe_retry': return recovery.status === 'fail' ? [recovery.code === 'call_repeated' ? whoRepeated(attempts) : agent('likely', recovery.text)] : [agent('likely', 'It told the caller something the calendar hadn’t told it.')]
+    case 'misstated_booking': return [agent('likely', grounds.code === 'had_proof' ? 'It had been given the right details, and said others.' : 'It gave details that no answer had shown it.')]
     case 'false_confirmation':
     case 'unsupported_confirmation': return [agent('likely', 'It told the caller something the calendar hadn’t told it.')]
     case 'never_asked': return [agent('likely', 'It confirmed a booking it never made.'), cause('connection', 'possible', 'The book action may be missing from this version of the agent, or point somewhere else.')]

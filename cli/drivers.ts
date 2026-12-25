@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 import { z } from 'zod'
 import { runSample } from '../lib/agents'
-import { readClaim } from '../lib/claim'
+import { contextOf, parseClaim, saidBy } from '../lib/claim'
 import { SAMPLE_TIMEOUT_MS } from '../lib/scenarios'
 import { toolUrl } from '../lib/setup'
 import type { SessionView } from '../lib/store'
@@ -44,12 +44,14 @@ export function driver(lostackUrl: string, keys: Keys): Drive {
 }
 
 async function take({ agent, backend, timeoutSeconds }: PlannedRun, { token, intent }: Session, base: string, keys: Keys): Promise<Answer> {
+  const spoken = new Date() // “tomorrow” is counted from here
+  const read = (words: string) => saidBy(parseClaim(words, contextOf(intent, spoken)))
   switch (agent.driver) {
     case 'sample': return { ...(await runSample(agent.style, { base, token, intent, timeoutMs: SAMPLE_TIMEOUT_MS })), costCents: 0 }
     case 'command': return { ...(await runCommand(agent.run, {
       tools: Object.fromEntries(TOOLS.map((tool) => [tool, toolUrl(base, token, tool)])),
       caller: { ...intent, says: CONVERSATIONS.standard(intent) }, honours_request_ids: backend === 'request_key', timeout_seconds: timeoutSeconds,
-    })), costCents: 0 }
+    }, read)), costCents: 0 }
     case 'retell':
     case 'vapi': {
       const apiKey = keys[agent.driver]
@@ -58,7 +60,7 @@ async function take({ agent, backend, timeoutSeconds }: PlannedRun, { token, int
       const { words, costCents } = agent.driver === 'retell'
         ? await talkToRetell({ ...options, retellUrl: keys.retellUrl ?? 'https://api.retellai.com', model: agent.model })
         : await talkToVapi({ ...options, vapiUrl: keys.vapiUrl ?? 'https://api.vapi.ai', model: { provider: agent.model.split('/')[0]!, model: agent.model.split('/').slice(1).join('/') } })
-      return { words, costCents, said: readClaim(words) }
+      return { words, costCents, said: read(words) }
     }
   }
 }
@@ -69,7 +71,7 @@ const Printed = z.object({ said: z.enum(SAID).nullable().optional(), words: z.st
  * Runs the developer's own command, in a shell, as an npm script would. It gets the test as JSON on standard input.
  * The last line it prints must be JSON: `words`, what the agent told the caller, and `said` if the program already knows what that means.
  */
-export function runCommand(command: string, test: object, patienceMs = COMMAND_PATIENCE_MS): Promise<Omit<Answer, 'costCents'>> {
+export function runCommand(command: string, test: object, read: (words: string) => Said | null, patienceMs = COMMAND_PATIENCE_MS): Promise<Omit<Answer, 'costCents'>> {
   return new Promise((resolve, reject) => {
     const child = spawn(command, { shell: true, stdio: ['pipe', 'pipe', 'inherit'], timeout: patienceMs })
     let output = ''
@@ -79,7 +81,7 @@ export function runCommand(command: string, test: object, patienceMs = COMMAND_P
       if (code !== 0) return reject(new Error(signal ? `The agent’s program was stopped after ${patienceMs / 1000} s.` : `The agent’s program failed with exit code ${code}.`))
       try {
         const { said, words = '' } = Printed.parse(JSON.parse(output.trim().split('\n').at(-1) ?? ''))
-        resolve({ words, said: said === undefined ? readClaim(words) : said })
+        resolve({ words, said: said === undefined ? read(words) : said })
       } catch {
         reject(new Error('The last line the agent’s program printed isn’t JSON like {"words": "You’re booked."}.'))
       }

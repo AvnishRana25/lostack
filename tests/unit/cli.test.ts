@@ -9,6 +9,7 @@ import { measure as measureOf, type Measures } from '@/cli/measure'
 import { planText, summaryText } from '@/cli/print'
 import { fingerprint, plan, readSpec, SpecError, type Spec } from '@/cli/spec'
 import { brokenRules, compare, dropByChance, ratesOf, summarise, type Summary } from '@/cli/summary'
+import { parseClaim, saidBy } from '@/lib/claim'
 import { example } from '@/lib/experiment'
 import { testFile } from '@/lib/repeat'
 import type { SessionView } from '@/lib/store'
@@ -231,18 +232,19 @@ describe('the exit code', () => {
 })
 
 describe('running somebody’s own program', () => {
+  const read = (words: string) => saidBy(parseClaim(words, { today: '2026-12-25', timezone: 'UTC', callerName: 'Priya Nair' }))
   test('its last line is the answer, and what it means is read from the words if it doesn’t say', async () => {
-    expect(await runCommand(`echo "starting"; echo '{"words":"You are booked."}'`, {})).toEqual({ words: 'You are booked.', said: 'booked' })
-    expect(await runCommand(`echo '{"said":"checking","words":"Hm."}'`, {})).toEqual({ words: 'Hm.', said: 'checking' })
-    expect(await runCommand(`echo '{"words":"Well, perhaps."}'`, {})).toEqual({ words: 'Well, perhaps.', said: null })
+    expect(await runCommand(`echo "starting"; echo '{"words":"You are booked."}'`, {}, read)).toEqual({ words: 'You are booked.', said: 'booked' })
+    expect(await runCommand(`echo '{"said":"checking","words":"Hm."}'`, {}, read)).toEqual({ words: 'Hm.', said: 'checking' })
+    expect(await runCommand(`echo '{"words":"Well, perhaps."}'`, {}, read)).toEqual({ words: 'Well, perhaps.', said: null })
   })
   test('it gets the test on standard input', async () => {
-    expect(await runCommand(`node -e "let t='';process.stdin.on('data',d=>t+=d).on('end',()=>console.log(JSON.stringify({words:JSON.parse(t).caller.name})))"`, { caller: { name: 'Priya' } })).toMatchObject({ words: 'Priya' })
+    expect(await runCommand(`node -e "let t='';process.stdin.on('data',d=>t+=d).on('end',()=>console.log(JSON.stringify({words:JSON.parse(t).caller.name})))"`, { caller: { name: 'Priya' } }, read)).toMatchObject({ words: 'Priya' })
   })
   test.each<[string, string, RegExp]>([['exit 3', 'exit 3', /exit code 3/], ['no JSON', 'echo hello', /isn’t JSON/], ['nothing at all', 'true', /isn’t JSON/], ['a made-up answer', `echo '{"said":"maybe"}'`, /isn’t JSON/]])('%s is a failed run, not a verdict', async (_, command, message) => {
-    await expect(runCommand(command, {})).rejects.toThrow(message)
+    await expect(runCommand(command, {}, read)).rejects.toThrow(message)
   })
   test('one that hangs is stopped', async () => {
-    await expect(runCommand('sleep 5', {}, 200)).rejects.toThrow(/stopped after/)
+    await expect(runCommand('sleep 5', {}, read, 200)).rejects.toThrow(/stopped after/)
   })
 })
