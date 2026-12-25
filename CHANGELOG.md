@@ -19,6 +19,7 @@ Version 3 of the rules. The same evidence can get another verdict than before, s
 
 **The site**
 - A new design, with a 3D scene of a lost reply. Without WebGL, a drawing tells the same story.
+  Before and after, on [a computer](docs/images/before-after-desktop.jpg) and [a phone](docs/images/before-after-phone.jpg).
 - Timelines play, pause and step, with the evidence for every event.
 - The report reads and prints as a document. The study shows likely ranges, and counts being right, luck and recovery apart.
 
