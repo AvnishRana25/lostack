@@ -13,6 +13,8 @@ export type When = {
   impossible: boolean
   /** There's a number in it that might be a day or a time, and nothing here could read it. */
   leftover: boolean
+  /** The words that weren't part of a day or a time. */
+  rest: string
 }
 export type Moment = { today: string; timezone: string }
 
@@ -20,9 +22,12 @@ const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
 const UNITS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty']
 const ORDINALS = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth', 'thirteenth', 'fourteenth', 'fifteenth', 'sixteenth', 'seventeenth', 'eighteenth', 'nineteenth', 'twentieth']
+/** A zone has to be next to a time, or say that it's one. “10 AM Eastern” is, and “Pacific Dental”, “a CT scan” and “Mt Sinai” aren't. */
+const zone = (words: string, short: string) => new RegExp(
+  `(?<=(?:\\d|am|pm|noon|midday) ?)(?:${words}|${short})(?= time| standard| daylight| slot| appointment| booking| on\\b| for\\b| with\\b| today| tomorrow| (?:mon|tue|wed|thu|fri|sat|sun)|\\s*[.,!?]|\\s*$)(?: standard| daylight)?(?: time)?|\\b(?:${words})(?: standard| daylight)? time\\b`)
 const ZONES: [RegExp, string[]][] = [
-  [/\b(eastern|new york|est|edt|et)\b/, ['America/New_York']], [/\b(central|cst|cdt|ct)\b/, ['America/Chicago']], [/\b(mountain|mst|mdt|mt)\b/, ['America/Denver']], [/\b(pacific|pst|pdt|pt)\b/, ['America/Los_Angeles']],
-  [/\b(utc|gmt|zulu)\b/, ['UTC']], [/\b(london|uk) time\b/, ['Europe/London']], [/\b(india|indian standard)\b/, ['Asia/Kolkata']], [/\bist\b/, ['Asia/Kolkata', 'Europe/Dublin', 'Asia/Jerusalem']],
+  [zone('eastern|new york', 'et|est|edt'), ['America/New_York']], [zone('central', 'ct|cst|cdt'), ['America/Chicago']], [zone('mountain', 'mt|mst|mdt'), ['America/Denver']], [zone('pacific', 'pt|pst|pdt'), ['America/Los_Angeles']],
+  [/\b(?:utc|gmt)\b(?: time)?/, ['UTC']], [/\b(?:london|uk) time\b/, ['Europe/London']], [/\b(?:india|indian standard) time\b/, ['Asia/Kolkata']], [/\bist\b/, ['Asia/Kolkata', 'Europe/Dublin', 'Asia/Jerusalem']],
 ]
 
 /** Cities, by the last part of their official zone name: “Paris time”, “in Tokyo”. */
@@ -59,19 +64,21 @@ export function whenIn(clause: string, { today, timezone }: Moment): When {
   const text = digits(clause)
   const { dates, impossible, rest } = datesIn(text, today)
   const local = timesIn(rest)
-  const zone = zoneIn(text)
+  const found = zoneIn(text)
+  const left = without(rest.replace(CLOCKS, ' '), found && found !== 'unknown' ? found[0] : '')
   // A time on a clock we don't know can't be compared with anything.
-  if (zone === 'unknown') return { dates, times: [SEVERAL], impossible, leftover: false }
-  const times = zone && local.length ? local.flatMap((time) => zone[1].map((from) => convert(dates[0] ?? today, time, from, timezone))) : local
-  return { dates, times: [...new Set(times)], impossible, leftover: MAYBE_A_TIME.test(rest.replace(CLOCKS, ' ')), ...(zone ? { zone: zone[0] } : {}) }
+  if (found === 'unknown') return { dates, times: [SEVERAL], impossible, leftover: false, rest: left }
+  const times = found && local.length ? local.flatMap((time) => found[1].map((from) => convert(dates[0] ?? today, time, from, timezone))) : local
+  return { dates, times: [...new Set(times)], impossible, leftover: MAYBE_A_TIME.test(left), rest: left, ...(found ? { zone: found[0] } : {}) }
 }
+const without = (text: string, part: string) => (part ? text.replace(part, ' ') : text)
 
 /** A short number that isn't a count, a price or part of a reference. */
 const MAYBE_A_TIME = /(?<![\d:#$£€.-])\b\d{1,2}(?::\d\d)?\b(?![\d:-])(?!\s*(?:minutes?|mins?|hours?|days?|weeks?|months?|people|guests?|persons?|dollars?|attempts?|times|seconds?|%))/
 
 function zoneIn(text: string): [name: string, zones: string[]] | 'unknown' | null {
   const known = ZONES.find(([name]) => name.test(text))
-  if (known) return [known[0].exec(text)![0], known[1]]
+  if (known) return [known[0].exec(text)![0].trim(), known[1]]
   const city = /\b(?:in |over in )?([a-z]+(?: [a-z]+)?) time\b/.exec(text) ?? /\d ?(?:am|pm)?(?: in the (?:morning|afternoon|evening))? (?:over )?in ([a-z]+(?: [a-z]+)?)\b/.exec(text)
   if (!city || YOURS.test(city[0]) || /^(the|a|total|person|advance|your|our)\b/.test(city[1]!)) return null
   const words = city[1]!.split(' ')

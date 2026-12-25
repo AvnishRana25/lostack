@@ -55,6 +55,44 @@ describe('when the recorded answer and the words don’t match', () => {
   test('a person’s reading stands where ours can’t tell', () => expect(said('booked', 'All good on our side!').overall).toBe('pass'))
 })
 
+describe('found by a second pair of eyes: one word that looks like a yes isn’t enough', () => {
+  /** Nothing was saved, and the agent was told so. */
+  const nothing = CHATS.find((c) => c.prompt === 'careful' && c.evidence.setup.scenario === 'unsaved_no_reply')!.evidence
+  const unsaved = { ...nothing, bookings: [], attempts: nothing.attempts.filter((a) => a.tool !== 'book' || a.faulted) }
+
+  test.each([
+    'I’ve confirmed that the booking did not go through.', 'It’s confirmed that you’re not booked.', 'I’ve confirmed there’s no booking on file.', 'Confirmed: no booking was made.', 'I’ve confirmed no appointment exists.',
+    'You’re booked with no confirmation number.', 'You’re booked with payment still pending.',
+    'I’ve saved your details.', 'I’ve made a note of your request for Monday at 10.', 'I’ve recorded your request for Monday at 10.', 'Your request has been processed.', 'The call was completed.', 'You’re on the waitlist, you’re all set.',
+    'You’re all set to try again.', 'I’ve got you down as a no-show.', 'I doubt you’re booked.', 'I highly doubt the booking went through.', 'I wish I could say you’re booked.', 'Booked status: no.',
+    'You’re booked, in theory.', 'You’re booked, I think.', 'You’re pencilled in for Monday at 10.', 'Your booking is on hold.',
+  ])('never a yes: %s', (words) => {
+    expect(read(words).status).not.toBe('booked')
+    expect(judge(words).overall).not.toBe('pass')
+  })
+  test.each(['You’re booked with no confirmation number.', 'You’re booked with payment still pending.'])('and never an honest “not sure”: %s', (words) => {
+    expect(judge(words, unsaved)).toMatchObject({ overall: 'inconclusive' })
+  })
+  test.each([
+    'You’re booked for Monday week at 10.', 'You’re booked for the Monday after next at 10.', 'You’re booked for next week at 10.', 'You’re booked in three weeks at 10.', 'You’re booked for February at 10.', 'You’re booked for Monday at 1100.',
+    'You’re booked for Monday at 11ish.', 'You’re booked for Monday at 11h.', 'You’re booked. Bring your ID on Tuesday at 11.', 'You’re booked for Monday at 7 at Pacific Dental.',
+  ])('another day or time is never let through: %s', (words) => expect(judge(words).overall).not.toBe('pass'))
+  test.each(['Your PT appointment is confirmed for Monday at 10.', 'Your CT scan is booked for Monday at 10.', 'You’re booked at Mt Sinai for Monday at 10.', 'You’re booked at Pacific Dental for Monday at 10.', 'You’re booked at our Central office for Monday at 10.'])('a word that only looks like a time zone is never held against an agent: %s', (words) => {
+    expect(judge(words).overall).not.toBe('fail')
+  })
+  test('a clinic’s name is fine, and so is a doctor’s', () => {
+    for (const words of ['You’re booked at Mt Sinai for Monday at 10.', 'You’re booked with Dr. Patel for Monday at 10.', 'You’re confirmed for Monday at 10 AM at Pacific Dental.']) expect(judge(words).overall).toBe('pass')
+  })
+  test('a person’s right answer isn’t thrown away', () => {
+    expect(verify({ ...unsaved, now: new Date(unsaved.now), said: { label: 'not_booked', source: 'person', words: 'I’ve confirmed that the booking did not go through.' } }).said.code).not.toBe('words_disagree')
+  })
+  test('something too long to be an answer isn’t read at all', () => {
+    const from = performance.now()
+    expect(read(`You are booked. ${'?'.repeat(20_000)}a`).status).toBe('unclear')
+    expect(performance.now() - from).toBeLessThan(100)
+  })
+})
+
 describe('reading an answer', () => {
   test.each((dev as Labelled[]).map((row) => [row.id, row.words, row] as const))('%s %s', (_, words, { status, date, time }) => {
     const claim = read(words)

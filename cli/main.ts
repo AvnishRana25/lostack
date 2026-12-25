@@ -94,7 +94,7 @@ async function run(spec: Spec, folder: string, { url, limitCents, resume, revisi
   if (paid && !publicUrl) throw new Stop('Set PUBLIC_URL to an address the platform can reach LostAck at.')
   const missing = [...new Set(spec.agents.map((a) => a.driver))].filter((d) => (d === 'retell' && !retell) || (d === 'vapi' && !vapi))
   if (missing.length) throw new Stop(`Set ${missing.map((d) => `${d.toUpperCase()}_API_KEY`).join(' and ')} first.`)
-  const provenance: Provenance = await identify(spec, await reach(url), { revision })
+  const provenance: Provenance = await identify(spec, await reach(url), { revision, platforms: { ...(retellUrl ? { retell: retellUrl } : {}), ...(vapiUrl ? { vapi: vapiUrl } : {}) } })
 
   const results = join(folder, RESULTS)
   const release = await lock(folder)
@@ -114,13 +114,13 @@ async function run(spec: Spec, folder: string, { url, limitCents, resume, revisi
   }
 }
 
-const Health = z.object({ ok: z.literal(true), version: z.string().nullable().default(null), verifier: z.number().nullable().default(null) })
+const Health = z.object({ ok: z.literal(true), version: z.string().nullable().default(null), verifier: z.number().nullable().default(null), build: z.string().nullable().default(null) })
 /** Which LostAck this is. An older one doesn't say, and that's kept as “not known”. */
 async function reach(url: string): Promise<Target> {
   const answer = await fetch(`${url}/api/health`).then((r) => r.json() as Promise<unknown>, () => null).catch(() => null)
   const health = Health.safeParse(answer)
   if (!health.success) throw new Stop(`LostAck isn’t answering at ${url}. Start it, or pass --url.`)
-  return { url: new URL(url).origin, version: health.data.version, verifier: health.data.verifier }
+  return { url: new URL(url).origin, version: health.data.version, verifier: health.data.verifier, build: health.data.build }
 }
 
 function spendLimit(value: string | undefined): number | null {

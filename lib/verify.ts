@@ -2,7 +2,7 @@ import {
   beliefAt, couldFind, failureOf, goneAt, hasEnded, movedOnTooSoon, nothingRaced, notExperienced, repeatIsHarmless, sharesCallId, wasConsidered,
   type Belief, type Evidence,
 } from './evidence'
-import { deliveryLimit, isDoubtful } from './delivery'
+import { deliveryLimit, whyDoubtful } from './delivery'
 import { contextOf, parseClaim, saidBy, type BookingClaim } from './claim'
 import { slotText } from './describe'
 import { phonesClash, sameName, sameSlot } from './identity'
@@ -113,7 +113,10 @@ function checkRecovery(evidence: Evidence): Finding {
 
 /** A finding that rests on an answer is only as good as the answer's delivery. If there's reason to doubt that, it can't be decided. */
 function restingOn(belief: Belief, attempts: readonly AttemptRow[], result: Finding): Finding {
-  const doubtful = belief.from.filter((a) => isDoubtful(a, attempts))
+  const doubtful = belief.from.filter((a) => {
+    const why = whyDoubtful(a, attempts)
+    return why === 'client' ? result.status !== 'fail' : why !== null
+  })
   return doubtful.length ? finding('unknown', 'delivery_unproven', `This depends on whether an answer reached the agent, and ${doubtful.some((a) => a.late) ? 'it left about when the agent was due to stop waiting' : 'that one wasn’t confirmed, though others were'}.`, doubtful) : result
 }
 

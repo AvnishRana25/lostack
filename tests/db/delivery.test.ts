@@ -29,6 +29,9 @@ describe('an agent’s program confirms what reached it', () => {
       const answer = await send(token, 'book', ASK)
       expect([answer.status, idOf(answer)]).toEqual([504, expect.stringMatching(/^[\w-]{36}$/)])
       expect([...answer.headers.keys()].sort()).toEqual(['content-type', 'x-lostack-request'])
+      // Something did arrive: an error. The answer that was held back didn't, so it can't be confirmed.
+      await confirm(token, [idOf(answer)])
+      expect((await view(token)).attempts[0]).toMatchObject({ status: 504, confirmedBy: null })
     }
   })
   test('nobody can confirm somebody else’s answer, one that was never sent, or anything once the report is final', async () => {

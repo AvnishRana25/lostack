@@ -193,9 +193,9 @@ export async function closeExchange(ids: string[], end: { answeredAt: Date } | {
   await callDb().attempt.updateMany({ where: { id: { in: ids } }, data: { ...end, ...(status ? { status } : {}) } })
 }
 
-/** Notes that answers arrived, as told by the other side. Only ones we handed over count, only the first word on each, and never after the report is final. */
+/** Notes that answers arrived, as told by the other side. Only ones we handed over count, never an error we sent instead, only the first word on each, and never after the report is final. */
 async function confirm(session: Prisma.SessionWhereInput, which: Prisma.AttemptWhereInput, by: 'client' | 'platform'): Promise<number> {
-  const { count } = await callDb().attempt.updateMany({ where: { ...which, answeredAt: { not: null }, confirmedAt: null, session: { ...session, finalisedAt: null } }, data: { confirmedAt: new Date(), confirmedBy: by } })
+  const { count } = await callDb().attempt.updateMany({ where: { ...which, answeredAt: { not: null }, status: { not: 504 }, confirmedAt: null, session: { ...session, finalisedAt: null } }, data: { confirmedAt: new Date(), confirmedBy: by } })
   return count
 }
 /** From the agent's own program, by the IDs we sent along. */

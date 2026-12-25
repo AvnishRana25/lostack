@@ -30,7 +30,10 @@ export type Provenance = {
   spec: string
   policy: string
   agents: AgentIdentity[]
-  target: { url: string; version: string | null; verifier: number | null }
+  /** `build` is the exact one that was running. Version numbers don't change with every edit. */
+  target: { url: string; version: string | null; verifier: number | null; build: string | null }
+  /** Addresses that stand in for the real Retell or Vapi, if any. */
+  platforms?: Record<string, string>
   lostack: { version: string; code: string }
   /** Digest of the lock file in the folder it was started from, if there is one. */
   dependencies: string | null
@@ -44,12 +47,12 @@ const MOST_BYTES = 5_000_000
 /** Somebody made up, only so that what the caller says can be compared as text. */
 const ANYONE = { name: 'Priya Nair', phone: '+15555550100', date: '2026-12-28', time: '10:00', timezone: 'America/New_York' }
 
-export async function identify(spec: Spec, target: Target, { revision, cwd = process.cwd() }: { revision?: string; cwd?: string } = {}): Promise<Provenance> {
+export async function identify(spec: Spec, target: Target, { revision, platforms, cwd = process.cwd() }: { revision?: string; platforms?: Record<string, string>; cwd?: string } = {}): Promise<Provenance> {
   const locks = await Promise.all(LOCK_FILES.map((name) => readFile(join(cwd, name)).catch(() => null)))
   const lock = locks.find((content) => content !== null)
   return {
     spec: fingerprint(spec), policy: digest(JSON.stringify(spec.assertions)), agents: await Promise.all(spec.agents.map((a) => identifyAgent(a, cwd, revision))),
-    target, lostack: { version: pkg.version, code: await ownCode() }, dependencies: lock ? digest(lock) : null, node: process.versions.node,
+    target, ...(platforms && Object.keys(platforms).length ? { platforms } : {}), lostack: { version: pkg.version, code: await ownCode() }, dependencies: lock ? digest(lock) : null, node: process.versions.node,
   }
 }
 
@@ -112,6 +115,8 @@ export function differences(before: Provenance, now: Provenance): string[] {
       ? ['LostAck doesn’t say which version of its rules it uses']
       : say(before.target.verifier !== now.target.verifier, `LostAck judged by version ${before.target.verifier} of its rules, and now uses ${now.target.verifier}`)),
     ...say(before.target.version !== now.target.version, `the LostAck being tested against was version ${before.target.version}, and is now ${now.target.version}`),
+    ...say(before.target.build !== now.target.build, 'the LostAck being tested against is another build'),
+    ...['retell', 'vapi'].flatMap((name) => say(before.platforms?.[name] !== now.platforms?.[name], `it talked to another address for ${name}`)),
     ...say(before.lostack.code !== now.lostack.code, 'LostAck’s own command has changed'),
     ...say(before.dependencies !== now.dependencies, 'the installed packages changed (lock file)'),
     ...say(before.node.split('.')[0] !== now.node.split('.')[0], `Node was ${before.node}, and is now ${now.node}`),

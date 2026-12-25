@@ -88,7 +88,7 @@ function ofAttempt(a: AttemptRow, attempts: readonly AttemptRow[], failure: Retu
   return events.filter((e): e is Timed => Boolean(e))
 }
 
-const lostText = (a: AttemptRow, gone: string) => (a.settledAt! > gone ? 'It was ready too late. The agent had already stopped waiting.' : a.outcome === 'not_saved' ? 'Nothing was saved, and the agent is never told so.' : 'The booking is saved, and the agent is never told so.')
+const lostText = (a: AttemptRow, gone: string) => (a.tool !== 'book' ? 'What it had found never reached the agent.' : a.outcome !== 'saved' && a.outcome !== 'not_saved' ? 'The agent never heard what became of this request.' : a.settledAt! > gone ? 'It was ready too late. The agent had already stopped waiting.' : a.outcome === 'not_saved' ? 'Nothing was saved, and the agent is never told so.' : 'The booking is saved, and the agent is never told so.')
 
 type Shown = { id: string; date: string; time: string; name: string }
 const shownBy = ({ reply }: AttemptRow): Shown[] => (reply?.ok ? [reply.booking, ...(Array.isArray(reply.bookings) ? reply.bookings : [])].filter((b): b is Shown => typeof b === 'object' && b !== null && 'id' in b) : [])

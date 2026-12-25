@@ -43,10 +43,15 @@ export function receiptOf(a: AttemptRow, attempts: readonly AttemptRow[]): { pro
  * or the other side confirmed answers in this test, and not this one. A platform's log only shows us plain answers that have an ID of their own.
  */
 export function isDoubtful(a: AttemptRow, attempts: readonly AttemptRow[]): boolean {
-  if (receiptOf(a, attempts).proof !== 'unknown') return false
-  if (a.late || attempts.some((b) => b.confirmedBy === 'client')) return true
+  return whyDoubtful(a, attempts) !== null
+}
+/** `client`: the agent's own program left it out. That can cost it a pass, but never save it from a fail, because it decides what it confirms. */
+export function whyDoubtful(a: AttemptRow, attempts: readonly AttemptRow[]): 'late' | 'platform' | 'client' | null {
+  if (receiptOf(a, attempts).proof !== 'unknown') return null
+  if (a.late) return 'late'
+  if (attempts.some((b) => b.confirmedBy === 'client')) return 'client'
   const couldBeConfirmed = a.reply?.ok && a.toolCallId && !attempts.some((b) => b.id !== a.id && b.toolCallId === a.toolCallId)
-  return Boolean(couldBeConfirmed) && attempts.some((b) => b.confirmedBy === 'platform')
+  return couldBeConfirmed && attempts.some((b) => b.confirmedBy === 'platform') ? 'platform' : null
 }
 
 export function deliveryOf(a: AttemptRow, attempts: readonly AttemptRow[]): Step[] {

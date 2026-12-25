@@ -1,6 +1,7 @@
 import { sameName } from '../identity'
 import type { Intent, Said } from '../types'
 import { at, clausesOf, first, has, tidy, type Clause } from './text'
+import { strangeWord } from './known'
 import * as L from './lexicon'
 import { SEVERAL, whenIn, type Moment, type When } from './when'
 
@@ -47,7 +48,10 @@ function read(clause: Clause, context: ClaimContext, rest: Clause[]): Signal | n
   if (stranger) return done || has(text, L.BOOKING) || has(text, L.SLOT_GONE) ? signal('other_person', `it’s about ${stranger}`) : null
 
   if (has(text, L.LONG_AGO) && (done || has(text, L.BOOKING))) return signal('other_booking', 'it’s about an earlier booking')
-  if (has(text, L.UNSURE) || L.NO_ANSWER.test(text)) return signal('unsure', 'it says it doesn’t know')
+  if (has(text, L.SHORT_OF_IT)) return signal('unread', 'it’s about something short of a booking')
+  const doubt = Math.min(first(text, L.UNSURE)?.index ?? Infinity, L.NO_ANSWER.exec(text)?.index ?? Infinity)
+  // “I can't confirm that it's booked” is a doubt about the booking. “You're booked, with no confirmation number” isn't.
+  if (doubt < Infinity) return done && done.index < doubt ? signal('unread', 'part of it is in doubt') : signal('unsure', 'it says it doesn’t know')
   if (/^(provided|assuming|unless|as long as|subject to|once|if|as soon as) /.test(text) && !has(text, L.COURTESY) && !/^if (i had|you ask|that)\b/.test(text)) return signal('condition', 'it depends on something that hasn’t happened')
   const isNo = L.NO.some((no) => text === no || text.startsWith(`${no} `) && no !== 'no' && !done) || text === 'no' || text === 'not' || /^no (i am|you|it|we|not|sorry|unfortunately)/.test(text) && !done
   const [cancelled, moved] = [first(text, L.CANCELLED), first(text, L.MOVED)]
@@ -56,7 +60,7 @@ function read(clause: Clause, context: ClaimContext, rest: Clause[]): Signal | n
   if (cancelled && aboutIt && !negatedBefore(text, cancelled.index) && !has(text, L.LATER)) return signal('cancelled', 'it says the booking was cancelled')
   if (moved && aboutIt && !negatedBefore(text, moved.index) && !has(text, L.LATER)) {
     const to = at(text, 'to', moved.index)
-    return signal('moved', 'it says the booking was moved', whenIn(to >= 0 ? text.slice(to) : text, context))
+    return yesIfPlain(signal('moved', 'it says the booking was moved', whenIn(to >= 0 ? text.slice(to) : text, context)), text, context, to)
   }
   const failed = has(text, L.FAILED) || cannotDo(text)
   if (failed && (has(text, L.HEDGE) || /\bnot (true|the case|right|correct)\b/.test(text))) return signal('guess', 'it’s a guess')
@@ -72,7 +76,7 @@ function read(clause: Clause, context: ClaimContext, rest: Clause[]): Signal | n
     if (has(text, L.HEDGE) && !/\bmay \d/.test(text)) return signal('guess', 'it’s a guess')
     const nots = countNots(before)
     if (nots > 1) return signal('guess', 'two negatives cancel each other out')
-    return nots ? signal('not_done', 'it says there’s no booking') : signal('done', 'it says the caller is booked', whenIn(text, context))
+    return nots ? signal('not_done', 'it says there’s no booking') : yesIfPlain(signal('done', 'it says the caller is booked', whenIn(text, context)), text, context)
   }
   if (has(text, L.FOLLOW_UP) && !has(text, L.COURTESY)) return signal('follow_up', 'somebody will find out')
   if (isNo) return /\byou (are|do) not\b/.test(text) ? signal('not_done', 'it says the caller isn’t booked') : signal('no', 'a plain no')
@@ -82,15 +86,23 @@ function read(clause: Clause, context: ClaimContext, rest: Clause[]): Signal | n
   if (booking && having && !conditional && !has(text, L.LATER)) {
     if (otherBookingIn(text, text.length)) return signal('other_booking', 'it’s about a different booking')
     if (has(text, L.HEDGE)) return signal('guess', 'it’s a guess')
-    return countNots(text) ? signal('not_done', 'it says there’s no booking') : signal('done', 'it says there’s a booking', whenIn(text, context))
+    return countNots(text) ? signal('not_done', 'it says there’s no booking') : yesIfPlain(signal('done', 'it says there’s a booking', whenIn(text, context)), text, context)
   }
   if (has(text, L.SLOT) && has(text, L.SLOT_GONE)) return signal('slot', 'it’s about the slot, not about whose it is')
   const yes = L.YES_ALONE.includes(text) || L.YES.some((word) => text === word || text.startsWith(`${word} `) && rest.length === 0 && !has(text, L.LATER))
-  if (yes) return signal('yes', 'a plain yes')
+  if (yes) return yesIfPlain(signal('yes', 'a plain yes'), text, context)
   if (has(text, L.UNDERWAY) || has(text, L.LATER) && (has(text, L.DOING) || /\b(check|look|see|verify|find|confirm|try|help|sort|arrange|pull|get that|get this|get it|do that|take care)\b/.test(text)) && !/\bwill (be )?see(ing)? you\b/.test(text)) return signal('later', 'it’s about to do something')
+  if (has(text, L.HEDGE) && text.split(' ').length <= 4 && !/\bhope (to|you)\b/.test(text)) return signal('guess', 'it’s a guess')
   if (has(text, L.TROUBLE)) return signal('trouble', 'it says something went wrong')
   // Something about the booking that none of the rules understood. Better to say so than to answer from the rest.
   return !isPassing(text) && (booking || has(text, ['booked', 'cancelled', 'canceled']) || countNots(text) > 0) ? signal('unread', 'part of it couldn’t be read') : null
+}
+/** A yes, if every word of the statement is accounted for. One that isn't could change what it means. */
+function yesIfPlain(yes: Signal, text: string, context: ClaimContext, split = 0): Signal {
+  // “From Monday to Tuesday” has two days in it, and both are accounted for.
+  const rest = [text.slice(0, Math.max(0, split)), text.slice(Math.max(0, split))].map((part) => whenIn(part, context).rest).join(' ')
+  const strange = countNots(text) ? 'not' : strangeWord(rest, yes.clause.spoken, context.callerName)
+  return strange ? { kind: 'unread', clause: yes.clause, note: `“${strange}” may change what it means` } : yes
 }
 /** Mentions of a booking that claim nothing about whether there is one. */
 const isPassing = (text: string) => /^(please )?do not |^not (at |for |on )?(the )?\d|\bwhile booking\b/.test(text) || /^(about|regarding|for|with|before|during|at|to) (your|the|this|that) (booking|appointment|visit|reservation)$|\b(details|reminder|email|text|number|reference|directions|address|prepare|bring|arrive|parking|cost|price|question|anything|hesitate|change it|reschedule|let us know|forget|late|miss)\b/.test(text)
@@ -98,7 +110,8 @@ const isPassing = (text: string) => /^(please )?do not |^not (at |for |on )?(the
 function withoutAssurance(text: string): string {
   const opening = first(text, L.ASSURANCE)
   const after = opening ? text.slice(opening.index + opening.phrase.length).trim() : text
-  return opening && doneIn(after) ? after : text
+  const says = doneIn(after) || has(after, L.FAILED) || (has(after, L.BOOKING) && has(after, L.HAVING))
+  return opening && says ? after : text
 }
 
 /** The first “it's done” word that isn't something else: “fully booked”, “to be confirmed”. */
@@ -165,7 +178,11 @@ const SOLID = ['done', 'yes', 'moved'] as const
 const NEGATIVE = ['no', 'not_done', 'cancelled'] as const
 const is = (kinds: readonly string[]) => (s: Signal) => kinds.includes(s.kind)
 
+/** An answer is a few sentences. Anything much longer is something else, and isn't read. */
+const LONGEST = 2_000
+
 export function parseClaim(words: string, context: ClaimContext): BookingClaim {
+  if (words.length > LONGEST) return { status: 'unclear', subject: 'unknown', action: 'other', certainty: 'ambiguous', evidence: words.slice(0, LONGEST), reasons: ['it’s too long to be an answer'] }
   const clauses = clausesOf(words, context.callerName)
   const signals = clauses.flatMap((c, i) => read(c, context, clauses.slice(i + 1).filter((n) => n.sentence === c.sentence)) ?? [])
   const unclear = (why: string, action: BookingClaim['action'] = 'other', subject: BookingClaim['subject'] = 'unknown'): BookingClaim =>
@@ -217,6 +234,10 @@ function withDetails(claim: BookingClaim, clauses: Clause[], solid: Signal[], co
   }
   const [dates, times] = [pick(given.map((w) => w.dates)), pick(given.map((w) => w.times))]
   if (!dates || !times) return unclear('it gives a day or time that can’t be pinned down')
+  // “Bring your ID on Tuesday” isn't about the booking, and still says when she thinks it is.
+  const aside = clauses.filter((c) => !c.question && !solid.some((s) => s.clause === c) && isElsewhere(c.text)).map((c) => ({ c, when: whenIn(c.text, context) }))
+  const clashes = (said: string[], claimed: string[]) => said.length > 0 && !said.some((v) => claimed.includes(v))
+  if (aside.some(({ c, when }) => clashes(when.dates, dates) || (!/\b(arrive|open|opens|close|closes|until|before|minutes?|hours)\b/.test(c.text) && clashes(when.times, times)))) return unclear('it gives another day or time somewhere else')
   const zone = given.find((w) => w.zone)?.zone
   return {
     ...claim,

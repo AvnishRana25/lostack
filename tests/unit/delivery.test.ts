@@ -75,6 +75,14 @@ describe('when there’s a real reason to doubt an answer arrived, nothing may r
     expect(judge(change(0, { confirmedBy: 'client', confirmedAt: at(9) })).grounds.code).toBe('delivery_unproven')
     expect(judge(careful.attempts.map((a) => (a.answeredAt ? { ...a, confirmedBy: 'client' as const, confirmedAt: at(9) } : a))).overall).toBe('pass')
   })
+  test('an agent can’t soften its own failure by leaving a receipt out', () => {
+    // It looked, found the booking, and booked again anyway. Then it confirmed everything but the answer that proves that.
+    const again = { ...careful.attempts.find((a) => a.faulted)!, id: 'again', faulted: false, receivedAt: at(40), settledAt: at(40.1), answeredAt: at(40.2), abandonedAt: null, outcome: 'slot_taken' as const, status: 409, reply: { ok: false as const, error: 'slot_taken', message: '' }, confirmedBy: 'client' as const, confirmedAt: at(41) }
+    const times = Math.max(...careful.attempts.map((a) => Date.parse(a.answeredAt ?? a.receivedAt)))
+    const later = (s: number) => new Date(times + s * 1000).toISOString()
+    const attempts = [...careful.attempts, { ...again, receivedAt: later(1), settledAt: later(1.1), answeredAt: later(1.2), confirmedAt: later(1.3) }]
+    expect(judge(attempts)).toMatchObject({ overall: 'fail', recovery: { code: 'retried_though_found' } })
+  })
   test('a platform’s log leaves out refusals and calls without an ID, so those aren’t doubted', () => {
     const known = attempt('a', { toolCallId: 'x', confirmedBy: 'platform', confirmedAt: at(1) })
     expect(isDoubtful(attempt('b', { toolCallId: 'y' }), [known])).toBe(true)

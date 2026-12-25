@@ -31,6 +31,13 @@ describe('events come from the records', () => {
   })
 })
 
+test('a lookup that went unanswered never says that a booking was saved', () => {
+  const run = RUNS['saved_no_reply/no_protection']!.careful
+  const lookup = run.attempts.find((a) => a.tool === 'find_booking')!
+  const events = eventsOf({ ...run, bookings: [], attempts: [{ ...lookup, answeredAt: null, abandonedAt: new Date(Date.parse(lookup.receivedAt) + 1_500).toISOString() }] })
+  expect(events.find((e) => e.type === 'acknowledgement_lost')!.text).toBe('What it had found never reached the agent.')
+})
+
 describe('for every recorded run and every real chat', () => {
   const all: [string, VisualRun][] = [
     ...SCENARIOS.flatMap((s) => CONTRACTS.flatMap((c) => (['hasty', 'careful'] as const).map((a): [string, VisualRun] => [`${s}/${c}/${a}`, RUNS[`${s}/${c}`]![a]]))),

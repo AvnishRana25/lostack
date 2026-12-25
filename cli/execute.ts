@@ -58,11 +58,11 @@ export async function execute(spec: Spec, path: string, drive: Drive, { provenan
   let spent = earlier ? spentCents(earlier) : 0
   /** Set aside for runs in progress, whose real cost isn't known yet. */
   let reserved = 0
-  /** What a run turned out to cost, if that's more than the file said. */
-  let dearest = 0
+  /** The most that a paid run has cost, if that's more than the file said. Earlier runs count too. */
+  let dearest = Math.max(0, ...records.filter((r) => r.kind === 'live').map((r) => r.costCents))
 
-  const worker = async () => {
-    for (;;) {
+  const work = async (goOn: () => boolean) => {
+    while (goOn()) {
       const next = queue[0]
       if (!next) return
       const paid = centsFor(next)
@@ -84,7 +84,9 @@ export async function execute(spec: Spec, path: string, drive: Drive, { provenan
       onRun(kept, done, runs.length)
     }
   }
-  await Promise.all(Array.from({ length: spec.concurrency }, worker))
+  // The price in the file is somebody's guess. One paid run shows the real one, before several start at once.
+  await work(() => !dearest && queue.some(centsFor))
+  await Promise.all(Array.from({ length: spec.concurrency }, () => work(() => true)))
   return { invocation: invocation.id, notRun: queue, spentCents: spent }
 }
 

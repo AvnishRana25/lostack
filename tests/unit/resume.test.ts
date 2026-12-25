@@ -22,7 +22,7 @@ const crashes: Drive = async () => { throw new Error('exit code 7') }
 /** Finishes this many runs and then breaks on all the rest. */
 const worksFor = (runs: number): Drive => { let left = runs; return async (r) => (left-- > 0 ? works(r) : crashes(r)) }
 
-const TARGET = { url: 'http://localhost:3100', version: '1', verifier: 3 }
+const TARGET = { url: 'http://localhost:3100', version: '1', verifier: 3, build: 'b1' }
 let folder: string
 let path: string
 beforeEach(async () => {
@@ -128,8 +128,10 @@ describe('what stops results from being joined', { concurrent: false }, () => {
     const before = await base()
     expect(differences(before, await who(spec(), { ...TARGET, url: 'https://elsewhere.test' }))).toEqual([expect.stringContaining('testing against http://localhost:3100')])
     expect(differences(before, await who(spec(), { ...TARGET, version: '2' }))).toEqual([expect.stringContaining('was version 1, and is now 2')])
+    expect(differences(before, await who(spec(), { ...TARGET, build: 'b2' }))).toEqual([expect.stringContaining('another build')])
+    expect(differences(before, { ...before, platforms: { retell: 'http://stand-in.test' } })).toEqual([expect.stringContaining('another address for retell')])
     expect(differences(before, await who(spec(), { ...TARGET, verifier: 4 }))).toEqual([expect.stringContaining('judged by version 3')])
-    const old = await who(spec(), { url: TARGET.url, version: null, verifier: null } as unknown as typeof TARGET)
+    const old = await who(spec(), { url: TARGET.url, version: null, verifier: null, build: null } as unknown as typeof TARGET)
     expect(differences(old, old)).toEqual([expect.stringContaining('doesn’t say which version')])
   })
   test('for a paid platform: its prompt, model or caller changed', async () => {

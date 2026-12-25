@@ -30,7 +30,7 @@ const viewOf = (prompt: 'plain' | 'careful'): SessionView => {
 const GOOD = viewOf('careful')
 const BAD = viewOf('plain')
 const file = async () => join(await mkdtemp(join(tmpdir(), 'lostack-cli-')), 'runs.jsonl')
-const TARGET = { url: 'http://localhost:3100', version: '1', verifier: 3 }
+const TARGET = { url: 'http://localhost:3100', version: '1', verifier: 3, build: 'b1' }
 const RECORDS = { abandoned: [], unreadable: [] }
 const summaryOf = (s: Spec, records: RunRecord[], baseline?: Summary) =>
   summarise(s, plan(s), { ...RECORDS, records, header: { type: 'lostack-results', version: 2, name: s.name, fingerprint: fingerprint(s), planned: 0, startedAt: '' } }, { invocation: 'now', baseline })
@@ -122,6 +122,14 @@ describe('money', () => {
   test('it learns when runs cost more than the file says, and overshoots by the first ones at most', async () => {
     const { spentCents } = await go(spec({ ...PAID, repetitions: 10, concurrency: 1 }), await file(), paid(30), { limitCents: 100 })
     expect(spentCents).toBe(90)
+  })
+  test('a price that is far too low in the file is noticed after one run, not after eight, and remembered when continuing', async () => {
+    const path = await file()
+    const cheap = spec({ agent: undefined, agents: [{ driver: 'retell', models: ['m1'], prompts: ['plain'], cents_per_run: 1 }], repetitions: 10, concurrency: 8 })
+    const first = await go(cheap, path, paid(50), { limitCents: 8 })
+    expect(first.spentCents).toBe(50) // nobody could have known about the first
+    const more = await go(cheap, path, paid(50), { limitCents: 210, resume: true })
+    expect(more.spentCents).toBe(200)
   })
   test('a paid run that broke is assumed to have cost something, and continuing counts what was spent before', async () => {
     const path = await file()
