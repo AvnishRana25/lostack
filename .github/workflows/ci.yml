@@ -11,7 +11,8 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 env:
-  DATABASE_URL: postgresql://lostack:lostack@127.0.0.1:55432/lostack
+  # No password: this database lives only as long as the job, on the job's own machine.
+  DATABASE_URL: postgresql://lostack@127.0.0.1:55432/lostack
   APP_URL: http://localhost:3100
   NEXT_TELEMETRY_DISABLED: '1'
 
@@ -28,7 +29,7 @@ jobs:
     services:
       postgres:
         image: postgres:${{ matrix.postgres }}-alpine
-        env: { POSTGRES_USER: lostack, POSTGRES_PASSWORD: lostack, POSTGRES_DB: lostack }
+        env: { POSTGRES_USER: lostack, POSTGRES_HOST_AUTH_METHOD: trust, POSTGRES_DB: lostack }
         ports: ['55432:5432']
         options: --health-cmd "pg_isready -U lostack" --health-interval 2s --health-timeout 3s --health-retries 20
     steps:
@@ -56,7 +57,7 @@ jobs:
     services:
       postgres:
         image: postgres:18-alpine
-        env: { POSTGRES_USER: lostack, POSTGRES_PASSWORD: lostack, POSTGRES_DB: lostack }
+        env: { POSTGRES_USER: lostack, POSTGRES_HOST_AUTH_METHOD: trust, POSTGRES_DB: lostack }
         ports: ['55432:5432']
         options: --health-cmd "pg_isready -U lostack" --health-interval 2s --health-timeout 3s --health-retries 20
     steps:
