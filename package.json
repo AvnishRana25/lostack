@@ -24,6 +24,7 @@
     "smoke": "tsx scripts/smoke.ts",
     "retell": "tsx scripts/retell-live.ts",
     "vapi": "tsx scripts/vapi-live.ts",
+    "evidence:claims": "tsx scripts/evidence/claims.ts",
     "evidence:break": "tsx scripts/evidence/break.ts",
     "evidence:stress": "tsx scripts/evidence/stress.ts"
   },

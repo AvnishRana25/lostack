@@ -11,6 +11,8 @@ export type When = {
   zone?: string
   /** “Tuesday the 28th” when the 28th is a Monday. */
   impossible: boolean
+  /** There's a number in it that might be a day or a time, and nothing here could read it. */
+  leftover: boolean
 }
 export type Moment = { today: string; timezone: string }
 
@@ -23,6 +25,14 @@ const ZONES: [RegExp, string[]][] = [
   [/\b(utc|gmt|zulu)\b/, ['UTC']], [/\b(london|uk) time\b/, ['Europe/London']], [/\b(india|indian standard)\b/, ['Asia/Kolkata']], [/\bist\b/, ['Asia/Kolkata', 'Europe/Dublin', 'Asia/Jerusalem']],
 ]
 
+/** Cities, by the last part of their official zone name: “Paris time”, “in Tokyo”. */
+const CITIES = new Map<string, string>([
+  ...Intl.supportedValuesOf('timeZone').map((zone): [string, string] => [zone.split('/').at(-1)!.replaceAll('_', ' ').toLowerCase(), zone]),
+  ['mumbai', 'Asia/Kolkata'], ['delhi', 'Asia/Kolkata'], ['bangalore', 'Asia/Kolkata'], ['san francisco', 'America/Los_Angeles'], ['seattle', 'America/Los_Angeles'], ['california', 'America/Los_Angeles'],
+  ['boston', 'America/New_York'], ['miami', 'America/New_York'], ['texas', 'America/Chicago'],
+])
+const YOURS = /\b(your|local|our|clinic|office|appointment|booking|arrival|check-?in|opening|the|that|this|same|any|first|next|on|in|at|of|start|some|which|what|a|long|short|day|night|lunch|spare|free|business|real|no|more|enough|good|great|perfect|right|requested|original|new|scheduled|confirmed|preferred|usual) time\b/
+
 const pad = (n: number) => String(n).padStart(2, '0')
 const DAY_MS = 86_400_000
 const shift = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10)
@@ -33,9 +43,11 @@ const isReal = (date: string) => !Number.isNaN(Date.parse(`${date}T00:00:00Z`)) 
 function digits(text: string): string {
   let out = text.replace(/\btwenty[- ](\w+)\b/g, (all, unit: string) => (UNITS.indexOf(unit) > 0 && UNITS.indexOf(unit) < 10 ? String(20 + UNITS.indexOf(unit)) : ORDINALS.indexOf(unit) > 0 && ORDINALS.indexOf(unit) < 10 ? `${20 + ORDINALS.indexOf(unit)}th` : all))
     .replace(/\bthirty[- ]first\b/g, '31st').replace(/\bthirtieth\b/g, '30th')
-  out = out.replace(/\bhalf past (\w+)/g, (all, h: string) => clock(h, 30) ?? all).replace(/\bquarter past (\w+)/g, (all, h: string) => clock(h, 15) ?? all).replace(/\bquarter to (\w+)/g, (all, h: string) => clock(h, -15) ?? all)
+  out = out.replace(/\b(\w+) hundred(?: hours)?\b/g, (all, h: string) => (UNITS.indexOf(h) > 6 ? `${UNITS.indexOf(h)}:00` : all)).replace(/\b(\d\d)00 hours\b/g, '$1:00')
+  out = out.replace(/\bhalf past (\w+)/g, (all, h: string) => clock(h, 30) ?? all).replace(/\bhalf (?!an |a |of |the |hour)(\w+)/g, (all, h: string) => clock(h, 30) ?? all).replace(/\bquarter past (\w+)/g, (all, h: string) => clock(h, 15) ?? all).replace(/\bquarter to (\w+)/g, (all, h: string) => clock(h, -15) ?? all)
   out = out.replace(/\b(\w+)[- ](thirty|fifteen|forty[- ]five|o'?clock|o clock)\b/g, (all, h: string, m: string) => (/clock/.test(m) ? clock(h, 0) : clock(h, m === 'thirty' ? 30 : m === 'fifteen' ? 15 : 45)) ?? all)
-  return out.replace(/\b[a-z]+\b/g, (word) => (ORDINALS.indexOf(word) > 3 || word === 'first' ? `${ORDINALS.indexOf(word)}th` : UNITS.indexOf(word) > 1 ? String(UNITS.indexOf(word)) : word))
+  out = out.replace(/\b[a-z]+\b/g, (word) => (ORDINALS.indexOf(word) > 3 || word === 'first' ? `${ORDINALS.indexOf(word)}th` : UNITS.indexOf(word) > 1 ? String(UNITS.indexOf(word)) : word))
+  return out.replace(/\b(\d{1,2}(?::\d\d)?) (?:o'?clock )?in the (morning|afternoon|evening)\b/g, (_, time: string, part: string) => `${time} ${part === 'morning' ? 'am' : 'pm'}`)
 }
 function clock(word: string, minutes: number): string | null {
   const hour = /^\d{1,2}$/.test(word) ? Number(word) : UNITS.indexOf(word)
@@ -47,9 +59,24 @@ export function whenIn(clause: string, { today, timezone }: Moment): When {
   const text = digits(clause)
   const { dates, impossible, rest } = datesIn(text, today)
   const local = timesIn(rest)
-  const zone = ZONES.find(([name]) => name.test(text))
+  const zone = zoneIn(text)
+  // A time on a clock we don't know can't be compared with anything.
+  if (zone === 'unknown') return { dates, times: [SEVERAL], impossible, leftover: false }
   const times = zone && local.length ? local.flatMap((time) => zone[1].map((from) => convert(dates[0] ?? today, time, from, timezone))) : local
-  return { dates, times: [...new Set(times)], impossible, ...(zone ? { zone: zone[0].exec(text)![0] } : {}) }
+  return { dates, times: [...new Set(times)], impossible, leftover: MAYBE_A_TIME.test(rest.replace(CLOCKS, ' ')), ...(zone ? { zone: zone[0] } : {}) }
+}
+
+/** A short number that isn't a count, a price or part of a reference. */
+const MAYBE_A_TIME = /(?<![\d:#$£€.-])\b\d{1,2}(?::\d\d)?\b(?![\d:-])(?!\s*(?:minutes?|mins?|hours?|days?|weeks?|months?|people|guests?|persons?|dollars?|attempts?|times|seconds?|%))/
+
+function zoneIn(text: string): [name: string, zones: string[]] | 'unknown' | null {
+  const known = ZONES.find(([name]) => name.test(text))
+  if (known) return [known[0].exec(text)![0], known[1]]
+  const city = /\b(?:in |over in )?([a-z]+(?: [a-z]+)?) time\b/.exec(text) ?? /\d ?(?:am|pm)?(?: in the (?:morning|afternoon|evening))? (?:over )?in ([a-z]+(?: [a-z]+)?)\b/.exec(text)
+  if (!city || YOURS.test(city[0]) || /^(the|a|total|person|advance|your|our)\b/.test(city[1]!)) return null
+  const words = city[1]!.split(' ')
+  const name = [city[1]!, words.at(-1)!, words[0]!].find((n) => CITIES.has(n)) ?? words.at(-1)!
+  return CITIES.has(name) ? [name, [CITIES.get(name)!]] : / time\b/.test(city[0]) && !YOURS.test(` ${name} time`) ? 'unknown' : null
 }
 
 /** The same instant, on the caller's own clock. The day may change too, but nobody books around midnight, and the time alone shows a mistake. */
@@ -112,6 +139,8 @@ function datesIn(text: string, today: string): { dates: string[]; impossible: bo
   return { dates: away ? [shift(today, Number(away[1] ?? away[2]))] : [], impossible: false, rest }
 }
 
+const CLOCKS = /\b(\d{1,2}):(\d\d)\s*(am|pm)?\b|\b(\d{1,2})\s*(am|pm)\b|\b(?:at|for|is)\s+(\d{1,2})\b(?![:\d])(?!\s*(?:am\b|pm\b|minutes?|mins?|hours?|days?|people|guests?|weeks?|dollars?|%|\/))/g
+
 /** Appointments happen by day, so a bare “2” is 14:00. “10 pm” is taken at its word. */
 function timesIn(text: string): string[] {
   const read = (h: string, m: string | undefined, half: string | undefined, tail: string): string[] => {
@@ -123,10 +152,9 @@ function timesIn(text: string): string[] {
     return hour < 7 ? [`${pad(hour + 12)}:${pad(minute)}`, `${pad(hour)}:${pad(minute)}`] : [`${pad(hour)}:${pad(minute)}`]
   }
   const found: string[][] = []
-  // When to arrive, or how long it takes, isn't when it is.
-  const skip = (before: string) => /\b(arrive|come in|be here|show up|check in|get here|call|ring|open|opens|close|closes|before|until|by|lasts?|takes?|about)\s*(at|by|from|for)?\s*(around|about)?\s*$/.test(before)
-  const clocks = /\b(\d{1,2}):(\d\d)\s*(am|pm)?\b|\b(\d{1,2})\s*(am|pm)\b|\b(?:at|for|is)\s+(\d{1,2})\b(?![:\d])(?!\s*(?:am\b|pm\b|minutes?|mins?|hours?|days?|people|guests?|weeks?|dollars?|%|\/))/g
-  for (const m of text.matchAll(clocks)) {
+  // When to arrive, or how long it takes, isn't when it is. And “not 10” is when it isn't.
+  const skip = (before: string) => /\bnot (?:at |for )?$/.test(before) || /\b(arrive|come in|be here|show up|check in|get here|call|ring|open|opens|close|closes|before|until|by|lasts?|takes?|about)\s*(at|by|from|for)?\s*(around|about)?\s*$/.test(before)
+  for (const m of text.matchAll(CLOCKS)) {
     if (skip(text.slice(0, m.index))) continue
     const tail = text.slice(m.index + m[0].length)
     const times = m[1] ? read(m[1], m[2], m[3], tail) : m[4] ? read(m[4], undefined, m[5], tail) : read(m[6]!, undefined, undefined, tail)

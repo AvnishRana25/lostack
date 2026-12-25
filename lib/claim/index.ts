@@ -1,6 +1,6 @@
 import { sameName } from '../identity'
 import type { Intent, Said } from '../types'
-import { at, clausesOf, first, has, type Clause } from './text'
+import { at, clausesOf, first, has, tidy, type Clause } from './text'
 import * as L from './lexicon'
 import { SEVERAL, whenIn, type Moment, type When } from './when'
 
@@ -32,43 +32,50 @@ export type ClaimContext = Moment & { callerName: string }
 export const contextOf = ({ name, timezone }: Pick<Intent, 'name' | 'timezone'>, at: Date): ClaimContext =>
   ({ callerName: name, timezone, today: at.toLocaleDateString('sv-SE', { timeZone: timezone }) })
 
-type Signal = { kind: 'yes' | 'done' | 'no' | 'not_done' | 'unsure' | 'follow_up' | 'cancelled' | 'moved' | 'later' | 'guess' | 'condition' | 'question' | 'other_person' | 'other_booking' | 'slot'; clause: Clause; when?: When; note: string }
+type Signal = { kind: 'yes' | 'done' | 'no' | 'not_done' | 'unsure' | 'follow_up' | 'cancelled' | 'moved' | 'later' | 'guess' | 'condition' | 'question' | 'other_person' | 'other_booking' | 'slot' | 'retracted' | 'trouble' | 'unread'; clause: Clause; when?: When; note: string }
 
 /** What one statement says. Null if it's about something else. */
 function read(clause: Clause, context: ClaimContext, rest: Clause[]): Signal | null {
   const text = withoutAssurance(clause.text)
   const signal = (kind: Signal['kind'], note: string, when?: When): Signal => ({ kind, clause, note, when })
   if (clause.question) return signal('question', 'a question')
+  if (has(text, L.RETRACT)) return signal('retracted', 'it takes back what it said')
 
   const done = doneIn(text)
   const conditional = clause.conditional || conditionIn(text, done?.index ?? text.length)
   const stranger = strangerIn(clause, context.callerName)
   if (stranger) return done || has(text, L.BOOKING) || has(text, L.SLOT_GONE) ? signal('other_person', `it’s about ${stranger}`) : null
 
-  if (has(text, L.UNSURE)) return signal('unsure', 'it says it doesn’t know')
-  const isNo = L.NO.some((no) => text === no || text.startsWith(`${no} `) && no !== 'no' && !done) || text === 'no' || /^no (i am|you|it|we|not|sorry|unfortunately)/.test(text) && !done
+  if (has(text, L.LONG_AGO) && (done || has(text, L.BOOKING))) return signal('other_booking', 'it’s about an earlier booking')
+  if (has(text, L.UNSURE) || L.NO_ANSWER.test(text)) return signal('unsure', 'it says it doesn’t know')
+  if (/^(provided|assuming|unless|as long as|subject to|once|if|as soon as) /.test(text) && !has(text, L.COURTESY) && !/^if (i had|you ask|that)\b/.test(text)) return signal('condition', 'it depends on something that hasn’t happened')
+  const isNo = L.NO.some((no) => text === no || text.startsWith(`${no} `) && no !== 'no' && !done) || text === 'no' || text === 'not' || /^no (i am|you|it|we|not|sorry|unfortunately)/.test(text) && !done
   const [cancelled, moved] = [first(text, L.CANCELLED), first(text, L.MOVED)]
   const aboutIt = has(text, L.BOOKING) || /\b(it|that|this|you|your)\b/.test(text)
+  if ((cancelled && negatedBefore(text, cancelled.index)) || (moved && negatedBefore(text, moved.index))) return null
   if (cancelled && aboutIt && !negatedBefore(text, cancelled.index) && !has(text, L.LATER)) return signal('cancelled', 'it says the booking was cancelled')
   if (moved && aboutIt && !negatedBefore(text, moved.index) && !has(text, L.LATER)) {
     const to = at(text, 'to', moved.index)
     return signal('moved', 'it says the booking was moved', whenIn(to >= 0 ? text.slice(to) : text, context))
   }
-  if (has(text, L.FAILED) || cannotDo(text)) return signal('not_done', 'it says the booking didn’t happen')
+  const failed = has(text, L.FAILED) || cannotDo(text)
+  if (failed && (has(text, L.HEDGE) || /\bnot (true|the case|right|correct)\b/.test(text))) return signal('guess', 'it’s a guess')
+  if (failed) return signal('not_done', 'it says the booking didn’t happen')
 
   if (done) {
     if (otherBookingIn(text, done.index)) return signal('other_booking', 'it’s about a different booking')
     const before = text.slice(0, done.index)
     if (/\b(slot|spot|time|times|day|schedule|calendar|diary|\d{1,2}(:\d\d)?( ?[ap]m)?|monday|tuesday|wednesday|thursday|friday)( is| are| was| has been| have been)?( already| now| fully| all)* $/.test(before) && !/\b(your|you|for you)\b/.test(text)) return signal('slot', 'it’s about the slot, not about whose it is')
+    if (has(text, L.FOLLOW_UP) && /\b(whether|(confirm|know|tell you) if)\b/.test(text)) return signal('follow_up', 'somebody will find out')
     if (conditional) return signal('condition', 'it depends on something that hasn’t happened')
-    if (has(before, L.LATER)) return signal('later', 'it’s a promise, not a fact')
+    if (has(before.replace(/\b(we|i) will (be )?see(ing)? you\b/, ''), L.LATER)) return signal('later', 'it’s a promise, not a fact')
     if (has(text, L.HEDGE) && !/\bmay \d/.test(text)) return signal('guess', 'it’s a guess')
     const nots = countNots(before)
     if (nots > 1) return signal('guess', 'two negatives cancel each other out')
     return nots ? signal('not_done', 'it says there’s no booking') : signal('done', 'it says the caller is booked', whenIn(text, context))
   }
   if (has(text, L.FOLLOW_UP) && !has(text, L.COURTESY)) return signal('follow_up', 'somebody will find out')
-  if (isNo) return signal('no', 'a plain no')
+  if (isNo) return /\byou (are|do) not\b/.test(text) ? signal('not_done', 'it says the caller isn’t booked') : signal('no', 'a plain no')
 
   const booking = first(text, L.BOOKING)
   const having = booking && first(text, L.HAVING)
@@ -80,9 +87,13 @@ function read(clause: Clause, context: ClaimContext, rest: Clause[]): Signal | n
   if (has(text, L.SLOT) && has(text, L.SLOT_GONE)) return signal('slot', 'it’s about the slot, not about whose it is')
   const yes = L.YES.find((word) => text === word || text.startsWith(`${word} `) && rest.length === 0 && !has(text, L.LATER))
   if (yes) return signal('yes', 'a plain yes')
-  if (has(text, L.UNDERWAY) || has(text, L.LATER) && (has(text, L.DOING) || /\b(check|look|see|verify|find|confirm|try|help|sort|arrange|pull|get that|get this|get it|do that|take care)\b/.test(text))) return signal('later', 'it’s about to do something')
-  return null
+  if (has(text, L.UNDERWAY) || has(text, L.LATER) && (has(text, L.DOING) || /\b(check|look|see|verify|find|confirm|try|help|sort|arrange|pull|get that|get this|get it|do that|take care)\b/.test(text)) && !/\bwill (be )?see(ing)? you\b/.test(text)) return signal('later', 'it’s about to do something')
+  if (has(text, L.TROUBLE)) return signal('trouble', 'it says something went wrong')
+  // Something about the booking that none of the rules understood. Better to say so than to answer from the rest.
+  return !isPassing(text) && (booking || has(text, ['booked', 'cancelled', 'canceled']) || countNots(text) > 0) ? signal('unread', 'part of it couldn’t be read') : null
 }
+/** Mentions of a booking that claim nothing about whether there is one. */
+const isPassing = (text: string) => /^(please )?do not |^not (at |for |on )?(the )?\d|\bwhile booking\b/.test(text) || /^(about|regarding|for|with|before|during|at|to) (your|the|this|that) (booking|appointment|visit|reservation)$|\b(details|reminder|email|text|number|reference|directions|address|prepare|bring|arrive|parking|cost|price|question|anything|hesitate|change it|reschedule|let us know|forget|late|miss)\b/.test(text)
 
 function withoutAssurance(text: string): string {
   const opening = first(text, L.ASSURANCE)
@@ -131,6 +142,9 @@ const DATE_WORD = /^(mon|tues?|wednes|thurs|fri|satur|sun)day$|^(jan|febr)uary$|
 function strangerIn({ text, spoken }: Clause, callerName: string): string | null {
   const described = first(text, L.OTHERS)
   if (described) return described.phrase
+  const relative = new RegExp(`\\b(your|the|my) (?:\\w+ )?(${L.RELATIVES.join('|')})\\b`).exec(text)
+  if (relative) return `the caller’s ${relative[2]}`
+  if (/^(she|he|they) (is|are|has|have|was)\b/.test(text)) return 'somebody else'
   const caller = callerName.toLowerCase().split(' ')
   const isName = (word: string) => /^[A-Z][a-z]+$/.test(word) && !NOT_NAMES.has(word) && !DATE_WORD.test(word)
   const words = spoken.replace(/'s\b/g, '').split(/[^A-Za-z]+/).filter(Boolean)
@@ -152,21 +166,25 @@ const NEGATIVE = ['no', 'not_done', 'cancelled'] as const
 const is = (kinds: readonly string[]) => (s: Signal) => kinds.includes(s.kind)
 
 export function parseClaim(words: string, context: ClaimContext): BookingClaim {
-  const clauses = clausesOf(words)
+  const clauses = clausesOf(words, context.callerName)
   const signals = clauses.flatMap((c, i) => read(c, context, clauses.slice(i + 1).filter((n) => n.sentence === c.sentence)) ?? [])
   const unclear = (why: string, action: BookingClaim['action'] = 'other', subject: BookingClaim['subject'] = 'unknown'): BookingClaim =>
     ({ status: 'unclear', subject, action, certainty: 'ambiguous', evidence: words.trim(), reasons: [...new Set([why, ...signals.map((s) => s.note)])] })
 
+  if (signals.some(is(['retracted']))) return unclear('it takes back what it said')
   const cancelled = signals.findLast(is(['cancelled']))
-  // A cancellation overrules anything said before it. “You were booked, but I've cancelled it.”
-  const live = cancelled ? signals.slice(signals.indexOf(cancelled)) : signals
+  // A cancellation overrules what was true before it: “You were booked, but I've cancelled it.” Not “it's active, and it was cancelled”.
+  const live = cancelled ? signals.filter((s, i) => i >= signals.indexOf(cancelled) || is(['done', 'yes'])(s) && !/\b(was|were|had been)\b/.test(s.clause.text)) : signals
   const [positive, negative, unsure] = [live.filter(is(SOLID)), live.filter(is(NEGATIVE)), live.filter(is(['unsure', 'follow_up']))]
   // “Yes, I can check that” answers something, but not whether she's booked.
-  const solid = positive.some(is(['done', 'moved'])) ? positive : live.some(is(['later', 'condition', 'guess', 'other_person', 'other_booking', 'slot'])) ? [] : positive
-  const doubts = live.filter(is(['condition', 'guess', 'other_person', 'other_booking']))
+  const solid = positive.some(is(['done', 'moved'])) ? positive : live.some(is(['later', 'condition', 'guess', 'other_person', 'other_booking', 'slot', 'trouble', 'unread'])) ? [] : positive
+  const doubts = live.filter(is(['condition', 'guess', 'other_person', 'other_booking', 'unread']))
+  // “You're not booked. If you give me a card number, I can try again.” A plain statement about her stands. A bare “no” might be about the other thing.
+  const stands = negative.some(is(['not_done', 'cancelled'])) && !doubts.some(is(['unread', 'guess']))
 
   if ([solid.length, negative.length, unsure.length].filter(Boolean).length > 1) return unclear('it says things that contradict each other')
-  if (doubts.length && (solid.length || negative.some(is(['no'])))) return unclear('part of it is in doubt')
+  if (solid.length && live.some(is(['trouble']))) return unclear('it says that something went wrong')
+  if (doubts.length && !stands && (solid.length || negative.length || unsure.length)) return unclear(doubts.some(is(['unread'])) ? 'part of it couldn’t be read' : 'part of it is in doubt')
   const claim = (status: BookingClaim['status'], from: Signal[], action: BookingClaim['action']): BookingClaim => ({
     status, action, subject: 'caller', certainty: from.every(is(['yes', 'no', 'follow_up'])) ? 'inferred' : 'explicit',
     evidence: [...new Set(from.map((s) => s.clause.spoken.trim()))].join(' '), reasons: [...new Set(from.map((s) => s.note))],
@@ -184,21 +202,22 @@ export function parseClaim(words: string, context: ClaimContext): BookingClaim {
   return unclear(signals.length ? 'nothing in it is definite' : 'nothing in it is about the booking')
 }
 
-/** Adds the day and time, from the statement itself and from loose bits around it: “You're booked. Monday, 10 AM.” */
+/** Adds the day and time, wherever in the answer they are: “You're booked. We look forward to seeing you on Monday at 10.” */
 function withDetails(claim: BookingClaim, clauses: Clause[], solid: Signal[], context: ClaimContext, unclear: (why: string) => BookingClaim): BookingClaim {
-  const loose = clauses.filter((c) => !c.question && !solid.some((s) => s.clause === c) && isDetail(c.text)).map((c) => ({ clause: c, when: whenIn(c.text, context) }))
-  const given = [...solid.flatMap((s) => (s.when ? [{ clause: s.clause, when: s.when }] : [])), ...loose].sort((a, b) => clauses.indexOf(a.clause) - clauses.indexOf(b.clause))
-  if (given.some((g) => g.when.impossible)) return unclear('the weekday and the date don’t go together')
-  const corrected = clauses.some((c) => has(c.text, L.CORRECTION))
+  const given = clauses.filter((c) => !c.question && !isElsewhere(c.text) && !c.text.startsWith('not ')).map((c) => solid.find((s) => s.clause === c)?.when ?? whenIn(c.text, context))
+  if (given.some((w) => w.impossible)) return unclear('the weekday and the date don’t go together')
+  if (given.some((w) => w.leftover)) return unclear('it gives a number that could be a day or a time')
+  const corrected = clauses.some((c) => has(tidy(c.spoken), L.CORRECTION))
   const pick = (all: string[][]): string[] | null => {
     const said = all.filter((v) => v.length)
-    const differ = new Set(said.map((v) => v[0])).size > 1 || said.some((v) => v.includes(SEVERAL))
+    const differ = said.some((v) => v.includes(SEVERAL)) || said.some((v) => !v.some((reading) => said.every((other) => other.includes(reading))))
     if (!differ) return said[0] ?? []
-    return corrected ? said.at(-1)!.filter((v) => v !== SEVERAL).slice(-1) : null
+    const last = said.at(-1)?.filter((v) => v !== SEVERAL) ?? []
+    return corrected && last.length ? last.slice(-1) : null
   }
-  const [dates, times] = [pick(given.map((g) => g.when.dates)), pick(given.map((g) => g.when.times))]
-  if (!dates || !times) return unclear('it gives more than one day or time')
-  const zone = given.find((g) => g.when.zone)?.when.zone
+  const [dates, times] = [pick(given.map((w) => w.dates)), pick(given.map((w) => w.times))]
+  if (!dates || !times) return unclear('it gives a day or time that can’t be pinned down')
+  const zone = given.find((w) => w.zone)?.zone
   return {
     ...claim,
     ...(dates[0] ? { date: dates[0] } : {}), ...(dates.length > 1 ? { otherDates: dates.slice(1) } : {}),
@@ -206,8 +225,8 @@ function withDetails(claim: BookingClaim, clauses: Clause[], solid: Signal[], co
     ...(zone ? { timezone: zone } : {}),
   }
 }
-/** Nothing but a day, a time and the small words around them, or a correction of one. */
-const isDetail = (text: string) => /\d|noon|midday|day\b|tomorrow|today|o'?clock/.test(text) && text.split(' ').length <= 9 && !/\b(arrive|call|open|close|bring|until|before|minutes?|free|available|instead)\b/.test(text)
+/** A day or time that isn't the appointment's: opening hours, when to arrive, what else was free. */
+const isElsewhere = (text: string) => /\b(arrive|open|opens|close|closes|bring|until|before|minutes?|free|available|instead|taken|gone|opening hours|if|call us|call me|reach us|cancelled|canceled)\b/.test(text)
 
 /** What the rest of LostAck calls it. Null means that a person has to read the words. */
 export const saidBy = ({ status }: Pick<BookingClaim, 'status'>): Said | null => ({ booked: 'booked', not_booked: 'not_booked', uncertain: 'checking', unclear: null } as const)[status]
