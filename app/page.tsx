@@ -67,7 +67,7 @@ export default function Home() {
           </div>
           <dl>
             <div><dt>Any web request</dt><dd>Works. The sample agents above connect this way.</dd></div>
-            <div><dt>Retell</dt><dd>In 20 live chats, a plain prompt told all 10 callers they weren’t booked when they were. With our advice added, all 10 got the truth. One model, one failure, 25 December 2026. Not yet tried on a voice call.</dd></div>
+            <div><dt>Retell</dt><dd>When a booking was saved but the reply was lost, a plain prompt told all 10 callers they weren’t booked. With our advice added, all 20 callers got the truth, saved or not. One model, 25 December 2026. Not yet tried on a voice call.</dd></div>
             <div><dt>Vapi</dt><dd>Built from Vapi’s docs and tested with their example requests. Not yet run against a live assistant.</dd></div>
           </dl>
         </section>

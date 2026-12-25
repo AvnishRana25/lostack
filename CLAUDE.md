@@ -26,7 +26,7 @@ See "Milestones" and "Platform status" in `docs/PLAN.md`. Never call a platform 
 - `lib/store.ts` handles sessions and requests. `lib/verify.ts` decides results, and is pure.
 - `Booking` rows are the truth about what was saved. `Attempt` rows are only the trace. The "what was saved" finding must never read the trace.
 - `lib/agents.ts` holds the two sample agents. They use real HTTP and must not know which failure they'll meet.
-- `recorded/runs.json` is written by `pnpm record`. Never edit it by hand. `recorded/retell-2026-12-25.json` is the evidence from 20 live chats. Don't change it.
+- `recorded/runs.json` is written by `pnpm record`. Never edit it by hand. The two `recorded/retell-*.json` files are the evidence from 40 live chats. Don't change them.
 
 ## Rules
 - Store the action, its arguments, the platform's IDs, and the agent's last words if someone sends them. Never store access tokens, raw request bodies or full transcripts. Callers are always made up.

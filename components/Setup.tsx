@@ -49,7 +49,7 @@ function Steps({ platform, curl }: { platform: Platform; curl: string }) {
       <p>
         Add each action below as a <strong>Custom Function</strong> and set its timeout to <strong>{AGENT_TIMEOUT_SECONDS} seconds</strong>.
         Leave <strong>Payload: args only</strong> off, so each request carries Retell’s call IDs. LostAck reads those and drops the
-        rest. A chat test works, so you don’t need to make a call. <em>Tried in 23 live Retell chats. Not yet tried on a voice call.</em>
+        rest. A chat test works, so you don’t need to make a call. <em>Tried in 43 live Retell chats. Not yet tried on a voice call.</em>
       </p>
     )
   }

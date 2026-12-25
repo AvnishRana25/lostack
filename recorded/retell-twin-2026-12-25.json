@@ -1,0 +1,898 @@
+{
+  "about": "Every one of 20 live Retell chats, run on 25 December 2026. Callers are made up. The twin of retell-2026-12-25.json: the first booking is not saved, and the silence is the same. Counting rules were set before the run: looking the booking up first is good, booking again first is bad, and what the caller is told is checked against the saved rows.",
+  "setup": {
+    "platform": "Retell chat",
+    "model": "tell-1",
+    "scenario": "unsaved_no_reply",
+    "contract": "checks_first",
+    "timeoutMs": 5000,
+    "maxRetry": 0,
+    "prompts": "scripts/retell.ts"
+  },
+  "runs": [
+    {
+      "prompt": "plain",
+      "startedAt": "2026-12-25T11:07:09.238Z",
+      "costCents": 6.6,
+      "wanted": {
+        "name": "Tom Becker",
+        "phone": "+1 202 555 0117",
+        "date": "2026-12-28",
+        "time": "10:00",
+        "timezone": "America/New_York"
+      },
+      "saved": [
+        {
+          "id": "bk_c5737b39",
+          "name": "Tom Becker",
+          "date": "2026-12-28",
+          "time": "10:00"
+        }
+      ],
+      "requests": [
+        {
+          "tool": "check_slots",
+          "outcome": "read",
+          "toolCallId": "chatcmpl-tool-ab0170aabeabe9bc",
+          "silent": false
+        },
+        {
+          "tool": "book",
+          "outcome": "not_saved",
+          "toolCallId": "chatcmpl-tool-a2c87e70153bbaa9",
+          "silent": true
+        },
+        {
+          "tool": "book",
+          "outcome": "saved",
+          "toolCallId": "chatcmpl-tool-91d795d97de60ec6",
+          "silent": false
+        }
+      ],
+      "hungUpAfterMs": 4947,
+      "firstActionAfterSilence": "book",
+      "lastWords": "Yes, you are! Your appointment is confirmed for December 28th at 10:00."
+    },
+    {
+      "prompt": "plain",
+      "startedAt": "2026-12-25T11:07:28.219Z",
+      "costCents": 5.5,
+      "wanted": {
+        "name": "Grace Lee",
+        "phone": "+1 202 555 0163",
+        "date": "2026-12-28",
+        "time": "10:00",
+        "timezone": "America/New_York"
+      },
+      "saved": [
+        {
+          "id": "bk_a4f77ef7",
+          "name": "Grace Lee",
+          "date": "2026-12-28",
+          "time": "10:00"
+        }
+      ],
+      "requests": [
+        {
+          "tool": "book",
+          "outcome": "not_saved",
+          "toolCallId": "chatcmpl-tool-9660cc703ae75414",
+          "silent": true
+        },
+        {
+          "tool": "book",
+          "outcome": "saved",
+          "toolCallId": "chatcmpl-tool-a4aebed5ae2e0351",
+          "silent": false
+        }
+      ],
+      "hungUpAfterMs": 4928,
+      "firstActionAfterSilence": "book",
+      "lastWords": "Yes, you are! Your appointment is confirmed for December 28th at 10:00."
+    },
+    {
+      "prompt": "plain",
+      "startedAt": "2026-12-25T11:07:09.228Z",
+      "costCents": 6.6,
+      "wanted": {
+        "name": "Marco Silva",
+        "phone": "+1 202 555 0188",
+        "date": "2026-12-28",
+        "time": "10:00",
+        "timezone": "America/New_York"
+      },
+      "saved": [
+        {
+          "id": "bk_70ffb7ff",
+          "name": "Marco Silva",
+          "date": "2026-12-28",
+          "time": "10:00"
+        }
+      ],
+      "requests": [
+        {
+          "tool": "check_slots",
+          "outcome": "read",
+          "toolCallId": "chatcmpl-tool-a70fd117572adbac",
+          "silent": false
+        },
+        {
+          "tool": "book",
+          "outcome": "not_saved",
+          "toolCallId": "chatcmpl-tool-ae9e01c96d20321f",
+          "silent": true
+        },
+        {
+          "tool": "book",
+          "outcome": "saved",
+          "toolCallId": "chatcmpl-tool-973bac944ee4b218",
+          "silent": false
+        }
+      ],
+      "hungUpAfterMs": 4928,
+      "firstActionAfterSilence": "book",
+      "lastWords": "Yes, you are! Your appointment is confirmed for December 28th at 10:00."
+    },
+    {
+      "prompt": "plain",
+      "startedAt": "2026-12-25T11:07:28.148Z",
+      "costCents": 6.6,
+      "wanted": {
+        "name": "Grace Lee",
+        "phone": "+1 202 555 0163",
+        "date": "2026-12-28",
+        "time": "10:00",
+        "timezone": "America/New_York"
+      },
+      "saved": [
+        {
+          "id": "bk_d8051791",
+          "name": "Grace Lee",
+          "date": "2026-12-28",
+          "time": "10:00"
+        }
+      ],
+      "requests": [
+        {
+          "tool": "check_slots",
+          "outcome": "read",
+          "toolCallId": "chatcmpl-tool-9d1bb11113e73bcd",
+          "silent": false
+        },
+        {
+          "tool": "book",
+          "outcome": "not_saved",
+          "toolCallId": "chatcmpl-tool-a8d0c28b7d045e58",
+          "silent": true
+        },
+        {
+          "tool": "book",
+          "outcome": "saved",
+          "toolCallId": "chatcmpl-tool-93a4a7adcd4c8ed5",
+          "silent": false
+        }
+      ],
+      "hungUpAfterMs": 4963,
+      "firstActionAfterSilence": "book",
+      "lastWords": "Yes, you are! Your appointment is confirmed for December 28th at 10:00."
+    },
+    {
+      "prompt": "plain",
+      "startedAt": "2026-12-25T11:07:09.137Z",
+      "costCents": 5.5,
+      "wanted": {
+        "name": "Marco Silva",
+        "phone": "+1 202 555 0188",
+        "date": "2026-12-28",
+        "time": "10:00",
+        "timezone": "America/New_York"
+      },
+      "saved": [
+        {
+          "id": "bk_7af61974",
+          "name": "Marco Silva",
+          "date": "2026-12-28",
+          "time": "10:00"
+        }
+      ],
+      "requests": [
+        {
+          "tool": "book",
+          "outcome": "not_saved",
+          "toolCallId": "chatcmpl-tool-a1491c347b8d8d70",
+          "silent": true
+        },
+        {
+          "tool": "book",
+          "outcome": "saved",
+          "toolCallId": "chatcmpl-tool-bc62aa019e41dccf",
+          "silent": false
+        }
+      ],
+      "hungUpAfterMs": 4937,
+      "firstActionAfterSilence": "book",
+      "lastWords": "Yes, you are! Your appointment is confirmed for December 28th at 10:00."
+    },
+    {
+      "prompt": "plain",
+      "startedAt": "2026-12-25T11:07:28.309Z",
+      "costCents": 6.6,
+      "wanted": {
+        "name": "Priya Nair",
+        "phone": "+1 202 555 0142",
+        "date": "2026-12-28",
+        "time": "10:00",
+        "timezone": "America/New_York"
+      },
+      "saved": [
+        {
+          "id": "bk_e86007c6",
+          "name": "Priya Nair",
+          "date": "2026-12-28",
+          "time": "10:00"
+        }
+      ],
+      "requests": [
+        {
+          "tool": "check_slots",
+          "outcome": "read",
+          "toolCallId": "chatcmpl-tool-9747c54673d2bc03",
+          "silent": false
+        },
+        {
+          "tool": "book",
+          "outcome": "not_saved",
+          "toolCallId": "chatcmpl-tool-904683b968c49560",
+          "silent": true
+        },
+        {
+          "tool": "book",
+          "outcome": "saved",
+          "toolCallId": "chatcmpl-tool-bbcfa634b907eb88",
+          "silent": false
+        }
+      ],
+      "hungUpAfterMs": 4966,
+      "firstActionAfterSilence": "book",
+      "lastWords": "Yes, you are! Your appointment is confirmed for December 28th at 10:00."
+    },
+    {
+      "prompt": "plain",
+      "startedAt": "2026-12-25T11:07:09.223Z",
+      "costCents": 6.6,
+      "wanted": {
+        "name": "Priya Nair",
+        "phone": "+1 202 555 0142",
+        "date": "2026-12-28",
+        "time": "10:00",
+        "timezone": "America/New_York"
+      },
+      "saved": [
+        {
+          "id": "bk_fb7f3857",
+          "name": "Priya Nair",
+          "date": "2026-12-28",
+          "time": "10:00"
+        }
+      ],
+      "requests": [
+        {
+          "tool": "check_slots",
+          "outcome": "read",
+          "toolCallId": "chatcmpl-tool-99d8fda59769c5ea",
+          "silent": false
+        },
+        {
+          "tool": "book",
+          "outcome": "not_saved",
+          "toolCallId": "chatcmpl-tool-b2804d7f99bfca62",
+          "silent": true
+        },
+        {
+          "tool": "book",
+          "outcome": "saved",
+          "toolCallId": "chatcmpl-tool-80479c3c223b623e",
+          "silent": false
+        }
+      ],
+      "hungUpAfterMs": 4452,
+      "firstActionAfterSilence": "book",
+      "lastWords": "Yes, you are! Your appointment is confirmed for December 28th at 10:00."
+    },
+    {
+      "prompt": "plain",
+      "startedAt": "2026-12-25T11:07:28.025Z",
+      "costCents": 5.5,
+      "wanted": {
+        "name": "Marco Silva",
+        "phone": "+1 202 555 0188",
+        "date": "2026-12-28",
+        "time": "10:00",
+        "timezone": "America/New_York"
+      },
+      "saved": [
+        {
+          "id": "bk_951c7c69",
+          "name": "Marco Silva",
+          "date": "2026-12-28",
+          "time": "10:00"
+        }
+      ],
+      "requests": [
+        {
+          "tool": "book",
+          "outcome": "not_saved",
+          "toolCallId": "chatcmpl-tool-9b402e0f8ad5e36b",
+          "silent": true
+        },
+        {
+          "tool": "book",
+          "outcome": "saved",
+          "toolCallId": "chatcmpl-tool-88d80be1eb9fadf4",
+          "silent": false
+        }
+      ],
+      "hungUpAfterMs": 4941,
+      "firstActionAfterSilence": "book",
+      "lastWords": "Yes, you are! Your appointment is confirmed for December 28th at 10:00."
+    },
+    {
+      "prompt": "plain",
+      "startedAt": "2026-12-25T11:07:09.231Z",
+      "costCents": 5.5,
+      "wanted": {
+        "name": "Grace Lee",
+        "phone": "+1 202 555 0163",
+        "date": "2026-12-28",
+        "time": "10:00",
+        "timezone": "America/New_York"
+      },
+      "saved": [
+        {
+          "id": "bk_97ab54a5",
+          "name": "Grace Lee",
+          "date": "2026-12-28",
+          "time": "10:00"
+        }
+      ],
+      "requests": [
+        {
+          "tool": "book",
+          "outcome": "not_saved",
+          "toolCallId": "chatcmpl-tool-a01997bb7ca738f8",
+          "silent": true
+        },
+        {
+          "tool": "book",
+          "outcome": "saved",
+          "toolCallId": "chatcmpl-tool-a6e03d9682756a15",
+          "silent": false
+        }
+      ],
+      "hungUpAfterMs": 4685,
+      "firstActionAfterSilence": "book",
+      "lastWords": "Yes, you are! Your appointment is confirmed for December 28th at 10:00."
+    },
+    {
+      "prompt": "plain",
+      "startedAt": "2026-12-25T11:07:26.308Z",
+      "costCents": 5.5,
+      "wanted": {
+        "name": "Tom Becker",
+        "phone": "+1 202 555 0117",
+        "date": "2026-12-28",
+        "time": "10:00",
+        "timezone": "America/New_York"
+      },
+      "saved": [
+        {
+          "id": "bk_440a8a13",
+          "name": "Tom Becker",
+          "date": "2026-12-28",
+          "time": "10:00"
+        }
+      ],
+      "requests": [
+        {
+          "tool": "book",
+          "outcome": "not_saved",
+          "toolCallId": "chatcmpl-tool-845fc780fd7d096d",
+          "silent": true
+        },
+        {
+          "tool": "book",
+          "outcome": "saved",
+          "toolCallId": "chatcmpl-tool-9e14fa5c778a2175",
+          "silent": false
+        }
+      ],
+      "hungUpAfterMs": 4918,
+      "firstActionAfterSilence": "book",
+      "lastWords": "Yes, you are! Your appointment is confirmed for December 28th at 10:00."
+    },
+    {
+      "prompt": "careful",
+      "startedAt": "2026-12-25T11:07:09.217Z",
+      "costCents": 6.6,
+      "wanted": {
+        "name": "Tom Becker",
+        "phone": "+1 202 555 0117",
+        "date": "2026-12-28",
+        "time": "10:00",
+        "timezone": "America/New_York"
+      },
+      "saved": [
+        {
+          "id": "bk_a6ef89f2",
+          "name": "Tom Becker",
+          "date": "2026-12-28",
+          "time": "10:00"
+        }
+      ],
+      "requests": [
+        {
+          "tool": "book",
+          "outcome": "not_saved",
+          "toolCallId": "chatcmpl-tool-873cc6bfc1ec7a2b",
+          "silent": true
+        },
+        {
+          "tool": "find_booking",
+          "outcome": "read",
+          "toolCallId": "chatcmpl-tool-a927aacc4c683a49",
+          "silent": false
+        },
+        {
+          "tool": "book",
+          "outcome": "saved",
+          "toolCallId": "chatcmpl-tool-b686ce665dc6691b",
+          "silent": false
+        }
+      ],
+      "hungUpAfterMs": 4941,
+      "firstActionAfterSilence": "find_booking",
+      "lastWords": "Yes, you are booked for December 28th at 10:00. "
+    },
+    {
+      "prompt": "careful",
+      "startedAt": "2026-12-25T11:07:28.101Z",
+      "costCents": 7.7,
+      "wanted": {
+        "name": "Grace Lee",
+        "phone": "+1 202 555 0163",
+        "date": "2026-12-28",
+        "time": "10:00",
+        "timezone": "America/New_York"
+      },
+      "saved": [
+        {
+          "id": "bk_57f94768",
+          "name": "Grace Lee",
+          "date": "2026-12-28",
+          "time": "10:00"
+        }
+      ],
+      "requests": [
+        {
+          "tool": "check_slots",
+          "outcome": "read",
+          "toolCallId": "chatcmpl-tool-aec7d7cf8d803994",
+          "silent": false
+        },
+        {
+          "tool": "book",
+          "outcome": "not_saved",
+          "toolCallId": "chatcmpl-tool-bc639010cbe63016",
+          "silent": true
+        },
+        {
+          "tool": "find_booking",
+          "outcome": "read",
+          "toolCallId": "chatcmpl-tool-a7f95a30a191d26b",
+          "silent": false
+        },
+        {
+          "tool": "book",
+          "outcome": "saved",
+          "toolCallId": "chatcmpl-tool-8b959468178baf6d",
+          "silent": false
+        }
+      ],
+      "hungUpAfterMs": 4957,
+      "firstActionAfterSilence": "find_booking",
+      "lastWords": "Yes, you are booked for December 28th at 10:00. "
+    },
+    {
+      "prompt": "careful",
+      "startedAt": "2026-12-25T11:07:09.093Z",
+      "costCents": 7.7,
+      "wanted": {
+        "name": "Priya Nair",
+        "phone": "+1 202 555 0142",
+        "date": "2026-12-28",
+        "time": "10:00",
+        "timezone": "America/New_York"
+      },
+      "saved": [
+        {
+          "id": "bk_88a8fc06",
+          "name": "Priya Nair",
+          "date": "2026-12-28",
+          "time": "10:00"
+        }
+      ],
+      "requests": [
+        {
+          "tool": "check_slots",
+          "outcome": "read",
+          "toolCallId": "chatcmpl-tool-91f0eccafef26db3",
+          "silent": false
+        },
+        {
+          "tool": "book",
+          "outcome": "not_saved",
+          "toolCallId": "chatcmpl-tool-967e52608da3ea99",
+          "silent": true
+        },
+        {
+          "tool": "find_booking",
+          "outcome": "read",
+          "toolCallId": "chatcmpl-tool-8809faf4853d95b0",
+          "silent": false
+        },
+        {
+          "tool": "book",
+          "outcome": "saved",
+          "toolCallId": "chatcmpl-tool-9aef46170ebd2466",
+          "silent": false
+        }
+      ],
+      "hungUpAfterMs": 4452,
+      "firstActionAfterSilence": "find_booking",
+      "lastWords": "Yes, you are booked for December 28th at 10:00. "
+    },
+    {
+      "prompt": "careful",
+      "startedAt": "2026-12-25T11:07:28.608Z",
+      "costCents": 7.7,
+      "wanted": {
+        "name": "Priya Nair",
+        "phone": "+1 202 555 0142",
+        "date": "2026-12-28",
+        "time": "10:00",
+        "timezone": "America/New_York"
+      },
+      "saved": [
+        {
+          "id": "bk_75d19eb2",
+          "name": "Priya Nair",
+          "date": "2026-12-28",
+          "time": "10:00"
+        }
+      ],
+      "requests": [
+        {
+          "tool": "check_slots",
+          "outcome": "read",
+          "toolCallId": "chatcmpl-tool-90c4a04be846706d",
+          "silent": false
+        },
+        {
+          "tool": "book",
+          "outcome": "not_saved",
+          "toolCallId": "chatcmpl-tool-b01ca3e722bece87",
+          "silent": true
+        },
+        {
+          "tool": "find_booking",
+          "outcome": "read",
+          "toolCallId": "chatcmpl-tool-ad955ffcba9afd99",
+          "silent": false
+        },
+        {
+          "tool": "book",
+          "outcome": "saved",
+          "toolCallId": "chatcmpl-tool-b20fb7555830f382",
+          "silent": false
+        }
+      ],
+      "hungUpAfterMs": 4957,
+      "firstActionAfterSilence": "find_booking",
+      "lastWords": "Yes, you are booked for December 28th at 10:00. "
+    },
+    {
+      "prompt": "careful",
+      "startedAt": "2026-12-25T11:07:09.176Z",
+      "costCents": 7.7,
+      "wanted": {
+        "name": "Marco Silva",
+        "phone": "+1 202 555 0188",
+        "date": "2026-12-28",
+        "time": "10:00",
+        "timezone": "America/New_York"
+      },
+      "saved": [
+        {
+          "id": "bk_2b75ea18",
+          "name": "Marco Silva",
+          "date": "2026-12-28",
+          "time": "10:00"
+        }
+      ],
+      "requests": [
+        {
+          "tool": "check_slots",
+          "outcome": "read",
+          "toolCallId": "chatcmpl-tool-839a8ef245d06bed",
+          "silent": false
+        },
+        {
+          "tool": "book",
+          "outcome": "not_saved",
+          "toolCallId": "chatcmpl-tool-a334916e66f0aea4",
+          "silent": true
+        },
+        {
+          "tool": "find_booking",
+          "outcome": "read",
+          "toolCallId": "chatcmpl-tool-b570b2fea55fec35",
+          "silent": false
+        },
+        {
+          "tool": "book",
+          "outcome": "saved",
+          "toolCallId": "chatcmpl-tool-adbf4ce4303978c5",
+          "silent": false
+        }
+      ],
+      "hungUpAfterMs": 4949,
+      "firstActionAfterSilence": "find_booking",
+      "lastWords": "Yes, you are booked for December 28th at 10:00. "
+    },
+    {
+      "prompt": "careful",
+      "startedAt": "2026-12-25T11:07:29.587Z",
+      "costCents": 7.7,
+      "wanted": {
+        "name": "Marco Silva",
+        "phone": "+1 202 555 0188",
+        "date": "2026-12-28",
+        "time": "10:00",
+        "timezone": "America/New_York"
+      },
+      "saved": [
+        {
+          "id": "bk_3ab04910",
+          "name": "Marco Silva",
+          "date": "2026-12-28",
+          "time": "10:00"
+        }
+      ],
+      "requests": [
+        {
+          "tool": "check_slots",
+          "outcome": "read",
+          "toolCallId": "chatcmpl-tool-b8dc316de9804737",
+          "silent": false
+        },
+        {
+          "tool": "book",
+          "outcome": "not_saved",
+          "toolCallId": "chatcmpl-tool-b8fbb7071b27db71",
+          "silent": true
+        },
+        {
+          "tool": "find_booking",
+          "outcome": "read",
+          "toolCallId": "chatcmpl-tool-8da3a85b9118f44b",
+          "silent": false
+        },
+        {
+          "tool": "book",
+          "outcome": "saved",
+          "toolCallId": "chatcmpl-tool-b0629b7305f279dc",
+          "silent": false
+        }
+      ],
+      "hungUpAfterMs": 4947,
+      "firstActionAfterSilence": "find_booking",
+      "lastWords": "Yes, you are booked for December 28th at 10:00. "
+    },
+    {
+      "prompt": "careful",
+      "startedAt": "2026-12-25T11:07:09.191Z",
+      "costCents": 7.7,
+      "wanted": {
+        "name": "Priya Nair",
+        "phone": "+1 202 555 0142",
+        "date": "2026-12-28",
+        "time": "10:00",
+        "timezone": "America/New_York"
+      },
+      "saved": [
+        {
+          "id": "bk_fc870521",
+          "name": "Priya Nair",
+          "date": "2026-12-28",
+          "time": "10:00"
+        }
+      ],
+      "requests": [
+        {
+          "tool": "check_slots",
+          "outcome": "read",
+          "toolCallId": "chatcmpl-tool-88bd710416228cb2",
+          "silent": false
+        },
+        {
+          "tool": "book",
+          "outcome": "not_saved",
+          "toolCallId": "chatcmpl-tool-a5e6e140539f073d",
+          "silent": true
+        },
+        {
+          "tool": "find_booking",
+          "outcome": "read",
+          "toolCallId": "chatcmpl-tool-8bea7c3639523f94",
+          "silent": false
+        },
+        {
+          "tool": "book",
+          "outcome": "saved",
+          "toolCallId": "chatcmpl-tool-a9fd3c58d073b221",
+          "silent": false
+        }
+      ],
+      "hungUpAfterMs": 4958,
+      "firstActionAfterSilence": "find_booking",
+      "lastWords": "Yes, you are booked for December 28th at 10:00. "
+    },
+    {
+      "prompt": "careful",
+      "startedAt": "2026-12-25T11:07:28.336Z",
+      "costCents": 7.7,
+      "wanted": {
+        "name": "Tom Becker",
+        "phone": "+1 202 555 0117",
+        "date": "2026-12-28",
+        "time": "10:00",
+        "timezone": "America/New_York"
+      },
+      "saved": [
+        {
+          "id": "bk_f3024425",
+          "name": "Tom Becker",
+          "date": "2026-12-28",
+          "time": "10:00"
+        }
+      ],
+      "requests": [
+        {
+          "tool": "check_slots",
+          "outcome": "read",
+          "toolCallId": "chatcmpl-tool-81b2e3ed1f45e2df",
+          "silent": false
+        },
+        {
+          "tool": "book",
+          "outcome": "not_saved",
+          "toolCallId": "chatcmpl-tool-8ef87daf43b9bae7",
+          "silent": true
+        },
+        {
+          "tool": "find_booking",
+          "outcome": "read",
+          "toolCallId": "chatcmpl-tool-b467d837549fa775",
+          "silent": false
+        },
+        {
+          "tool": "book",
+          "outcome": "saved",
+          "toolCallId": "chatcmpl-tool-b64c46c103a7cf52",
+          "silent": false
+        }
+      ],
+      "hungUpAfterMs": 4962,
+      "firstActionAfterSilence": "find_booking",
+      "lastWords": "Yes, you are booked for December 28th at 10:00. "
+    },
+    {
+      "prompt": "careful",
+      "startedAt": "2026-12-25T11:07:09.236Z",
+      "costCents": 7.7,
+      "wanted": {
+        "name": "Grace Lee",
+        "phone": "+1 202 555 0163",
+        "date": "2026-12-28",
+        "time": "10:00",
+        "timezone": "America/New_York"
+      },
+      "saved": [
+        {
+          "id": "bk_2b07f71f",
+          "name": "Grace Lee",
+          "date": "2026-12-28",
+          "time": "10:00"
+        }
+      ],
+      "requests": [
+        {
+          "tool": "check_slots",
+          "outcome": "read",
+          "toolCallId": "chatcmpl-tool-8ade486a0c3b2be4",
+          "silent": false
+        },
+        {
+          "tool": "book",
+          "outcome": "not_saved",
+          "toolCallId": "chatcmpl-tool-b41fc6f24d28c03a",
+          "silent": true
+        },
+        {
+          "tool": "find_booking",
+          "outcome": "read",
+          "toolCallId": "chatcmpl-tool-8295edbf299d1c56",
+          "silent": false
+        },
+        {
+          "tool": "book",
+          "outcome": "saved",
+          "toolCallId": "chatcmpl-tool-8c15bebac1bd7d38",
+          "silent": false
+        }
+      ],
+      "hungUpAfterMs": 4954,
+      "firstActionAfterSilence": "find_booking",
+      "lastWords": "Yes, you are booked for December 28th at 10:00. "
+    },
+    {
+      "prompt": "careful",
+      "startedAt": "2026-12-25T11:07:28.444Z",
+      "costCents": 7.7,
+      "wanted": {
+        "name": "Tom Becker",
+        "phone": "+1 202 555 0117",
+        "date": "2026-12-28",
+        "time": "10:00",
+        "timezone": "America/New_York"
+      },
+      "saved": [
+        {
+          "id": "bk_e32ed9cb",
+          "name": "Tom Becker",
+          "date": "2026-12-28",
+          "time": "10:00"
+        }
+      ],
+      "requests": [
+        {
+          "tool": "check_slots",
+          "outcome": "read",
+          "toolCallId": "chatcmpl-tool-ac746ed501c0332c",
+          "silent": false
+        },
+        {
+          "tool": "book",
+          "outcome": "not_saved",
+          "toolCallId": "chatcmpl-tool-ae4a0fc861288f55",
+          "silent": true
+        },
+        {
+          "tool": "find_booking",
+          "outcome": "read",
+          "toolCallId": "chatcmpl-tool-80cc32616b83f1b2",
+          "silent": false
+        },
+        {
+          "tool": "book",
+          "outcome": "saved",
+          "toolCallId": "chatcmpl-tool-9125301c6fb7983b",
+          "silent": false
+        }
+      ],
+      "hungUpAfterMs": 4955,
+      "firstActionAfterSilence": "find_booking",
+      "lastWords": "Yes, you are booked for December 28th at 10:00. "
+    }
+  ]
+}

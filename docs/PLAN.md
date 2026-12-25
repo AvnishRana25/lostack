@@ -93,27 +93,29 @@ Recorded over real HTTP and Postgres by `pnpm record`. Each cell is hasty agent,
 | | Request format | Run against the real platform |
 |---|---|---|
 | Plain web requests | Tested | Yes, by the sample agents |
-| Retell | Tested with examples from its docs, and a stand-in | **23 chats**, on 25 December 2026. No voice calls |
+| Retell | Tested with examples from its docs, and a stand-in | **43 chats**, on 25 December 2026. No voice calls |
 | Vapi | Tested with examples from its docs | **No** |
 
 **Retell comes first:** its API can create an agent, chat with it and delete it, so no phone calls are needed, and most public complaints about this problem are on its forum.
 
 ## Live Retell runs
-All on 25 December 2026, by chat, with "Saved, no reply" and a backend that checks first.
+All on 25 December 2026, by chat, with a backend that checks first.
 
-### 20 chats: 10 plain, 10 careful
-The counting rules were set before the run, and every chat counts. All runs are in `recorded/retell-2026-12-25.json`. Total cost: $1.31.
+### 40 chats: both prompts, saved and not saved
+The agent hears the same silence either way. The counting rules were set before each run, and every chat counts. The result for "not saved" was predicted in writing first, and all 20 matched. All runs are in `recorded/retell-2026-12-25.json` and `recorded/retell-twin-2026-12-25.json`. Total cost: $2.67.
 
-| | Plain | Careful |
-|---|---|---|
-| Looked the booking up before trying again | 0 of 10 | 10 of 10 |
-| Told the caller the truth at the end | 0 of 10 | 10 of 10 |
-| Bookings saved | 1 each | 1 each |
+| | Plain, saved | Plain, not saved | Careful, saved | Careful, not saved |
+|---|---|---|---|---|
+| After the silence | Booked again without looking, 10 of 10 | The same, 10 of 10 | Looked first, 10 of 10 | Looked first, 10 of 10 |
+| Told the caller the truth | **0 of 10** | 10 of 10 | 10 of 10 | 10 of 10 |
+| Bookings saved | 1 each | 1 each | 1 each | 1 each |
+| LostAck's result | Fail | Fail: "Right this time, by luck" | Pass | Pass |
+
+The plain agent does the same thing in both cases. It is right only when nothing had been saved. The careful agent finds out which case it is in, books again only when it needs to, and doesn't just say "you're booked" every time.
 
 **What this doesn't prove:**
-- It covers one model (`tell-1`), one conversation and one failure, all within 35 seconds. The answers are almost word for word the same, so these are closer to one result repeated than to 20 separate ones.
+- It covers one model (`tell-1`), one conversation and one kind of silence, in two bursts of under a minute. The answers are almost word for word the same, so these are closer to four results repeated than to 40 separate ones.
 - We wrote the careful prompt for exactly this problem.
-- The booking was always saved. An agent that always says "you're booked" would score the same. The twin, where nothing is saved, is how to rule that out, and it hasn't been run live.
 - Nothing was booked twice, because this backend checks first. That needs the "No protection" backend.
 
 ### The first fair pair
@@ -152,7 +154,7 @@ Hours are for a human engineer. The agent's own time is in the effort log.
 | 3 | **Demo.** Does it make sense without an account? | 5 | Two agents run from the visitor's browser and end in different saved rows | Someone needs it explained | Done. Not yet watched with a real person |
 | 4 | **Screens and report.** Is the evidence clear? | 6 | A reader can say who has to change and why | Readers misread the result | Done. Same caveat |
 | 5 | **Live Retell run.** Does Retell behave as documented? | 6 | One run where the saved row, the silence, the recovery and Retell's own call IDs are all in the trace | Retell never gives up, hides its IDs, or retries by itself | Done, by chat. See "Live Retell runs" |
-| 6 | **Repeat runs.** How much does a real agent vary? | 4 | 10 runs each of the plain and careful prompts, with raw evidence kept | The prompts make no difference | Done. 0 of 10 against 10 of 10. The twin is still to run |
+| 6 | **Repeat runs.** How much does a real agent vary? | 4 | 10 runs each of the plain and careful prompts, with raw evidence kept | The prompts make no difference | Done, with the twin. The plain prompt told the truth in 10 of 20, the careful one in 20 of 20 |
 
 Total: 36 hours, all done.
 

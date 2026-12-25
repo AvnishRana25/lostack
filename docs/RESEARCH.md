@@ -21,7 +21,7 @@ Checked on 25 December 2026, from vendors' docs and project READMEs. No product 
 | Retry racing an open transaction | Not mentioned | Not mentioned | Not mentioned | Not mentioned | Simultaneous duplicates | Built |
 | Real rows to inspect | Prepared answers | Fixed text | Fixed output | Documented, SQLite | In its demo | Built |
 | Result from saved records | Tool check reads the transcript | Not mentioned | Not mentioned | Documented | From HTTP evidence | Built |
-| Customer's own agent | Documented | Documented | Documented | Its own agents | No agent involved | Built. **23 live Retell chats.** Not run on Vapi |
+| Customer's own agent | Documented | Documented | Documented | Its own agents | No agent involved | Built. **43 live Retell chats.** Not run on Vapi |
 | Different backend rules | Not mentioned | Not mentioned | Not mentioned | One | Tests yours | Built, four |
 | Repeatable regression runs | Documented | Documented | Documented | Documented | Documented | Manual |
 
@@ -52,7 +52,7 @@ Cekura could add most of this. As a subscription the difference is **weak**. As 
 - [Any reply that isn't HTTP 200 is ignored](https://docs.vapi.ai/tools/custom-tools.md), so refusals are sent as a 200 with an error string.
 - Default timeout is 20 seconds. API Request tools don't retry after an error or timeout, even with a backoff plan set.
 
-## Seen in 23 live Retell chats, 25 December 2026
+## Seen in 43 live Retell chats, 25 December 2026
 - Every request carried a tool-call ID and a chat ID, where the code expected them.
 - After 5 seconds of silence Retell hung up, and told its agent `ECONNABORTED ... timeout of 5000ms exceeded`. LostAck saw it 4.4 to 5.0 seconds after the request arrived, so up to half a second went on the way there.
 - With `max_retry: 0` Retell sent nothing by itself. When a booking was tried again, the agent chose to.

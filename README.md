@@ -4,7 +4,7 @@
 
 LostAck is a test backend for agents that book things. It saves the booking, goes quiet, and then reads its own database to see what your agent really did.
 
-> **Status:** works locally. Not deployed. **Tried in 23 live Retell chats** (25 December 2026). In 20 of them, set up as a comparison, a plain prompt told all 10 callers they weren't booked when they were. Adding LostAck's advice got all 10 right. That is one model and one failure, so read the [limits](docs/PLAN.md#live-retell-runs). Retell voice calls and Vapi are only tested with examples from their docs.
+> **Status:** works locally. Not deployed. **Tried in 43 live Retell chats** (25 December 2026). When a booking had been saved but the reply was lost, a plain prompt told all 10 callers they weren't booked. With LostAck's advice added, all 20 callers were told the truth, whether or not the booking had been saved. That is one model and one conversation, so read the [limits](docs/PLAN.md#live-retell-runs). Retell voice calls and Vapi are only tested with examples from their docs.
 
 ## The finding worth knowing
 An agent that looks before it retries is still not safe:
