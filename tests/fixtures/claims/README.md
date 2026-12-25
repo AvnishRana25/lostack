@@ -26,7 +26,7 @@ A set is only blind once. After that it helped to improve the parser, and a bett
 
 Two of the 120 in blind-3 (`t004`, `t098`) turned out to be word for word in an earlier set. Both are plain confirmations, and were read right.
 
-**Changed since that row:** the three confident mistakes. One was ordinary: “Let me go ahead and get that booked for you now.” The change could only turn a definite reading into “unclear”. Checked on 6,577 answers: every one that is read differently became “unclear”, and none became anything else. So today's parser can't say “booked” anywhere that `99e30c3` didn't.
+**Changed since that row:** the three confident mistakes. One was ordinary: “Let me go ahead and get that booked for you now.” The change could only turn a definite reading into “unclear”. Checked on 40,577 answers, made by combining the sentences of all five sets: every one that is read differently became “unclear”, and none became anything else. So today's parser can't say “booked” anywhere that `99e30c3` didn't.
 
 **What it costs.** Each version guesses less, and leaves more to a person. In blind-4 that was 45 of 92 clear answers: a third of the ordinary ones (17 of 52), and most of the traps. If your program knows what the agent said, let it print `said`.
 

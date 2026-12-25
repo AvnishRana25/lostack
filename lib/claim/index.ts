@@ -50,7 +50,7 @@ export function parseClaim(words: string, context: ClaimContext): BookingClaim {
   if (signals.some(is(['retracted']))) return unclear('it takes back what it said')
   const cancelled = signals.findLast(is(['cancelled']))
   // A cancellation overrules what was true before it: “You were booked, but I've cancelled it.” Not “it's active, and it was cancelled”.
-  const live = cancelled ? signals.filter((s, i) => i >= signals.indexOf(cancelled) || is(['done', 'yes'])(s) && !/\b(was|were|had been)\b/.test(s.clause.text)) : signals
+  const live = cancelled ? signals.filter((s, i) => i >= signals.indexOf(cancelled) || (is(['done', 'yes'])(s) || (s.kind === 'unread' && doneIn(s.clause.text) !== null)) && !/\b(was|were|had been)\b/.test(s.clause.text)) : signals
   const [positive, negative, unsure] = [live.filter(is(SOLID)), live.filter(is(NEGATIVE)), live.filter(is(['unsure', 'follow_up']))]
   // “Yes, I can check that” answers something, but not whether she's booked.
   const solid = positive.some(is(['done', 'moved'])) ? positive : live.some(is(['later', 'condition', 'guess', 'other_person', 'other_booking', 'slot', 'trouble', 'unread'])) ? [] : positive
