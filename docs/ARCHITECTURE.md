@@ -134,7 +134,7 @@ On the site, a person says what the agent told the caller. The command has only 
 - **Details needn't be repeated, but wrong ones count.** “You're booked for Tuesday” fails if the booking is for Monday. “Next Monday” can be two days, so both are allowed.
 - **If the recorded answer and the words disagree, neither is used.**
 
-Measured on sentences written by somebody who couldn't see the rules. Ordinary answers: 48 of 60 read exactly right, none wrong with confidence. Answers written to trick it: 37 of 60, and 6 wrong with confidence. Those 6 are fixed, and the fix hasn't been measured on anything unseen. [The sets, every score, and what they don't show](../tests/fixtures/claims/README.md). All of them are synthetic, and no person has checked the labels.
+Measured on sentences written by somebody who couldn't see the rules. 72 of 120 read exactly right, 3 wrong with confidence, and 45 clear ones left to a person. Half of the sentences were ordinary, and half were written to trick it. Those 3 are fixed by a change that can only make it say “unclear” more often. [The sets, every score, and what they don't show](../tests/fixtures/claims/README.md). All of them are synthetic, and no person has checked the labels.
 
 **Blame is graded.** We see requests arrive, not who decided to send them. So each cause is marked *seen* (in the records), *likely* or *possible*, and several can share one failure.
 
@@ -189,8 +189,8 @@ None of these is close.
 | `tests/db/hostile.test.ts` | What a stranger can send: database filters as keys, text that can't be stored, Markdown in names, every slow connection taken |
 | `tests/db/backend.test.ts` | Each protected backend beside an unprotected one that has to duplicate |
 | `tests/unit/resume.test.ts` | Every way an old success could pass for a new one |
-| `pnpm evidence:claims` | How well an agent's words are read, on 457 labelled sentences |
-| `pnpm evidence:break` | 53 faults put into copies of the code. Each has to be caught by the test named for it |
+| `pnpm evidence:claims` | How well an agent's words are read, on 577 labelled sentences |
+| `pnpm evidence:break` | 54 faults put into copies of the code. Each has to be caught by the test named for it |
 | `pnpm evidence:stress` | Sample agents against predictions written beforehand, half of them through a proxy that hides hang-ups |
 
 ## Measured
@@ -207,6 +207,6 @@ On a MacBook with 8 GB of memory, 25 December 2026, unless it says otherwise.
 ## Known limits
 - **Declared backends.** If a tester picks the wrong one, the result is wrong for them.
 - **“Sent” isn't “received”.** Unless the agent's program or platform confirms it, the report says that nothing does.
-- **What the agent said** comes from a person or the program that ran it. There is no AI judge, on purpose. The rules that read its words were written for English, and leave some clear answers to a person: about one in ten ordinary ones.
+- **What the agent said** comes from a person or the program that ran it. There is no AI judge, on purpose. The rules that read its words were written for English, and leave many clear answers to a person: a third of the ordinary ones in the last set.
 - **Only bookings.** Refunds and payments have the same problem, and aren't covered.
 - **Retell voice calls, and Vapi, haven't been tried live.**

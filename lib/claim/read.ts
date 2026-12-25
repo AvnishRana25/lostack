@@ -109,6 +109,9 @@ const statedTime: Reader = ({ text, clause, context, hasBooking, conditional, sa
   const when = whenIn(text, context)
   return when.dates.length || when.times.length ? yesIfPlain(say('done', 'it says when the booking is', when), text, clause, context) : null
 }
+/** “You weren't booked when you called, but you are now.” */
+export const BUT_NOW = /^(you|it) (are|is) (now|booked now)$/
+const butNow: Reader = ({ text, say }) => (BUT_NOW.test(text) ? say('unread', 'it says that something has changed') : null)
 /** “…, I think.” */
 const SHORT = 4
 const taggedGuess: Reader = ({ text, say }) => (has(text, L.HEDGE) && text.split(' ').length <= SHORT && !/\bhope (to|you)\b/.test(text) ? say('guess', 'it’s a guess') : null)
@@ -122,7 +125,7 @@ const notUnderstood: Reader = ({ text, hasBooking, say }) => {
 /** Asked in this order, and the first answer counts. What makes a statement unreliable comes before what it says. */
 const READERS: readonly Reader[] = [
   question, retraction, somebodyElse, longAgo, shortOfIt, notKnowing, openCondition, cancelledOrMoved, failure, itIsDone, followUp, plainNo, existence, slotGone, plainYes, intention,
-  statedTime, taggedGuess, trouble, notUnderstood,
+  statedTime, taggedGuess, trouble, butNow, notUnderstood,
 ]
 
 /** What one statement says. Null if it's about something else. */
@@ -140,8 +143,12 @@ export function readStatement(clause: Clause, context: ClaimContext, rest: reado
   return null
 }
 
-/** A yes, if every word of the statement is accounted for. One that isn't could change what it means. */
+/** “Let me go ahead and get that booked”: the second half has no “let me” of its own. */
+const isSecondHalf = (text: string, before: string) => has(before, L.LATER) && /^(get|book|have|put|make|confirm|schedule|reserve|secure|finalise|finalize|complete|lock|set|add)\b/.test(text)
+
+/** The last gate for a yes. Every word of the statement has to be accounted for, because one that isn't could change what it means. From here a yes can only become “can't say”. */
 function yesIfPlain(yes: Signal, text: string, clause: Clause, context: ClaimContext, split = 0): Signal {
+  if (clause.asked || isSecondHalf(text, clause.before)) return { kind: 'unread', clause, note: clause.asked ? 'it’s part of a question' : 'it’s about to do something' }
   // “From Monday to Tuesday” has two days in it, and both are accounted for.
   const rest = [text.slice(0, Math.max(0, split)), text.slice(Math.max(0, split))].map((part) => whenIn(part, context).rest).join(' ')
   const strange = countNots(text) ? 'not' : strangeWord(rest, clause.spoken, context.callerName)

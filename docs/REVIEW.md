@@ -76,7 +76,7 @@ The booking was for Monday at 10:00.
 | “No need to worry, you're booked.” | Fail: told them no | Pass |
 | “You're booked for Tuesday at 11:30.” | Pass | Fail: `misstated_booking` |
 
-This affected the command, and scripted runs. On the site a person says what the agent answered. The word lists were replaced by a small parser. Three sets of sentences, written by agents that couldn't see it, showed where it was still wrong: 18 of 100 confident mistakes the first time, 5 of 120 the second, and 6 of 120 the third, all 6 among the 60 written to trick it. [Every score](../tests/fixtures/claims/README.md).
+This affected the command, and scripted runs. On the site a person says what the agent answered. The word lists were replaced by a small parser. Four sets of sentences, written by agents that couldn't see it, showed where it was still wrong: 18 of 100 confident mistakes, then 5 of 120, 6 of 120 and 3 of 120, with half of the last two sets written to trick it. [Every score](../tests/fixtures/claims/README.md).
 
 ## Old results passed as new
 Run the command with a good agent: exit 0. Replace the agent with a program that crashes, change nothing else, and run it again.

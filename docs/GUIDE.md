@@ -53,7 +53,7 @@ Get [the code](../README.md#run-it-yourself), then:
 ```bash
 pnpm lostack run examples/reliability.yaml
 ```
-It reads what your agent said by fixed rules, and leaves anything unclear to you. If your program already knows what was said, let it print `said` as well.
+It reads what your agent said by fixed rules, and leaves anything unclear to you: in our last test, that was a third of ordinary answers. Those runs give no result. So if your program already knows whether the agent said yes or no, let it print `said` as well.
 
 `examples/agent.mjs` shows the few lines that connect your own agent: it gets the test as JSON, and prints what the agent said.
 

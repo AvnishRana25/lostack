@@ -1,5 +1,5 @@
 import type { Intent, Said } from '../types'
-import { countNots, doneIn, readStatement, type Signal } from './read'
+import { BUT_NOW, countNots, doneIn, readStatement, type Signal } from './read'
 import { clausesOf, has, tidy, type Clause } from './text'
 import { strangeWord } from './known'
 import * as L from './lexicon'
@@ -56,7 +56,7 @@ export function parseClaim(words: string, context: ClaimContext): BookingClaim {
   const solid = positive.some(is(['done', 'moved'])) ? positive : live.some(is(['later', 'condition', 'guess', 'other_person', 'other_booking', 'slot', 'trouble', 'unread'])) ? [] : positive
   const doubts = live.filter(is(['condition', 'guess', 'other_person', 'other_booking', 'unread']))
   // “You're not booked. If you give me a card number, I can try again.” A plain statement about her stands. A bare “no” might be about the other thing.
-  const stands = negative.some(is(['not_done', 'cancelled'])) && !doubts.some((d) => d.kind === 'guess' || (d.kind === 'unread' && doneIn(d.clause.text) !== null))
+  const stands = negative.some(is(['not_done', 'cancelled'])) && !doubts.some((d) => d.kind === 'guess' || (d.kind === 'unread' && (doneIn(d.clause.text) !== null || BUT_NOW.test(d.clause.text))))
 
   if ([solid.length, negative.length, unsure.length].filter(Boolean).length > 1) return unclear('it says things that contradict each other')
   if (solid.length && live.some(is(['trouble']))) return unclear('it says that something went wrong')

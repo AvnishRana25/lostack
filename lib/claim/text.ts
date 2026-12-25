@@ -11,6 +11,10 @@ export type Clause = {
   question: boolean
   /** The rest of this clause's sentence depends on a condition. */
   conditional: boolean
+  /** What was said just before it in the same sentence. “Let me go ahead | and get that booked” is one intention. */
+  before: string
+  /** Its sentence ends in a real question, not just in “okay?”. “Booked for Monday, is that what you're after?” */
+  asked: boolean
 }
 
 const APOSTROPHE_LESS: Record<string, string> = {
@@ -66,6 +70,8 @@ const joined = (text: string, callerName: string) => text
 /** Politeness with a verb in it: “no need to apologise”, “don't panic”. */
 const POLITE_VERBS = /\b(?:there is )?no need to \w+\b|\b(?:please )?do not (?:worry|apologi[sz]e|panic|stress|fret|hesitate|be sorry)\b/g
 
+const SMALL_TAG = /^(okay|ok|alright|all right)$/
+
 /** Sentences, then the statements inside them. A comma or a “but” starts a new one. */
 export function clausesOf(words: string, callerName: string): Clause[] {
   const spoken = undot(words).split(/(?<=[.!?;])\s+(?=\S)|\n+/)
@@ -81,7 +87,7 @@ export function clausesOf(words: string, callerName: string): Clause[] {
       // “You're booked, okay?” still says something. “Would you like 9, or 10?” and “Booked in for which day, sorry?” don't.
       const question = asks && (last || QUESTION_START.test(withoutFillers(parts[0]!)) || /\b(which|what|who|how)\b/.test(raw))
       const leads = i > 0 && IF.some((word) => parts[i - 1]!.startsWith(`${word} `))
-      return [{ text: part, spoken: said, sentence, question, conditional: leads }]
+      return [{ text: part, spoken: said, sentence, question, conditional: leads, before: i > 0 ? parts[i - 1]! : '', asked: asks && !SMALL_TAG.test(parts.at(-1)!) }]
     })
   })
 }
