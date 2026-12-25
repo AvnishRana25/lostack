@@ -1,0 +1,58 @@
+import { afterEach, describe, expect, test, vi } from 'vitest'
+import { enter, limiter } from '@/lib/limit'
+
+const from = (headers: Record<string, string>) => new Headers(headers)
+/** The header is read once, when the server starts. */
+const withHeader = async (name: string) => {
+  vi.stubEnv('CLIENT_IP_HEADER', name)
+  vi.resetModules()
+  return import('@/lib/limit')
+}
+afterEach(() => void vi.unstubAllEnvs())
+
+describe('a limit', () => {
+  test('counts each caller separately and starts again when the time is up', () => {
+    const allow = limiter(2, 1000)
+    expect([1, 2, 3].map(() => allow('a', 0))).toEqual([true, true, false])
+    expect(allow('b', 0)).toBe(true)
+    expect(allow('a', 1001)).toBe(true)
+  })
+  test('one person sending thousands of made-up names can’t lock everybody else out', () => {
+    const allow = limiter(2, 1000)
+    for (let i = 0; i < 10_001; i++) allow(`made up ${i}`, 0)
+    expect(allow('someone new', 0)).toBe(true)
+  })
+})
+
+describe('who is calling', { concurrent: false }, () => {
+  test('a visitor can’t pick their own address', async () => {
+    const { callerOf } = await withHeader('x-real-ip')
+    expect(callerOf(from({ 'x-real-ip': '203.0.113.7', 'x-forwarded-for': '1.1.1.1' }))).toBe('203.0.113.7')
+  })
+  test('with no header set, headers are not believed and everyone shares one allowance', async () => {
+    const { callerOf } = await withHeader('')
+    expect(callerOf(from({ 'x-real-ip': '1.1.1.1', 'x-forwarded-for': '1.1.1.1' }))).toBe('everyone')
+  })
+  test('one home connection counts as one caller, however many IPv6 addresses it has', async () => {
+    const { callerOf } = await withHeader('x-real-ip')
+    const caller = (address: string) => callerOf(from({ 'x-real-ip': address }))
+    expect(caller('2001:db8:1:2:aaaa::1')).toBe(caller('2001:0db8:0001:0002:ffff:1:2:3'))
+    expect(caller('2001:db8::1')).toBe(caller('2001:db8:0:0:9::'))
+    expect(caller('2001:db8:1:2::1')).not.toBe(caller('2001:db8:1:3::1'))
+    expect(caller('::ffff:203.0.113.7')).toBe('203.0.113.7')
+  })
+  test('starting tests is limited by the minute, whichever way they are started', async () => {
+    const { mayStart } = await withHeader('x-real-ip')
+    const tries = Array.from({ length: 41 }, () => mayStart(from({ 'x-real-ip': '203.0.113.7' })))
+    expect(tries.filter(Boolean)).toHaveLength(40)
+    expect(mayStart(from({ 'x-real-ip': '203.0.113.8' }))).toBe(true)
+  })
+})
+
+test('one test can’t hold more than ten calls open at once', () => {
+  const leave = enter('t', 8)!
+  expect(enter('t', 3)).toBeNull()
+  expect(enter('another test', 3)).not.toBeNull()
+  leave()
+  expect(enter('t', 10)).not.toBeNull()
+})

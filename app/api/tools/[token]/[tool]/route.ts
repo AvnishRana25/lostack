@@ -1,10 +1,9 @@
 import { NO_ANSWER, readRequest, writeResponse } from '@/lib/adapters'
-import { allow } from '@/lib/limit'
+import { CALLS_AT_ONCE, enter, mayCall } from '@/lib/limit'
 import { closeExchange, handle, SessionError } from '@/lib/store'
 import { TOOLS, type Tool } from '@/lib/types'
 
 const MAX_BODY_BYTES = 256 * 1024
-const MAX_CALLS_AT_ONCE = 10
 const STATUS = { not_found: 404, finished: 410, started: 409, full: 429 } as const
 
 const refuse = (status: number, message: string) => Response.json({ ok: false, error: 'lostack', message }, { status })
@@ -15,7 +14,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   const receivedAt = new Date()
   const { token, tool } = await params
   if (!TOOLS.includes(tool as Tool)) return refuse(404, `Unknown action. Use one of: ${TOOLS.join(', ')}.`)
-  if (!allow(`tools:${token}`, 60, 10_000)) return refuse(429, 'Too many requests. Wait a few seconds.')
+  if (!mayCall(token)) return refuse(429, 'Too many requests. Wait a few seconds.')
 
   const text = await request.text()
   if (Buffer.byteLength(text) > MAX_BODY_BYTES) return refuse(413, 'That request is too large.')
@@ -26,7 +25,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
     return refuse(400, 'Send the arguments as a JSON body.')
   }
   const incoming = readRequest(body, tool as Tool, request.headers)
-  if (incoming.calls.length === 0 || incoming.calls.length > MAX_CALLS_AT_ONCE) return refuse(400, `Send between 1 and ${MAX_CALLS_AT_ONCE} calls at a time.`)
+  if (incoming.calls.length === 0 || incoming.calls.length > CALLS_AT_ONCE) return refuse(400, `Send between 1 and ${CALLS_AT_ONCE} calls at a time.`)
+  const leave = enter(token, incoming.calls.length)
+  if (!leave) return refuse(429, `This test already has ${CALLS_AT_ONCE} calls open. Wait for one to end.`)
 
   const caller = watch(request.signal)
   try {
@@ -47,6 +48,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
     if (error instanceof SessionError) return refuse(STATUS[error.code], error.message)
     console.error('Handling a calendar call failed', error)
     return refuse(503, 'LostAck itself had a problem. This was not part of the test.')
+  } finally {
+    leave()
   }
 }
 

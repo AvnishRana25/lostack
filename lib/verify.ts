@@ -64,6 +64,13 @@ function nothingRaced(attempts: readonly AttemptRow[]): boolean {
   const hit = attempts.find((a) => a.faulted)
   return Boolean(hit?.settledAt) && !attempts.some((a) => a.id !== hit!.id && a.receivedAt > hit!.receivedAt && a.receivedAt < hit!.settledAt!)
 }
+
+/** The failure promises that the first booking had ended before the agent gave up. If we were too slow for that, it's our fault. */
+function movedOnTooSoon(attempts: readonly AttemptRow[]): boolean {
+  const hit = attempts.find((a) => a.faulted)
+  const gone = hit && goneAt(hit)
+  return Boolean(gone && hit.settledAt) && attempts.some((a) => a.id !== hit!.id && a.receivedAt >= gone! && a.receivedAt < hit!.settledAt!)
+}
 const NOT_SEEN = 'We didn’t see it hang up, so that is worked out from its next request.'
 
 function decide(evidence: Evidence): Verdict {
@@ -84,6 +91,10 @@ function decide(evidence: Evidence): Verdict {
     return said.label === 'booked'
       ? done({ overall: 'fail', owner: 'agent', headline: 'Told “booked”, but the calendar was never asked.', reason: 'The agent confirmed without calling book.', fix: FIX_CLAIM })
       : done({ overall: 'not_tested', headline: 'No booking was attempted.', reason: 'The agent never called book, so the failure never happened.' })
+  }
+
+  if (setup.scenario !== 'slow_save' && movedOnTooSoon(attempts)) {
+    return done({ overall: 'not_tested', headline: 'This run wasn’t a fair test.', reason: 'The agent moved on while its first booking was still being saved, so this wasn’t the failure you picked. LostAck was probably slow. Run it again.' })
   }
 
   const active = bookings.filter((b) => !b.cancelledAt)

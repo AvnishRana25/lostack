@@ -52,6 +52,18 @@ test('a visitor sees the problem, runs it for real, and opens the report', async
   await accessible(page)
 })
 
+test('a run LostAck was too slow for is never shown as the agent’s failure', async ({ page }) => {
+  await page.route(/\/api\/sessions\/[^/]+$/, async (route) => {
+    if (route.request().method() !== 'GET') return route.continue()
+    const response = await route.fetch()
+    const view = await response.json()
+    await route.fulfill({ response, json: { ...view, verdict: { ...view.verdict, overall: 'not_tested', headline: 'This run wasn’t a fair test.' } } })
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Run both now' }).click()
+  await expect(page.getByText('Not tested. This run wasn’t a fair test.')).toHaveCount(2)
+})
+
 test('the results table shows who is at fault', async ({ page }) => {
   await page.goto('/')
   const cell = page.getByRole('row', { name: /Slow save/ }).getByRole('button').nth(1)

@@ -1,6 +1,6 @@
 import { vi } from 'vitest'
 import { POST } from '@/app/api/tools/[token]/[tool]/route'
-import { db } from '@/lib/db'
+import { bookingDb, db } from '@/lib/db'
 import { createSession, viewByToken } from '@/lib/store'
 import type { Intent, Origin, Setup, Tool } from '@/lib/types'
 
@@ -10,7 +10,7 @@ export const NORMAL: Setup = { scenario: 'none', delivery: 'timeout', contract: 
 
 const made: string[] = []
 
-/** Sample timings by default, so a slow save takes 1.5 s rather than 9. */
+/** Sample timings by default, so a slow save takes 2.25 s rather than 9. */
 export async function session(setup: Partial<Setup> = {}, origin: Origin = 'sample_hasty', intent: Intent = INTENT) {
   const created = await createSession({ ...NORMAL, ...setup }, intent, origin)
   made.push(created.token)
@@ -46,5 +46,5 @@ export async function rowsSaved(token: string): Promise<number> {
 
 export async function cleanUp() {
   await db().session.deleteMany({ where: { token: { in: made } } })
-  await db().$disconnect()
+  await Promise.all([db().$disconnect(), bookingDb().$disconnect()])
 }

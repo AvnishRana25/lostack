@@ -3,7 +3,6 @@ import { maskPhone } from '@/lib/actions'
 import { layoutChart, type ChartInput } from '@/lib/chart'
 import { clockText, describe, slotText, zoneText } from '@/lib/describe'
 import { isTimezone, newIntent } from '@/lib/intent'
-import { allow, callerOf } from '@/lib/limit'
 import { curlExample, setupTools, toolSchema } from '@/lib/setup'
 import type { AttemptRow, BookingRow } from '@/lib/types'
 import { INTENT } from '../helpers'
@@ -90,12 +89,5 @@ group('safeguards', () => {
   test('phone numbers', () => {
     expect(maskPhone('(202) 555-0142', INTENT.phone)).toBe(INTENT.phone)
     expect(maskPhone('+44 7700 900123', INTENT.phone)).toBe('••••••••••23')
-  })
-  test('rate limits reset, and are counted per caller', () => {
-    expect([1, 2, 3].map(() => allow('k', 2, 1000, 0))).toEqual([true, true, false])
-    expect(allow('k', 2, 1000, 1001)).toBe(true)
-    expect(allow('other', 2, 1000, 0)).toBe(true)
-    expect(callerOf(new Headers({ 'x-forwarded-for': 'spoofed, 10.0.0.9' }))).toBe('10.0.0.9')
-    expect(callerOf(new Headers())).toBe('direct')
   })
 })

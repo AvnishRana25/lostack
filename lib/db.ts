@@ -1,16 +1,25 @@
 import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from './generated/prisma/client'
 
-const globalForDb = globalThis as unknown as { db?: PrismaClient }
+const globalForDb = globalThis as unknown as { db?: PrismaClient; bookingDb?: PrismaClient }
 
-/** Slow saves each hold a connection while they wait, so this is also the ceiling on how many can run at once. */
-const POOL_SIZE = 20
+/** A slow save holds its connection until it ends, so this is also how many can run at once. */
+export const BOOKING_CONNECTIONS = 15
+const OTHER_CONNECTIONS = 5
 
-function connect(): PrismaClient {
+function connect(max: number): PrismaClient {
   const connectionString = process.env.DATABASE_URL
   if (!connectionString) throw new Error('DATABASE_URL is not set. Copy .env.example to .env first.')
-  return new PrismaClient({ adapter: new PrismaPg({ connectionString, max: POOL_SIZE }) })
+  // Never closed for being idle. Opening one can take longer than an agent is willing to wait, which would spoil a test.
+  return new PrismaClient({ adapter: new PrismaPg({ connectionString, max, idleTimeoutMillis: 0 }) })
 }
 
 /** One client per process, including across dev reloads. Connects on first use, so builds need no database. */
-export const db = () => (globalForDb.db ??= connect())
+export const db = () => (globalForDb.db ??= connect(OTHER_CONNECTIONS))
+/** Only for the transactions that save a booking. Kept apart so that slow ones can't freeze the pages. */
+export const bookingDb = () => (globalForDb.bookingDb ??= connect(BOOKING_CONNECTIONS))
+
+/** Opens every connection before the first visitor needs one. The short sleep keeps them from sharing. */
+export const warmUp = () =>
+  Promise.all([[db(), OTHER_CONNECTIONS] as const, [bookingDb(), BOOKING_CONNECTIONS] as const].flatMap(([client, count]) =>
+    Array.from({ length: count }, () => client.$queryRaw`SELECT 1 FROM pg_sleep(0.1)`)))

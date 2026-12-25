@@ -113,6 +113,23 @@ describe('when the backend itself makes a retry safe', () => {
   })
 })
 
+describe('when LostAck itself is too slow', () => {
+  const late = { settledAt: at(9) } // the agent gave up at second 5
+  test('a booking still being saved when the agent moves on makes the run unfair, whatever happened next', () => {
+    expect(judge([row('a'), row('b')], [unanswered(late), lookup(6, 0), call('b', 'book', 7, 8)], 'booked')).toMatchObject({ overall: 'not_tested', headline: 'This run wasn’t a fair test.' })
+    expect(judge([row('b')], [unanswered({ ...late, outcome: 'not_saved' }), call('b', 'book', 6, 7)], 'booked', { scenario: 'unsaved_no_reply' }).overall).toBe('not_tested')
+  })
+  test('it is fair if the agent did nothing until the save had ended', () => {
+    expect(judge([row('a')], [unanswered(late), lookup(10, 1)], 'booked').overall).toBe('pass')
+  })
+  test('two bookings sent together are the agent’s doing', () => {
+    expect(judge([row('a'), row('b')], [unanswered(), call('b', 'book', 0, 1)], 'booked')).toMatchObject({ overall: 'fail', owner: 'agent' })
+  })
+  test('in a slow save it is the whole point', () => {
+    expect(judge([row('a'), row('b')], [unanswered(late), lookup(6, 0), call('b', 'book', 7, 8)], 'booked', { scenario: 'slow_save' })).toMatchObject({ overall: 'fail', owner: 'backend' })
+  })
+})
+
 describe('a slow save that nothing raced', () => {
   const slow = { scenario: 'slow_save' } as const
   test('is said out loud when the save had finished before the agent did anything else', () => {

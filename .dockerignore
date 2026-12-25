@@ -1,0 +1,14 @@
+.git
+.env
+.env.*
+.claude
+.impeccable
+.next
+node_modules
+lib/generated
+coverage
+docs
+tests
+test-results
+playwright-report
+.railway

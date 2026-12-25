@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { setTimeout as wait } from 'node:timers/promises'
 import { digits, OPEN_TIMES, type Args } from './actions'
-import { db } from './db'
+import { bookingDb, db } from './db'
 import type { Booking, Prisma } from './generated/prisma/client'
 import type { Contract, Outcome, Reply, Tool } from './types'
 
@@ -25,7 +25,7 @@ async function book(work: Work, args: Args, { rollback, commitDelayMs = 0 }: Dis
   const { date, time, name, phone, request_id: requestKey } = args as { date: string; time: string; name: string; phone?: string; request_id?: string }
   const id = `bk_${randomBytes(4).toString('hex')}`
   try {
-    return await db().$transaction(
+    return await bookingDb().$transaction(
       async (tx) => {
         // Read committed: an earlier booking that is still being saved is invisible to this check.
         if (contract === 'checks_first' && (await tx.booking.count({ where: { sessionId, date, time, cancelledAt: null } })) > 0) return taken

@@ -8,14 +8,13 @@ import { Header } from '@/components/Header'
 import { Records } from '@/components/Records'
 import { Requests } from '@/components/Requests'
 import { StartTest } from '@/components/StartTest'
-import { slotText, zoneText } from '@/lib/describe'
+import { slotText, WORD, zoneText } from '@/lib/describe'
 import { CONTRACT, DELIVERY, SCENARIO, TWIN } from '@/lib/scenarios'
 import { viewReport, type SessionView } from '@/lib/store'
 import styles from './page.module.css'
 import { Settling } from './Settling'
 
 type Props = { params: Promise<{ slug: string }> }
-const WORD = { pass: 'Pass', fail: 'Fail', inconclusive: 'Can’t say', not_tested: 'Not tested', settling: 'Wait' } as const
 const PLATFORM = { vapi: 'Vapi’s request format', retell: 'Retell’s request format', http: 'plain web requests' } as const
 const OWNER = { agent: 'The agent has to change.', backend: 'The backend has to change.', platform: 'The platform’s settings have to change.' } as const
 

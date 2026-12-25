@@ -1,22 +1,76 @@
-/** ponytail: counts in memory, so limits are per process. Move to Postgres if this ever runs on more than one. */
-const windows = new Map<string, { until: number; used: number }>()
-const MAX_KEYS = 10_000
+import { isIPv6 } from 'node:net'
 
-/** Set only by the browser tests, which start more sessions a minute than a person would. */
+/** Counts live in memory, which is right while LostAck runs as one server. ponytail: two servers would each allow the full amount, so move the counts to Postgres then. */
+const MAX_KEYS = 10_000
+const MINUTE = 60_000
+const DAY = 24 * 60 * MINUTE
+
+/** Set only by tests, which start more sessions a minute than a person would. */
 const off = process.env.LOSTACK_NO_LIMITS === '1'
 
-export function allow(key: string, limit: number, windowMs: number, now = Date.now()): boolean {
-  if (off) return true
-  const current = windows.get(key)
-  if (current && current.until > now) {
-    current.used += 1
-    return current.used <= limit
+/** Each limit has its own memory, so filling one up can't touch another. */
+export function limiter(limit: number, windowMs: number) {
+  const windows = new Map<string, { until: number; used: number }>()
+  return (key: string, now = Date.now()): boolean => {
+    if (off) return true
+    const current = windows.get(key)
+    if (current && current.until > now) {
+      windows.set(key, { ...current, used: current.used + 1 })
+      return current.used < limit
+    }
+    windows.delete(key)
+    // When full, forget the oldest. Refusing newcomers would let one person lock everybody out.
+    if (windows.size >= MAX_KEYS) windows.delete(windows.keys().next().value!)
+    windows.set(key, { until: now + windowMs, used: 1 })
+    return true
   }
-  if (windows.size >= MAX_KEYS) for (const [k, w] of windows) if (w.until <= now) windows.delete(k)
-  if (windows.size >= MAX_KEYS) return false
-  windows.set(key, { until: now + windowMs, used: 1 })
-  return true
 }
 
-/** Trusts the proxy in front of the app. Without one, everyone shares the "direct" allowance. */
-export const callerOf = (headers: Headers) => headers.get('x-forwarded-for')?.split(',').at(-1)?.trim() ?? 'direct'
+/**
+ * The header our host fills in with the visitor's real address. Anyone can send any other header, so no other is believed.
+ * Without one, everyone shares a single allowance.
+ */
+const ADDRESS_HEADER = process.env.CLIENT_IP_HEADER
+
+export function callerOf(headers: Headers): string {
+  const address = ADDRESS_HEADER && headers.get(ADDRESS_HEADER)?.trim()
+  return address ? connectionOf(address) : 'everyone'
+}
+
+/** One home or office gets 2^64 IPv6 addresses, so those count as one caller. */
+function connectionOf(address: string): string {
+  if (!isIPv6(address)) return address
+  const v4 = /(\d+\.){3}\d+$/.exec(address)?.[0]
+  if (v4) return v4
+  const [head = [], tail = []] = address.split('::').map((half) => half.split(':').filter(Boolean))
+  const gap = Array<string>(8 - head.length - tail.length).fill('0')
+  return [...head, ...gap, ...tail].slice(0, 4).map((group) => parseInt(group, 16).toString(16)).join(':')
+}
+
+const perMinute = limiter(40, MINUTE)
+/** A test can keep about 30 KB for a week, so without these one person could fill the database. */
+const perDay = limiter(500, DAY)
+/** A week of this still fits in a 500 MB database. */
+const everyonePerDay = limiter(2_000, DAY)
+
+export function mayStart(headers: Headers): boolean {
+  const caller = callerOf(headers)
+  return perMinute(caller) && perDay(caller) && everyonePerDay('all')
+}
+
+/** Per test, not per address: a platform calls on behalf of all its customers from a few addresses. */
+export const mayCall = limiter(60, 10_000)
+
+/** Slow saves hold a database connection each, so one test may only have a few calls open. Returns null when that's too many. */
+export const CALLS_AT_ONCE = 10
+const open = new Map<string, number>()
+export function enter(token: string, calls: number): (() => void) | null {
+  const total = (open.get(token) ?? 0) + calls
+  if (total > CALLS_AT_ONCE) return null
+  open.set(token, total)
+  return () => {
+    const left = (open.get(token) ?? 0) - calls
+    if (left > 0) open.set(token, left)
+    else open.delete(token)
+  }
+}

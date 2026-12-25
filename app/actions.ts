@@ -4,7 +4,7 @@ import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { DEFAULT_TIMEZONE, isTimezone, newIntent } from '@/lib/intent'
-import { allow, callerOf } from '@/lib/limit'
+import { mayStart } from '@/lib/limit'
 import { changeSetup, createSession, finish, SessionError, viewByToken } from '@/lib/store'
 import { CONTRACTS, DELIVERIES, SAID, SCENARIOS, type Setup } from '@/lib/types'
 
@@ -12,7 +12,7 @@ const SetupInput = z.object({ scenario: z.enum(SCENARIOS), delivery: z.enum(DELI
 const FIRST: Setup = { scenario: 'saved_no_reply', delivery: 'timeout', contract: 'checks_first' }
 
 export async function startTest(data: FormData) {
-  if (!allow(`start:${callerOf(await headers())}`, 20, 60_000)) redirect('/busy')
+  if (!mayStart(await headers())) redirect('/busy')
   const asked = data.get('timezone')
   const picked = SetupInput.safeParse(Object.fromEntries(data))
   const intent = newIntent(new Date(), isTimezone(asked) ? asked : DEFAULT_TIMEZONE)

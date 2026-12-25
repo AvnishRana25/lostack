@@ -1,6 +1,8 @@
 import type { AttemptRow, Intent } from './types'
 import { goneAt } from './verify'
 
+export const WORD = { pass: 'Pass', fail: 'Fail', inconclusive: 'Can’t say', not_tested: 'Not tested', settling: 'Wait' } as const
+
 export type Account = { asked: string; did: string; got: string; trouble: boolean }
 
 /** Plain-language account of one request: what was asked, what the calendar did, and what the agent got back. */

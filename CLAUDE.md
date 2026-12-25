@@ -2,7 +2,7 @@
 
 A test backend for AI agents that book things. It saves a booking, goes quiet, and then reads its own database to see what the agent really did.
 
-Read `docs/PLAN.md` before building. `docs/RESEARCH.md` has the evidence and platform facts. `PRODUCT.md` and `DESIGN.md` guide anything visual.
+Read `docs/PLAN.md` before building, and `docs/DEPLOY.md` before touching anything about hosting. `docs/RESEARCH.md` has the evidence and platform facts. `PRODUCT.md` and `DESIGN.md` guide anything visual.
 
 ## Status
 See "Milestones" and "Platform status" in `docs/PLAN.md`. Never call a platform supported because example requests pass. Only a live run counts.
@@ -11,7 +11,7 @@ See "Milestones" and "Platform status" in `docs/PLAN.md`. Never call a platform 
 | Command | What it does |
 |---|---|
 | `pnpm db:up` | Start local Postgres in Docker (port 55432) |
-| `pnpm db:push` | Apply the schema to the local database |
+| `pnpm db:migrate` | Bring the database up to date. After changing the schema, run `pnpm prisma migrate dev --name what-changed` first |
 | `pnpm dev` | Run the app at http://localhost:3100 |
 | `pnpm test` | Unit and database tests |
 | `pnpm test:e2e` | Browser tests |
@@ -19,6 +19,7 @@ See "Milestones" and "Platform status" in `docs/PLAN.md`. Never call a platform 
 | `pnpm record` | Rerun both sample agents through all 32 cases, and save the results the landing page shows |
 | `pnpm evidence:break` | Break copies of the code on purpose, and check the tests notice |
 | `pnpm evidence:stress` | 200 runs against written predictions, plus speed. Start the app with `LOSTACK_NO_LIMITS=1` |
+| `pnpm smoke https://lostack-production.up.railway.app` | Check the live site from outside. Use it after every deploy |
 | `pnpm retell` | Run a real Retell agent. Costs money, so ask first |
 
 ## How the code is laid out
@@ -32,6 +33,7 @@ See "Milestones" and "Platform status" in `docs/PLAN.md`. Never call a platform 
 - Store the action, its arguments, the platform's IDs, and the agent's last words if someone sends them. Never store access tokens, raw request bodies or full transcripts. Callers are always made up.
 - Don't add locks around a session. They would hide the races this exists to test.
 - Every test of a protected backend needs an unprotected one beside it that must duplicate.
+- If LostAck was too slow for the failure it promised, the run is "not tested". Never judge an agent for our delay.
 - No evidence means "can't say". Never fill the gap with a guess.
 - Vapi ignores any reply that isn't HTTP 200, so normal refusals go back as 200 with an `error` string. Only a deliberate failure returns 504, and it must look identical whether or not the booking was saved.
 - Never invent usage numbers, customers or testimonials. Label sample data as sample data.

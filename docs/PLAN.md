@@ -166,8 +166,8 @@ Total: 36 hours, all done.
 ## Known limits
 - **Declared backends.** If a customer picks the wrong one, the result is wrong for them.
 - **"The answer" means handed over.** We know when we sent a reply, not that the agent read it.
-- **Rate limits need work before going public.** They live in memory, so they suit one server only. They also believe the `x-forwarded-for` header, which is wrong without a proxy in front.
-- **At most 20 saves at once.** Each slow save holds a database connection.
+- **One server only.** Rate limits are counted in memory. `docs/DEPLOY.md` lists them.
+- **At most 15 saves at once.** Each slow save holds a database connection. Pages use their own, so they keep working. Several people running many slow tests together could still make others wait.
 - **What the agent said** relies on a person. There is no AI judge, on purpose.
 
 ## Measured
@@ -176,11 +176,20 @@ On a MacBook with 8 GB of memory, 25 December 2026:
 - Both sample agents through a Cloudflare tunnel (cloudflared 2026.12.2) with the real 5-second timeout, once per failure on 25 December 2026. The tunnel passed on every hang-up, seen 5.02 to 5.06 seconds after the request arrived. This says nothing yet about how Retell itself behaves.
 - So the live demo can surprise a visitor when the server is overloaded. The landing page's results table is recorded, so it doesn't change.
 - Booking request, six sets of 40, one at a time: 7 to 19 ms median, 8 to 93 ms at the 95th percentile. The slow end was with other tests running.
-- Five simultaneous bookings on "Checks first" duplicated in 6 of 12 bursts one time and 10 to 12 of 12 since. The slow save duplicated every time, which is why it is the test on offer.
+- Five simultaneous bookings on "Checks first" duplicated in 6 of 12 bursts one time and 8 to 12 of 12 since. The slow save duplicated every time, which is why it is the test on offer.
+
+- The server image, limited to 512 MB, behind nginx standing in for the host. All 7 outside checks passed from a cold start, and 60 sample runs after three more cold starts all matched. It also got through 10,500 made-up links, a lost database, and being stopped during a silence.
+
+- The live site in Virginia, from India, about 340 ms away and back: 31 of 32 cases matched the recorded results. The other was a slow save that ended before the retry arrived. Sample agents now wait 1.5 seconds instead of 1. Since then, 32 of 32 match, and in 36 more slow saves the retry always had at least 207 ms to spare.
+- Postgres 17 and 18 give the same results. Local development uses 17 and the live site uses 18.
 
 ## What broke while testing, and what changed
 | Found by | Problem | Change |
 |---|---|---|
+| Going live | Railway ignores the older settings format for new projects, so there would have been no migrations and no health check | Moved to `.railway/railway.ts` |
+| Trying the live site from far away | A slow save sometimes ended before a distant visitor's retry arrived, so there was nothing to race | More time for the sample agents |
+| Running it like a real server | The server was slow, the agent gave up before its booking was saved, and LostAck blamed the backend for a double booking it had caused itself | Such a run is now "not a fair test". Database connections also stay open, so it's much less likely |
+| Getting ready to deploy | 10,000 made-up test links would have locked everybody out, and one test could take every database connection | Limits forget the oldest caller when full. Each test may have 10 calls open, and slow saves have their own connections |
 | Reading the first version | Every request in a test was queued behind a lock, so no race was possible | Rebuilt on real transactions |
 | A proxy that hides hang-ups | The report wrongly said "your agent waited the whole time" | Works out from the next request that the agent moved on, and says so |
 | One flaky browser test | A careful agent was judged to have guessed, because of a tie at the exact timeout and hang-ups noticed late | Both fixed, each with its own test |

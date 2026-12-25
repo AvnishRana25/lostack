@@ -1,0 +1,95 @@
+# Hosting LostAck
+
+> **Status:** live at <https://lostack-production.up.railway.app> since 25 December 2026, on Railway's 30-day trial. All 7 outside checks passed.
+
+**To update it:** run `pnpm check` and `pnpm test:e2e`, then `railway up --service lostack`, then `pnpm smoke https://lostack-production.up.railway.app`.
+
+## Where
+[Railway](https://railway.com), with the app and its Postgres database side by side, on **one** always-on server.
+
+| Need | Railway | Why it matters |
+|---|---|---|
+| The visitor's real address | `X-Real-IP` ([docs](https://docs.railway.com/networking/public-networking/specs-and-limits)) | Rate limits per visitor |
+| Quiet requests | Up to 5 minutes | We stay silent for 30 seconds |
+| Never sleeps | On the trial and Hobby plans | Waking up is slow enough to spoil a test |
+
+The Free plan puts idle servers to sleep, so it doesn't suit LostAck. Neither do Render's free plan or Neon's free database, for the same reason.
+
+## Cost
+- **First 30 days:** free. New accounts get $5 of credit and need no card. The server stops when either runs out.
+- **After that:** the Hobby plan, $5 a month, which includes $5 of usage.
+- **Expected use:** about $3 a month. In testing the app used about 120 MB of memory and the database about 85 MB, at $10 per GB per month, plus a little processor time.
+- Set a spending cap on the [usage page](https://railway.com/workspace/usage). Railway shuts the server down when it is reached.
+
+## Setting it up from nothing
+This is how it was done. You don't need it for updates.
+
+1. **Create an account** at railway.com. You do this part yourself.
+2. **Install the tool and sign in:**
+
+   ```bash
+   brew install railway
+   ```
+
+   ```bash
+   railway login
+   ```
+3. **Create an empty project:**
+
+   ```bash
+   railway init --name lostack
+   ```
+4. **Create the database, service and settings** described in `.railway/railway.ts`. Preview first. It should only add things. The first time, Railway put the database in Amsterdam, and `apply` ended with "failed". Moving it to Virginia took a second `apply` with `--confirm-destructive`. That is only safe while the database is empty.
+
+   ```bash
+   railway config plan
+   ```
+
+   ```bash
+   railway config apply
+   ```
+5. **Get the public address:**
+
+   ```bash
+   railway domain --service lostack --port 3100
+   ```
+6. **Deploy.** This uploads the folder, leaving out everything in `.gitignore`, so `.env` and `docs/BUSINESS.md` stay on your machine.
+
+   ```bash
+   railway up --service lostack
+   ```
+7. **Check it from outside**, with your own address:
+
+   ```bash
+   pnpm smoke https://YOUR-ADDRESS.up.railway.app
+   ```
+
+All 7 checks must pass before you share the link. Two of them can only be answered on the real host:
+- **"The host passes on hang-ups"**, or hides them. Railway passes them on.
+- **"Made-up addresses don't get around the limit"** proves that `CLIENT_IP_HEADER` is right. It is.
+
+Never set `RETELL_API_KEY` or `LOSTACK_NO_LIMITS` on the server.
+
+## What happens by itself
+- Database changes are applied before each new version goes live.
+- A new version gets traffic only once `/api/health` answers, database included.
+- A stopping server gets 35 seconds to finish open requests, longer than our longest silence.
+- Tests older than 7 days are deleted every hour.
+- After a crash, Railway restarts it, up to 10 times. On the trial that can't be raised.
+
+## If something goes wrong
+- **The database won't start after a version change:** its files belong to one Postgres version. Put the version in `.railway/railway.ts` back to what it was.
+- **It won't start:** the log says which setting is wrong.
+- **A bad version:** choose the last good one under Deployments, then Rollback. Database changes aren't undone, so keep them backward compatible.
+- **Under attack:** set a lower number in `mayStart` (`lib/limit.ts`), or take the public address away with `railway domain delete`.
+- **Backups:** none are needed. Every test is made up and deleted within a week.
+
+## Limits
+| Limit | Amount |
+|---|---|
+| Tests started by one connection | 40 a minute, 500 a day |
+| Tests started by everyone | 2,000 a day |
+| Calls in one test | 60 in total, 10 open at once |
+| Slow saves at the same time, everyone together | 15 |
+
+**Run one server only.** The counts are kept in memory, so two servers would each allow the full amount.

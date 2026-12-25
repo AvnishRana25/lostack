@@ -33,11 +33,13 @@ export type SessionView = {
 }
 
 const secret = (bytes: number) => randomBytes(bytes).toString('base64url')
+const daysAgo = (days: number) => new Date(Date.now() - days * DAY_MS)
 const expired = (createdAt: Date) => createdAt.getTime() < Date.now() - TOKEN_HOURS * 3_600_000
 
-/** Also clears out old sessions. ponytail: tidies on each new session, use a daily job if that ever gets slow. */
+/** Deletes tests older than a week, with their requests and bookings. The server runs it every hour. */
+export const tidy = () => db().session.deleteMany({ where: { createdAt: { lt: daysAgo(KEEP_DAYS) } } })
+
 export async function createSession(setup: Setup, intent: Intent, origin: Origin): Promise<{ token: string; slug: string }> {
-  await db().session.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - KEEP_DAYS * DAY_MS) } } })
   return db().session.create({
     data: {
       ...setup,
@@ -148,7 +150,7 @@ export async function viewByToken(token: string): Promise<SessionView | null> {
 /** Reports exist only once a test is finished. */
 export async function viewReport(slug: string): Promise<SessionView | null> {
   const view = await read({ slug })
-  return view?.finishedAt ? view : null
+  return view?.finishedAt && new Date(view.createdAt) > daysAgo(KEEP_DAYS) ? view : null
 }
 
 /** Reads the records and the trace from one read-only snapshot, so the verifier can't see half of a change or make one. */

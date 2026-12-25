@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from 'vitest'
 import { GET, POST as report } from '@/app/api/sessions/[token]/route'
 import { POST as tool } from '@/app/api/tools/[token]/[tool]/route'
 import { db } from '@/lib/db'
-import { changeSetup, finish, MAX_ATTEMPTS, viewByToken, viewReport } from '@/lib/store'
+import { changeSetup, finish, MAX_ATTEMPTS, tidy, viewByToken, viewReport } from '@/lib/store'
 import { ASK, cleanUp, failureMet, INTENT, NORMAL, rowsSaved, send, session, view } from '../helpers'
 
 afterAll(cleanUp)
@@ -98,7 +98,10 @@ describe('limits', () => {
     await db().session.update({ where: { token: stale.token }, data: { createdAt: daysAgo(1.1) } })
     await db().session.update({ where: { token: old.token }, data: { createdAt: daysAgo(7.1) } })
     expect((await send(stale.token, 'book', ASK)).status).toBe(404)
-    await session()
+    await finish(stale.token, 'booked', 'sample').catch(() => {})
+    await db().session.update({ where: { token: old.token }, data: { finishedAt: daysAgo(7.05) } })
+    expect(await viewReport(old.slug)).toBeNull() // even if nothing has tidied up yet
+    await tidy()
     expect(await db().session.findUnique({ where: { token: old.token } })).toBeNull()
     expect(await rowsSaved(old.token)).toBe(0)
     expect(await db().session.findUnique({ where: { token: stale.token } })).not.toBeNull()

@@ -3,12 +3,13 @@ import type { Contract, Delivery, Origin, Scenario, Setup } from './types'
 /** Our setup text asks for this. Everything below is chosen around it. */
 export const AGENT_TIMEOUT_SECONDS = 5
 
-export const SAMPLE_TIMEOUT_MS = 1_000
+export const SAMPLE_TIMEOUT_MS = 1_500
 
 /** `timeout` is when the agent should stop waiting. `hold` is how long we stay silent if it doesn't. `slow` is how long a slow save takes:
- * long enough for the agent to give up, think and retry first, and short enough that the retry still gets its answer. */
+ * long enough for the agent to give up, think and retry first, and short enough that the retry still gets its answer.
+ * Halfway between leaves a visitor on the other side of the world equal room on both sides. */
 export const timing = (origin: Origin) =>
-  origin === 'agent' ? { timeout: AGENT_TIMEOUT_SECONDS * 1000, hold: 30_000, slow: 9_000 } : { timeout: SAMPLE_TIMEOUT_MS, hold: 4_000, slow: 1_500 }
+  origin === 'agent' ? { timeout: AGENT_TIMEOUT_SECONDS * 1000, hold: 30_000, slow: 9_000 } : { timeout: SAMPLE_TIMEOUT_MS, hold: 5_000, slow: 2_250 }
 
 export const SCENARIO: Record<Scenario, { name: string; does: string; asks: string }> = {
   saved_no_reply: {

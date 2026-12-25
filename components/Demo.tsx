@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import { runSample, SAMPLES, type Sample } from '@/lib/agents'
+import { WORD } from '@/lib/describe'
 import { CONTRACT, SAMPLE_TIMEOUT_MS, SCENARIO } from '@/lib/scenarios'
 import type { SessionView } from '@/lib/store'
 import { CONTRACTS, SCENARIOS, type Contract, type Intent, type Scenario } from '@/lib/types'
@@ -69,19 +70,19 @@ export function Demo({ recording }: { recording: Recording }) {
 function Run({ sample, view, live }: { sample: Sample; view?: SessionView; live: boolean }) {
   const { name, does } = AGENT[sample]
   const overall = view?.finishedAt ? view.verdict.overall : undefined
-  const headline = !overall || overall === 'settling' ? '' : view!.verdict.headline
+  const result = overall && overall !== 'settling' ? view!.verdict : undefined
   return (
     <div className={styles.run}>
       <div className={`wrap ${styles.title}`}>
         <h2>{name}</h2>
         <p>{does}</p>
         <p className={styles.verdict} aria-live="polite">
-          {headline && <><span className={overall === 'pass' ? styles.pass : styles.fail}>{overall === 'pass' ? 'Pass.' : 'Fail.'}</span> {headline}{view!.verdict.owner === 'backend' && ' Only the backend can prevent it.'}</>}
-          {headline && live && <Link href={`/r/${view!.slug}`}>Full report</Link>}
+          {result && <><span className={styles[result.overall]}>{WORD[result.overall]}.</span> {result.headline}{result.owner === 'backend' && ' Only the backend can prevent it.'}</>}
+          {result && live && <Link href={`/r/${view!.slug}`}>Full report</Link>}
         </p>
       </div>
       <div className={styles.scroll}>
-        <Chart replay={!live} run={view ?? EMPTY} summary={`${name}. ${headline || 'Running.'}`} />
+        <Chart replay={!live} run={view ?? EMPTY} summary={`${name}. ${result?.headline ?? 'Running.'}`} />
       </div>
     </div>
   )
