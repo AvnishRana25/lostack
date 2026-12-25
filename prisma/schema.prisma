@@ -25,13 +25,20 @@ model Session {
   slotTime      String
   timezone      String
   /// The request that receives the failure. Claimed once, atomically.
-  faultedBy     String?   @unique
+  faultedBy     String?
   /// What the agent told the caller, and how we know.
   said          String?
   saidSource    String?
   saidWords     String?
   createdAt     DateTime  @default(now())
+  /// Calls let in so far. Counted on this row, so that letting one in and closing the test can't overlap.
+  used          Int       @default(0)
+  /// Closed: no more calls are let in. Ones already inside may still be finishing.
   finishedAt    DateTime?
+  /// Every call has ended, and the result below is final.
+  finalisedAt   DateTime?
+  /// The evidence and the verdict as they were at that moment, with the verifier's version. Written once.
+  report        Json?
   attempts      Attempt[]
   bookings      Booking[]
 

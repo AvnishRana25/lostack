@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import { runSample, SAMPLES, type Sample } from '@/lib/agents'
-import { WORD } from '@/lib/describe'
+import { resultWord } from '@/lib/describe'
 import { CONTRACT, SAMPLE_TIMEOUT_MS, SCENARIO } from '@/lib/scenarios'
 import type { SessionView } from '@/lib/store'
 import { CONTRACTS, SCENARIOS, type Contract, type Intent, type Scenario } from '@/lib/types'
@@ -77,7 +77,7 @@ function Run({ sample, view, live }: { sample: Sample; view?: SessionView; live:
         <h2>{name}</h2>
         <p>{does}</p>
         <p className={styles.verdict} aria-live="polite">
-          {result && <><span className={styles[result.overall]}>{WORD[result.overall]}.</span> {result.headline}{result.owner === 'backend' && ' Only the backend can prevent it.'}</>}
+          {result && <><span className={styles[result.overall]}>{resultWord(result)}.</span> {result.headline}{result.causes[0]?.who === 'backend' && ' It checked first, so this one is mostly down to the backend.'}</>}
           {result && live && <Link href={`/r/${view!.slug}`}>Full report</Link>}
         </p>
       </div>

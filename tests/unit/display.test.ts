@@ -1,5 +1,4 @@
 import { describe as group, expect, test } from 'vitest'
-import { maskPhone } from '@/lib/actions'
 import { layoutChart, type ChartInput } from '@/lib/chart'
 import { clockText, describe, slotText, zoneText } from '@/lib/describe'
 import { isTimezone, newIntent } from '@/lib/intent'
@@ -56,6 +55,8 @@ group('describing requests', () => {
     ['running', { settledAt: null, outcome: null }, 'Still working on it.', 'Waiting.'],
     ['same ID', { outcome: 'already_saved', answeredAt: ms(6) }, 'Recognised the request ID. Saved nothing new.', 'The answer.'],
     ['looked up', { tool: 'find_booking', outcome: 'read', reply: { ok: true, bookings: [{}] }, answeredAt: ms(6) }, 'Found 1.', 'The answer.'],
+    ['no such time', { outcome: 'not_offered', status: 422, answeredAt: ms(6) }, 'Refused: it has no appointment at that time.', 'The answer.'],
+    ['ours', { outcome: 'lostack_error', status: 503, answeredAt: ms(6) }, 'LostAck failed here. This wasn’t part of the test.', 'The answer.'],
   ])('%s', (_, change, did, got) => expect(describe(book('a', change))).toMatchObject({ did, got }))
 
   test('times and slots', () => {
@@ -82,12 +83,5 @@ group('starting a test', () => {
     expect(tool!.schema).toContain('request_id')
     expect(JSON.stringify(toolSchema('book', 'checks_first'))).not.toContain('request_id')
     expect(curlExample('https://example.test', 'tok', INTENT)).toContain('-m 5')
-  })
-})
-
-group('safeguards', () => {
-  test('phone numbers', () => {
-    expect(maskPhone('(202) 555-0142', INTENT.phone)).toBe(INTENT.phone)
-    expect(maskPhone('+44 7700 900123', INTENT.phone)).toBe('••••••••••23')
   })
 })

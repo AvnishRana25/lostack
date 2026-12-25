@@ -27,8 +27,8 @@ export async function POST(request: Request, { params }: Context) {
     if ('finish' in parsed.data && view.origin === 'agent') {
       return Response.json({ error: 'A person has to say what a real agent told the caller.' }, { status: 403 })
     }
-    await addWords(token, parsed.data.words)
-    if ('finish' in parsed.data) await finish(token, parsed.data.finish, 'sample')
+    if ('finish' in parsed.data) await finish(token, parsed.data.finish, 'sample', parsed.data.words)
+    else await addWords(token, parsed.data.words)
     return Response.json({ slug: view.slug })
   } catch (error) {
     if (error instanceof SessionError) return Response.json({ error: error.message }, { status: 409 })

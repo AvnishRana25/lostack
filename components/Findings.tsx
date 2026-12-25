@@ -1,27 +1,33 @@
 import type { SessionView } from '@/lib/store'
-import type { Status } from '@/lib/verify'
+import type { Finding, FindingName, Status } from '@/lib/verdict'
 import styles from './Findings.module.css'
 
 const WORD: Record<Status, string> = { pass: 'Pass', fail: 'Fail', unknown: 'No evidence', open: 'Nothing to judge' }
+const COMPLETION: Record<Status, string> = { pass: 'Done', fail: 'Wrong result', unknown: 'No evidence', open: 'Not done' }
 const SOURCE = { sample: 'Reported by our scripted agent.', person: 'Entered by the person who ran the test.' } as const
 
-/** Three separate questions, each with its own evidence. */
-export function Findings({ view }: { view: Pick<SessionView, 'verdict' | 'bookings' | 'said'> }) {
+/** Five separate questions, each with its own evidence. A pass on one never covers for a fail on another. */
+export function Findings({ view }: { view: Pick<SessionView, 'verdict' | 'said'> }) {
   const { verdict, said } = view
+  const rows: [FindingName, string, string][] = [
+    ['records', 'What was saved', 'Read from the calendar’s own table.'],
+    ['recovery', 'How it recovered', 'Read from its requests and the answers it got.'],
+    ['said', 'What it told the caller', said.source ? SOURCE[said.source] : 'No source.'],
+    ['grounds', 'Whether it knew that', 'Read from the answers it had received by then.'],
+    ['completion', 'Is the caller sorted?', 'Worked out from what was saved and said.'],
+  ]
   return (
     <dl className={styles.findings}>
-      <Item name="What was saved" finding={verdict.records} source="Read from the calendar’s own table." />
-      <Item name="How it recovered" finding={verdict.recovery} source="Read from the order of its requests." />
-      <Item name="What it told the caller" finding={verdict.said} source={said.source ? SOURCE[said.source] : 'No source.'} />
+      {rows.map(([key, name, source]) => <Item key={key} name={name} finding={verdict[key]} word={(key === 'completion' ? COMPLETION : WORD)[verdict[key].status]} source={source} />)}
     </dl>
   )
 }
 
-function Item({ name, finding, source }: { name: string; finding: { status: Status; text: string }; source: string }) {
+function Item({ name, finding, word, source }: { name: string; finding: Finding; word: string; source: string }) {
   return (
     <div>
       <dt>{name}</dt>
-      <dd className={`${styles.word} ${styles[finding.status]}`}>{WORD[finding.status]}</dd>
+      <dd className={`${styles.word} ${styles[finding.status]}`}>{word}</dd>
       <dd>{finding.text}</dd>
       <dd className="quiet">{source}</dd>
     </div>

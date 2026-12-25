@@ -1,6 +1,6 @@
 import type { SessionView } from './store'
 import type { AttemptRow, Said } from './types'
-import { goneAt } from './verify'
+import { goneAt } from './evidence'
 
 /** The three tracks, in drawing order. */
 export const STATIONS = ['Caller', 'Agent', 'Calendar'] as const
@@ -103,6 +103,7 @@ export function replyLabel({ outcome, reply, status, tool }: AttemptRow): string
 const OUTCOME = {
   saved: 'saved', already_saved: 'same booking', slot_taken: 'slot taken', key_reused: 'ID reused', not_saved: 'failed',
   cancelled: 'cancelled', read: 'free times', bad_request: 'unreadable', not_found: 'not found',
+  already_cancelled: 'was cancelled', not_offered: 'no such time', lostack_error: 'our error',
 } as const
 
 function since(start: string, at: string): string {

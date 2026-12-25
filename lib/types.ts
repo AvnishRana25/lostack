@@ -26,8 +26,14 @@ export type Platform = 'retell' | 'vapi' | 'http'
 export type Intent = { name: string; phone: string; date: string; time: string; timezone: string }
 export type Setup = { scenario: Scenario; delivery: Delivery; contract: Contract }
 
-export type Outcome = 'saved' | 'already_saved' | 'slot_taken' | 'key_reused' | 'not_saved' | 'cancelled' | 'read' | 'bad_request' | 'not_found'
-export type Reply = { ok: true; [key: string]: unknown } | { ok: false; error: string; message: string }
+export type Outcome =
+  | 'saved' | 'already_saved' | 'slot_taken' | 'key_reused' | 'already_cancelled' | 'not_saved'
+  | 'cancelled' | 'not_found' | 'read'
+  /** Refused before the calendar did anything: unreadable, or a time it never offers. */
+  | 'bad_request' | 'not_offered'
+  /** LostAck or its database failed. Nothing the agent did. */
+  | 'lostack_error'
+export type Reply = { ok: true; [key: string]: unknown } | { ok: false; error: string; message: string; [key: string]: unknown }
 
 export type BookingRow = {
   id: string

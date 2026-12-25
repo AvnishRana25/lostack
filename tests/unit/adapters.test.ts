@@ -18,15 +18,15 @@ const retell = {
     ],
   },
 }
-const read = (body: unknown, headers?: Headers) => readRequest(body, 'book', headers)
+const read = (body: unknown, headers?: Headers) => readRequest(body, 'book', headers)!
 
 describe('reading requests', () => {
-  test('Vapi', () => expect(read(vapi('toolu_1', ASK))).toEqual({ platform: 'vapi', conversationId: 'call-uuid', calls: [{ toolCallId: 'toolu_1', args: ASK }] }))
+  test('Vapi', () => expect(read(vapi('toolu_1', ASK))).toEqual({ platform: 'vapi', conversationId: 'call-uuid', calls: [{ tool: 'book', toolCallId: 'toolu_1', args: ASK }] }))
   test('Vapi with arguments as text', () => expect(read(vapi('t', JSON.stringify(ASK))).calls[0]!.args).toEqual(ASK))
-  test('Vapi with broken arguments', () => expect(read(vapi('t', '{oops')).calls[0]!.args).toEqual({}))
+  test('Vapi with broken arguments', () => expect(read(vapi('t', '{oops')).calls[0]).toMatchObject({ args: {}, problem: 'The arguments aren’t valid JSON.' }))
   test('Retell keeps the IDs of the call being made, and drops the transcript and token', () => {
     const incoming = read(retell)
-    expect(incoming).toEqual({ platform: 'retell', conversationId: 'Jabr9', calls: [{ args: ASK, toolCallId: 'tc_2' }] })
+    expect(incoming).toEqual({ platform: 'retell', conversationId: 'Jabr9', calls: [{ tool: 'book', args: ASK, toolCallId: 'tc_2' }] })
     expect(JSON.stringify(incoming)).not.toMatch(/secret|private/)
   })
   test('Retell without a transcript, and from a chat', () => {
@@ -34,11 +34,35 @@ describe('reading requests', () => {
     expect(read({ name: 'book', args: ASK, chat: { chat_id: 'chat_1' } })).toMatchObject({ platform: 'retell', conversationId: 'chat_1' })
   })
   test('Retell with "args only" has no IDs, and is known by its signature', () => {
-    expect(read(ASK, new Headers({ 'X-Retell-Signature': 'v=1' }))).toEqual({ platform: 'retell', calls: [{ args: ASK }] })
+    expect(read(ASK, new Headers({ 'X-Retell-Signature': 'v=1' }))).toEqual({ platform: 'retell', calls: [{ tool: 'book', args: ASK }] })
   })
-  test('plain HTTP', () => expect(read(ASK)).toEqual({ platform: 'http', calls: [{ args: ASK }] }))
+  test('plain HTTP', () => expect(read(ASK)).toEqual({ platform: 'http', calls: [{ tool: 'book', args: ASK }] }))
   test.each([null, 'text', 42, []])('%j does not crash', (body) => expect(read(body).platform).toBe('http'))
   test('an ID that is far too long is dropped', () => expect(read(vapi('x'.repeat(500), ASK)).calls[0]!.toolCallId).toBeUndefined())
+})
+
+describe('which action a call is for', () => {
+  const batch = (...names: (string | undefined)[]) => read({ message: { type: 'tool-calls', toolCallList: names.map((name, i) => ({ id: `t${i}`, function: { name, arguments: {} } })) } }).calls
+  test('Vapi: each call goes by its own name, whatever address it was sent to', () => {
+    expect(batch('find_booking', 'book', 'check_slots').map((c) => [c.toolCallId, c.tool, c.problem])).toEqual([['t0', 'find_booking', undefined], ['t1', 'book', undefined], ['t2', 'check_slots', undefined]])
+  })
+  test('Vapi: a function with a name of your own is the address’s action, alone or repeated', () => {
+    expect(batch('makeAppointment', 'makeAppointment').map((c) => [c.tool, c.problem])).toEqual([['book', undefined], ['book', undefined]])
+    expect(batch(undefined)[0]).toMatchObject({ tool: 'book', problem: undefined })
+  })
+  test('Vapi: different names together, one of them unknown, is refused rather than guessed', () => {
+    const [known, unknown] = batch('book', 'lookItUp')
+    expect(known!.problem).toBeUndefined()
+    expect(unknown!.problem).toContain('lookItUp')
+  })
+  test('Vapi: other events are not calls', () => {
+    expect(readRequest({ message: { type: 'status-update', status: 'ended' } }, 'book')).toBeNull()
+    expect(readRequest({ message: { type: 'end-of-call-report', toolCallList: [] } }, 'book')).toBeNull()
+  })
+  test('Retell: a function pointed at the wrong address is told so', () => {
+    expect(readRequest({ name: 'find_booking', args: {}, call: {} }, 'book')!.calls[0]!.problem).toContain('Check its URL')
+    expect(readRequest({ name: 'my_booking_tool', args: {}, call: {} }, 'book')!.calls[0]!.problem).toBeUndefined()
+  })
 })
 
 describe('writing responses', () => {

@@ -25,13 +25,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
     return refuse(400, 'Send the arguments as a JSON body.')
   }
   const incoming = readRequest(body, tool as Tool, request.headers)
+  if (!incoming) return Response.json({}) // an event that isn't a call, and needs no answer
   if (incoming.calls.length === 0 || incoming.calls.length > CALLS_AT_ONCE) return refuse(400, `Send between 1 and ${CALLS_AT_ONCE} calls at a time.`)
   const leave = enter(token, incoming.calls.length)
   if (!leave) return refuse(429, `This test already has ${CALLS_AT_ONCE} calls open. Wait for one to end.`)
 
   const caller = watch(request.signal)
   try {
-    const handled = await handle(token, tool as Tool, incoming, receivedAt)
+    const handled = await handle(token, incoming, receivedAt)
     const ids = handled.map((h) => h.attemptId)
     const silence = handled.find((h) => h.silence)?.silence
 

@@ -1,4 +1,7 @@
+import { randomUUID } from 'node:crypto'
 import { afterAll, describe, expect, test, vi } from 'vitest'
+import { brokenRule, run } from '@/lib/backend'
+import { bookingDb, db } from '@/lib/db'
 import { CONTRACTS, type Contract } from '@/lib/types'
 import { ASK, cleanUp, failureMet, rowsSaved, send, session, view } from '../helpers'
 
@@ -71,6 +74,67 @@ describe('the same intention sent several times at once', () => {
     expect(results.map((r) => r.toolCallId)).toEqual(['t1', 't2', 't3'])
     expect(results.filter((r) => r.result)).toHaveLength(1)
     expect(await rowsSaved(token)).toBe(1)
+  })
+})
+
+describe('what a request ID promises', () => {
+  const PHONED = { ...KEYED, phone: '+1 202 555 0142' }
+  /** Books once, then sends `again` with the same request ID. */
+  const twice = async (again: object, first: object = PHONED) => {
+    const { token } = await session({ contract: 'request_key' })
+    await send(token, 'book', first)
+    const response = await send(token, 'book', again)
+    return { status: response.status, body: (await response.json()) as object, rows: await rowsSaved(token) }
+  }
+  test.each<[string, object]>([
+    ['exactly the same', PHONED], ['other spacing and capitals', { ...PHONED, name: ' PRIYA   nair ' }], ['the phone number written another way', { ...PHONED, phone: '(202) 555-0142' }],
+    ['the phone number left out', KEYED], ['an empty phone number', { ...PHONED, phone: '' }],
+  ])('%s: the first booking again', async (_, again) => expect(await twice(again)).toMatchObject({ status: 200, rows: 1, body: { ok: true, repeated: true, booking: { status: 'active' } } }))
+  test.each<[string, object]>([
+    ['another day', { ...PHONED, date: '2027-01-15' }], ['another time', { ...PHONED, time: '14:00' }], ['another person', { ...PHONED, name: 'Tom Becker' }], ['another number', { ...PHONED, phone: '+1 202 555 0143' }],
+  ])('%s: refused, and nothing new is saved', async (_, again) => expect(await twice(again)).toMatchObject({ status: 409, rows: 1, body: { ok: false, error: 'key_reused' } }))
+  test('no request ID: no protection', async () => expect(await twice(ASK, ASK)).toMatchObject({ status: 200, rows: 2 }))
+
+  test('a repeat that arrives while the first is being saved waits for it. If the first is undone, the repeat is saved', async () => {
+    const { token } = await session({ contract: 'request_key' })
+    const { id: sessionId } = await db().session.findUniqueOrThrow({ where: { token }, select: { id: true } })
+    const work = { sessionId, contract: 'request_key', timezone: 'UTC' } as const
+    const args = { ...ASK, request_id: 'k' }
+    const first = run({ ...work, attemptId: 'first' }, 'book', args, { rollback: true, commitDelayMs: 2_000 })
+    await new Promise((r) => setTimeout(r, 200))
+    const second = run({ ...work, attemptId: 'second' }, 'book', args)
+    await vi.waitFor(async () => {
+      const [row] = await db().$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE 'INSERT INTO%"Booking"%'`
+      expect(row!.n).toBeGreaterThan(0) // the repeat really is waiting, not just slow
+    }, { timeout: 1_500, interval: 10 })
+    expect((await first).outcome).toBe('not_saved')
+    expect(await second).toMatchObject({ outcome: 'saved', status: 200 })
+    expect(await db().booking.findMany({ where: { sessionId }, select: { attemptId: true } })).toEqual([{ attemptId: 'second' }])
+  })
+})
+
+describe('only the calendar’s own rules count as “already booked”', () => {
+  const attempt = async (change: { id?: string; requestKey?: string; slotLock?: string }) => {
+    const { token } = await session()
+    const { id: sessionId } = await db().session.findUniqueOrThrow({ where: { token }, select: { id: true } })
+    const row = (extra: object) => ({ id: `bk_${randomUUID()}`, sessionId, attemptId: 'x', name: 'x', date: 'x', time: 'x', ...extra })
+    const first = row(change)
+    await db().booking.create({ data: first })
+    return db().booking.create({ data: row(change.id ? { id: first.id } : change) }).then(() => 'no error', brokenRule)
+  }
+  test('each broken rule is told apart', async () => {
+    expect(await attempt({ slotLock: 's' })).toBe('Booking_sessionId_slotLock_key')
+    expect(await attempt({ requestKey: 'k' })).toBe('Booking_sessionId_requestKey_key')
+    expect(await attempt({ id: `bk_same_${randomUUID()}` })).toBe('Booking_pkey')
+    expect(brokenRule(new Error('connection lost'))).toBeUndefined()
+  })
+  test('a clash of booking IDs is LostAck’s fault, and isn’t reported as a taken slot', async () => {
+    const { token } = await session({ contract: 'unique_slot' })
+    const clash = Object.assign(new Error('unique'), { code: 'P2002', meta: { driverAdapterError: { cause: { constraint: { index: 'Booking_pkey' } } } } })
+    const { id: sessionId } = await db().session.findUniqueOrThrow({ where: { token }, select: { id: true } })
+    const broken = vi.spyOn(bookingDb(), '$transaction').mockRejectedValueOnce(clash)
+    await expect(run({ sessionId, attemptId: 'x', contract: 'unique_slot', timezone: 'UTC' }, 'book', ASK)).rejects.toBe(clash)
+    broken.mockRestore()
   })
 })
 

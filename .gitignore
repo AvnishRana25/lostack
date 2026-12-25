@@ -20,3 +20,6 @@ docs/BUSINESS.md
 .impeccable/*
 !.impeccable/config.json
 lib/generated/
+
+# Full local evidence from live runs. Never publish.
+.private/

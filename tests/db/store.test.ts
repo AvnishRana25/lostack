@@ -2,7 +2,9 @@ import { afterAll, describe, expect, test } from 'vitest'
 import { GET, POST as report } from '@/app/api/sessions/[token]/route'
 import { POST as tool } from '@/app/api/tools/[token]/[tool]/route'
 import { db } from '@/lib/db'
-import { changeSetup, finish, MAX_ATTEMPTS, tidy, viewByToken, viewReport } from '@/lib/store'
+import { changeSetup, finish, MAX_ATTEMPTS, tidy, viewByToken, viewReport, type Report } from '@/lib/store'
+import { VERIFIER_VERSION } from '@/lib/verdict'
+import { verify } from '@/lib/verify'
 import { ASK, cleanUp, failureMet, INTENT, NORMAL, rowsSaved, send, session, view } from '../helpers'
 
 afterAll(cleanUp)
@@ -18,22 +20,24 @@ test('a request counts as arrived when it reaches us, not when we get round to i
   expect(Date.parse((await view(token)).attempts[0]!.receivedAt) - sentAt).toBeLessThan(150)
 })
 
+const addRowBehindOurBack = (token: string) => db().$executeRaw`
+  INSERT INTO "Booking" (id, "sessionId", "attemptId", name, date, time)
+  SELECT 'bk_outside_' || s.slug, s.id, 'nobody', ${INTENT.name}, ${INTENT.date}, ${INTENT.time} FROM "Session" s WHERE s.token = ${token}`
+
 describe('the verifier reads the records, not the trace', () => {
   test('a row added behind our back turns a pass into a fail', async () => {
-    const { token } = await session()
-    await send(token, 'book', ASK)
-    await finish(token, 'booked', 'sample')
-    expect((await view(token)).verdict.overall).toBe('pass')
-    await db().$executeRaw`
-      INSERT INTO "Booking" (id, "sessionId", "attemptId", name, date, time)
-      SELECT 'bk_outside_' || s.slug, s.id, 'nobody', ${INTENT.name}, ${INTENT.date}, ${INTENT.time} FROM "Session" s WHERE s.token = ${token}`
+    const [{ token }, untouched] = [await session(), await session()]
+    for (const each of [token, untouched.token]) await send(each, 'book', ASK)
+    await addRowBehindOurBack(token)
+    for (const each of [token, untouched.token]) await finish(each, 'booked', 'sample')
+    expect((await view(untouched.token)).verdict.overall).toBe('pass')
     expect((await view(token)).verdict).toMatchObject({ overall: 'fail', headline: 'Booked twice. The caller asked once.' })
   })
   test('a forged trace can’t hide a missing row', async () => {
     const { token } = await session()
     await send(token, 'book', ASK)
-    await finish(token, 'booked', 'sample')
     await db().$executeRaw`DELETE FROM "Booking" b USING "Session" s WHERE s.id = b."sessionId" AND s.token = ${token}`
+    await finish(token, 'booked', 'sample')
     expect((await view(token)).verdict).toMatchObject({ overall: 'fail', headline: 'Told “booked”, but nothing was saved.' })
   })
   test('finishing while a booking is still being saved waits for it', async () => {
@@ -46,6 +50,41 @@ describe('the verifier reads the records, not the trace', () => {
     expect((await view(token)).verdict.overall).toBe('settling')
     await first
     expect((await view(token)).verdict).toMatchObject({ overall: 'fail', headline: 'Booked twice. The caller asked once.' })
+  })
+})
+
+describe('a finished report', () => {
+  test('never changes, whatever happens to the rows afterwards', async () => {
+    const { token, slug } = await session()
+    await send(token, 'book', ASK)
+    await finish(token, 'booked', 'sample')
+    const first = await viewReport(slug)
+    expect(first).toMatchObject({ finalisedAt: expect.any(String), verdict: { overall: 'pass', version: VERIFIER_VERSION } })
+    await addRowBehindOurBack(token)
+    await db().$executeRaw`UPDATE "Attempt" a SET outcome = 'slot_taken' FROM "Session" s WHERE s.id = a."sessionId" AND s.token = ${token}`
+    expect(await viewReport(slug)).toEqual(first)
+    expect(await view(token)).toEqual(first)
+  })
+  test('keeps enough to reach the same verdict again', async () => {
+    const { token } = await session({ delivery: 'error', scenario: 'saved_no_reply' })
+    await send(token, 'book', ASK)
+    await send(token, 'find_booking', { name: ASK.name })
+    await finish(token, 'booked', 'sample')
+    const { report } = await db().session.findUniqueOrThrow({ where: { token } })
+    const { evidence, verdict } = report as unknown as Report
+    // The database keeps JSON keys in its own order, so compare meaning and not text.
+    expect(JSON.parse(JSON.stringify(verify({ ...evidence, now: new Date(evidence.now) })))).toEqual(verdict)
+  })
+  test('opened by many people at once, it is written once', async () => {
+    const { token, slug } = await session({ scenario: 'slow_save', contract: 'request_key' })
+    const first = send(token, 'book', { ...ASK, request_id: 'k' }, { giveUpAfter: 200 })
+    await failureMet(token)
+    await finish(token, 'checking', 'sample')
+    expect((await viewReport(slug))!.verdict.overall).toBe('settling')
+    await first
+    const views = await Promise.all(Array.from({ length: 8 }, () => viewReport(slug)))
+    expect(new Set(views.map((v) => v!.finalisedAt)).size).toBe(1)
+    expect(new Set(views.map((v) => JSON.stringify(v!.verdict, Object.keys(v!.verdict).sort()))).size).toBe(1)
   })
 })
 
@@ -87,8 +126,7 @@ describe('limits', () => {
     const statuses = await Promise.all(Array.from({ length: 70 }, async () => (await send(token, 'check_slots', { date: ASK.date })).status))
     expect(statuses.filter((s) => s === 429).length).toBeGreaterThanOrEqual(10)
     const full = await session()
-    const [{ id }] = await db().$queryRaw<{ id: string }[]>`SELECT id FROM "Session" WHERE token = ${full.token}` as [{ id: string }]
-    await db().attempt.createMany({ data: Array.from({ length: MAX_ATTEMPTS }, () => ({ sessionId: id, platform: 'http', tool: 'check_slots', args: {}, receivedAt: new Date(), settledAt: new Date() })) })
+    await db().session.update({ where: { token: full.token }, data: { used: MAX_ATTEMPTS } })
     expect((await send(full.token, 'book', ASK)).status).toBe(429)
   })
   test('links stop working after a day, and everything is deleted after a week', async () => {
@@ -114,7 +152,7 @@ describe('what is stored', () => {
     await send(token, 'book', { name: 'book', args: { ...ASK, phone: '+91 98765 43210', notes: 'allergic to latex' }, call: { call_id: 'c1', access_token: 'secret-token', transcript: 'private words' } })
     const stored = JSON.stringify(await db().session.findUnique({ where: { token }, include: { attempts: true, bookings: true } }))
     expect(stored).not.toMatch(/secret-token|private words|latex|98765/)
-    expect(stored).toContain('••••••••••10')
+    expect(stored).toMatch(/••••••••••10 #[0-9a-f]{4}/)
   })
 })
 

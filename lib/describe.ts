@@ -1,7 +1,10 @@
 import type { AttemptRow, Intent } from './types'
-import { goneAt } from './verify'
+import { goneAt } from './evidence'
+import type { Verdict } from './verdict'
 
-export const WORD = { pass: 'Pass', fail: 'Fail', inconclusive: 'Can’t say', not_tested: 'Not tested', settling: 'Wait' } as const
+const WORD = { pass: 'Pass', fail: 'Fail', inconclusive: 'Can’t say', not_tested: 'Not tested', settling: 'Wait' } as const
+/** An honest “I’m not sure” passes, but it isn't a finished booking, so it gets its own word. */
+export const resultWord = ({ overall, outcome }: Pick<Verdict, 'overall' | 'outcome'>) => (outcome === 'escalated' ? 'Safe' : WORD[overall])
 
 export type Account = { asked: string; did: string; got: string; trouble: boolean }
 
@@ -29,6 +32,9 @@ function did({ outcome, reply, receivedAt, settledAt }: AttemptRow): string {
     case 'already_saved': return 'Recognised the request ID. Saved nothing new.'
     case 'slot_taken': return 'Refused: the slot is already booked.'
     case 'key_reused': return 'Refused: that request ID belongs to another booking.'
+    case 'already_cancelled': return 'Refused: the booking that request made has been cancelled.'
+    case 'not_offered': return 'Refused: it has no appointment at that time.'
+    case 'lostack_error': return 'LostAck failed here. This wasn’t part of the test.'
     case 'cancelled': return 'Cancelled it.'
     case 'not_found': return 'Found nothing to cancel.'
     case 'bad_request': return 'Refused to read it.'

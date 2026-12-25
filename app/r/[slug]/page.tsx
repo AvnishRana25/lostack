@@ -8,7 +8,7 @@ import { Header } from '@/components/Header'
 import { Records } from '@/components/Records'
 import { Requests } from '@/components/Requests'
 import { StartTest } from '@/components/StartTest'
-import { slotText, WORD, zoneText } from '@/lib/describe'
+import { resultWord, slotText, zoneText } from '@/lib/describe'
 import { CONTRACT, DELIVERY, SCENARIO, TWIN } from '@/lib/scenarios'
 import { viewReport, type SessionView } from '@/lib/store'
 import styles from './page.module.css'
@@ -16,13 +16,14 @@ import { Settling } from './Settling'
 
 type Props = { params: Promise<{ slug: string }> }
 const PLATFORM = { vapi: 'Vapi’s request format', retell: 'Retell’s request format', http: 'plain web requests' } as const
-const OWNER = { agent: 'The agent has to change.', backend: 'The backend has to change.', platform: 'The platform’s settings have to change.' } as const
+const WHO = { agent: 'The agent', backend: 'The backend', platform: 'The platform’s settings', connection: 'The connection', lostack: 'LostAck' } as const
+const SURE = { seen: 'Seen in the records.', likely: 'Likely.', possible: 'Possible.' } as const
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   await connection()
   const report = await viewReport((await params).slug)
   if (!report) return { title: 'Report not found' }
-  return { title: `${WORD[report.verdict.overall]}: ${SCENARIO[report.setup.scenario].name}`, description: report.verdict.headline, robots: { index: false } }
+  return { title: `${resultWord(report.verdict)}: ${SCENARIO[report.setup.scenario].name}`, description: report.verdict.headline, robots: { index: false } }
 }
 
 export default async function ReportPage({ params }: Props) {
@@ -41,7 +42,7 @@ export default async function ReportPage({ params }: Props) {
         {verdict.overall === 'settling' && <Settling />}
         <div className={`wrap ${styles.top}`}>
           <div className={styles.verdict}>
-            <h1><span className={styles[verdict.overall]}>{WORD[verdict.overall]}.</span> {verdict.headline}</h1>
+            <h1><span className={styles[verdict.overall]}>{resultWord(verdict)}.</span> {verdict.headline}</h1>
             <p className={styles.reason}>{verdict.reason}</p>
           </div>
           <Copy text={`${base}/r/${slug}`} label="Copy report link" className="button plain" />
@@ -53,10 +54,13 @@ export default async function ReportPage({ params }: Props) {
         </section>
         <div className={`wrap ${styles.body}`}>
           <Findings view={report} />
-          {verdict.fix && (
+          {verdict.causes.length > 0 && (
             <section className={styles.fix}>
-              <h2>What to change</h2>
-              <p>{verdict.owner && <strong>{OWNER[verdict.owner]}</strong>} {verdict.fix}</p>
+              <h2>{verdict.fix ? 'What to change' : 'What may have happened'}</h2>
+              {verdict.fix && <p>{verdict.fix}</p>}
+              <dl className={styles.facts}>
+                {verdict.causes.map(({ who, sure, why }) => <div key={who}><dt>{WHO[who]}</dt><dd><strong>{SURE[sure]}</strong> {why}</dd></div>)}
+              </dl>
             </section>
           )}
           <section>
@@ -74,7 +78,8 @@ export default async function ReportPage({ params }: Props) {
               <div><dt>Backend</dt><dd>{CONTRACT[setup.contract].name}. {CONTRACT[setup.contract].does} If yours works differently, this result doesn’t carry over.</dd></div>
               <div><dt>The caller wanted</dt><dd>{slotText(intent)}, {zoneText(intent.timezone)}, for {intent.name}. Fixed before the test began.</dd></div>
               <div><dt>Agent</dt><dd>{agentText(report)}</dd></div>
-              <div><dt>One run</dt><dd>AI agents vary. A pass means it handled this once, so run it several times.</dd></div>
+              <div><dt>A good agent would</dt><dd>{verdict.expected}</dd></div>
+              <div><dt>Limits</dt><dd>{verdict.limits.join(' ')}</dd></div>
             </dl>
             <details className={styles.raw}>
               <summary>Raw evidence for engineers</summary>
