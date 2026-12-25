@@ -71,11 +71,13 @@ export function Scene({ runs, recordedOn }: { runs: SceneRuns; recordedOn: strin
       try {
         const { createStage } = await import('./stage')
         if (gone) return
-        stage.current = createStage(surface, {
+        const made = await createStage(surface, {
           still,
           onPlace: (name, x, y) => { box.style.setProperty(`--${name}-x`, `${(x * 100).toFixed(2)}%`); box.style.setProperty(`--${name}-y`, `${(y * 100).toFixed(2)}%`) },
           onLost: () => { stage.current = null; setReady(false) },
         })
+        if (gone) return made.dispose()
+        stage.current = made
         setReady(true)
       } catch {
         // No WebGL, or it couldn't load. The drawing underneath tells the same story.

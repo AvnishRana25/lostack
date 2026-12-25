@@ -3,7 +3,8 @@
 .opening { display: grid; grid-template-columns: minmax(0, 7fr) minmax(20rem, 4fr); gap: 1.5rem 4rem; align-items: end; width: 100%; padding-top: clamp(1.75rem, 5vh, 3.75rem); }
 .opening h1 span { display: block; animation: arrive 0.9s var(--ease) both; }
 .opening h1 span + span { animation-delay: 0.12s; }
-@keyframes arrive { from { opacity: 0; translate: 0 0.35em; } }
+/* Never from invisible: the headline counts as painted from the first frame. */
+@keyframes arrive { from { opacity: 0.3; translate: 0 0.3em; } }
 .offer { display: grid; gap: 1.1rem; }
 .offer > p:first-child { color: var(--muted); font-size: 1.125rem; line-height: 1.5; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }

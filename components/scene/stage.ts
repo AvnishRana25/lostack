@@ -1,6 +1,6 @@
 import {
   AmbientLight, BoxGeometry, BufferAttribute, BufferGeometry, Color, DirectionalLight, EdgesGeometry, Group, IcosahedronGeometry, InstancedMesh, LineBasicMaterial, LineSegments,
-  Mesh, MeshStandardMaterial, Object3D, PerspectiveCamera, Points, PointsMaterial, Scene, ShaderMaterial, Vector3, WebGLRenderer,
+  Mesh, MeshLambertMaterial, Object3D, PerspectiveCamera, Points, PointsMaterial, Scene, ShaderMaterial, Vector3, WebGLRenderer,
 } from 'three'
 import { CORE_FRAGMENT, CORE_VERTEX, FIELD_FRAGMENT, FIELD_VERTEX, FLOCK_FRAGMENT, FLOCK_VERTEX } from './shaders'
 
@@ -54,7 +54,11 @@ const cloud = (positions: Float32Array, salt: number) => {
 const ease = (t: number) => (t >= 1 ? 1 : 1 - 2 ** (-10 * t))
 const glide = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2)
 
-export function createStage(canvas: HTMLCanvasElement, { still, onPlace, onLost }: Options): Stage {
+/** Lets the page answer a tap or a scroll before the next piece of work. */
+const breathe = () => new Promise((done) => setTimeout(done, 0))
+
+export async function createStage(canvas: HTMLCanvasElement, { still, onPlace, onLost }: Options): Promise<Stage> {
+  const small = canvas.clientWidth < 600
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: devicePixelRatio < 2, powerPreference: 'high-performance' })
   renderer.setClearColor(0, 0)
   const scene = new Scene()
@@ -71,17 +75,19 @@ export function createStage(canvas: HTMLCanvasElement, { still, onPlace, onLost 
   scene.add(key)
 
   // The field
-  const spots = scatter(900 * 3, 7).map((v, i) => (i % 3 === 0 ? (v - 0.5) * 26 : i % 3 === 1 ? (v - 0.5) * 15 : -v * 7 - 0.5))
+  const spots = scatter((small ? 420 : 900) * 3, 7).map((v, i) => (i % 3 === 0 ? (v - 0.5) * 26 : i % 3 === 1 ? (v - 0.5) * 15 : -v * 7 - 0.5))
   scene.add(new Points(keep(cloud(spots, 11)), glow(FIELD_VERTEX, FIELD_FRAGMENT, { uColor: { value: new Color(C.dust) } })))
+
+  await breathe()
 
   // The caller: a voice
   const caller = new Group()
-  const bars = new InstancedMesh(keep(new BoxGeometry(0.085, 1, 0.085)), keep(new MeshStandardMaterial({ color: C.paper, roughness: 0.6 })), BARS)
+  const bars = new InstancedMesh(keep(new BoxGeometry(0.085, 1, 0.085)), keep(new MeshLambertMaterial({ color: C.paper })), BARS)
   caller.add(bars)
 
   // The agent: two bodies, one inside the other
   const agent = new Group()
-  const sphere = keep(new IcosahedronGeometry(1, 20))
+  const sphere = keep(new IcosahedronGeometry(1, small ? 11 : 20))
   const doubt = { value: 0 }
   const body = (scale: number, phase: number, opacity: number) => {
     const mesh = new Mesh(sphere, glow(CORE_VERTEX, CORE_FRAGMENT, {
@@ -93,10 +99,12 @@ export function createStage(canvas: HTMLCanvasElement, { still, onPlace, onLost 
   const [inner, outer] = [body(0.56, 5, 0.9), body(1.2, 0, 0.82)]
   agent.add(inner, outer)
 
+  await breathe()
+
   // The database: layers, and a drawer for every row that is saved
   const database = new Group()
   const slab = keep(new BoxGeometry(2.5, 0.2, 1.55))
-  const slabMaterial = keep(new MeshStandardMaterial({ color: C.slab, roughness: 0.72, metalness: 0.08 }))
+  const slabMaterial = keep(new MeshLambertMaterial({ color: C.slab }))
   const edges = keep(new EdgesGeometry(slab))
   const edgeMaterial = keep(new LineBasicMaterial({ color: C.slabEdge }))
   for (let i = 0; i < LAYERS; i++) {
@@ -108,7 +116,7 @@ export function createStage(canvas: HTMLCanvasElement, { still, onPlace, onLost 
   database.rotation.set(0.42, -0.62, 0)
   const drawerShape = keep(new BoxGeometry(2.3, 0.15, 1.4))
   const makeDrawer = (layer: number): Drawer => {
-    const material = keep(new MeshStandardMaterial({ color: C.signal, roughness: 0.5, emissive: C.signal, emissiveIntensity: 0.12 }))
+    const material = keep(new MeshLambertMaterial({ color: C.signal, emissive: C.signal, emissiveIntensity: 0.12 }))
     const drawer = new Mesh(drawerShape, material)
     drawer.position.set(0, (layer - (LAYERS - 1) / 2) * 0.31, 0)
     drawer.visible = false
@@ -130,7 +138,7 @@ export function createStage(canvas: HTMLCanvasElement, { still, onPlace, onLost 
       uA: { value: new Vector3() }, uB: { value: new Vector3() }, uC: { value: new Vector3() }, uColor: { value: new Color() }, uDust: { value: new Color(C.dust) },
       uHead: { value: 0 }, uTail: { value: 0.5 }, uBreak: { value: 0 }, uSize: { value: 1 },
     }
-    const points = new Points(keep(cloud(new Float32Array(FLOCK * 3), salt)), glow(FLOCK_VERTEX, FLOCK_FRAGMENT, uniforms))
+    const points = new Points(keep(cloud(new Float32Array((small ? FLOCK / 2 : FLOCK) * 3), salt)), glow(FLOCK_VERTEX, FLOCK_FRAGMENT, uniforms))
     points.frustumCulled = false
     points.visible = false
     scene.add(points)
@@ -209,9 +217,17 @@ export function createStage(canvas: HTMLCanvasElement, { still, onPlace, onLost 
     }
     bars.instanceMatrix.needsUpdate = true
   }
-  const anchor = (name: Anchor, x: number, y: number) => {
-    spot.set(x, y, 0).project(camera)
-    onPlace(name, (spot.x + 1) / 2, (1 - spot.y) / 2)
+  const placed: Record<Anchor, { x: number; y: number }> = { caller: { x: 9, y: 9 }, agent: { x: 9, y: 9 }, database: { x: 9, y: 9 }, way: { x: 9, y: 9 } }
+  /** Only says so when a label would really move, because every change makes the page lay itself out. */
+  const anchor = (name: Anchor, atX: number, atY: number) => {
+    spot.set(atX, atY, 0).project(camera)
+    const x = (spot.x + 1) / 2
+    const y = (1 - spot.y) / 2
+    const old = placed[name]
+    if (Math.abs(x - old.x) < 0.0006 && Math.abs(y - old.y) < 0.0006) return
+    old.x = x
+    old.y = y
+    onPlace(name, x, y)
   }
   let layout: Layout = WIDE
   const draw = () => {
@@ -278,6 +294,9 @@ export function createStage(canvas: HTMLCanvasElement, { still, onPlace, onLost 
   const sizer = new ResizeObserver(resize)
   const hidden = () => (document.hidden ? stop() : start())
   const contextLost = (event: Event) => { event.preventDefault(); stop(); stopAll(); onLost() }
+  // The graphics card prepares its programs in the background. Drawing first would make the page wait for them.
+  await breathe()
+  await renderer.compileAsync(scene, camera)
   watcher.observe(canvas)
   sizer.observe(canvas)
   document.addEventListener('visibilitychange', hidden)
@@ -306,7 +325,7 @@ export function createStage(canvas: HTMLCanvasElement, { still, onPlace, onLost 
   }
 }
 
-type Drawer = { drawer: Mesh; material: MeshStandardMaterial }
+type Drawer = { drawer: Mesh; material: MeshLambertMaterial }
 type Way = { a: Vector3; b: Vector3; c: Vector3 }
 const way = (): Way => ({ a: new Vector3(), b: new Vector3(), c: new Vector3() })
 const bezier = ({ a, b, c }: Way, t: number, into: Vector3) => into.set(0, 0, 0).addScaledVector(a, (1 - t) ** 2).addScaledVector(b, 2 * (1 - t) * t).addScaledVector(c, t * t)
