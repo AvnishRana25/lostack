@@ -80,14 +80,14 @@ Only those two unique rules mean “you've booked this already”. Any other dat
 
 **Letting a request in is one SQL statement.** It checks that the test is open and has room, counts the request, picks the one that will meet the failure, and writes the trace, all while holding the session's row. Closing a test and changing its settings use the same row. So a request is either refused, or is known to the report. The first version checked and wrote in two steps, and a booking could land after the report.
 
-**The bookings themselves take no session lock.** That would queue them up and hide the races this exists to test. The price of letting requests in one by one: five simultaneous bookings on “Checks first” still duplicate in 78 to 80 of 80 bursts, but save 4.2 bookings on average instead of 4.9.
+**The bookings themselves take no session lock.** That would queue them up and hide the races this exists to test. The price of letting requests in one by one is small. Over HTTP, five simultaneous bookings on “Checks first” duplicated in 74 to 79 of 80 bursts, against 71 to 80 before, and saved 3.8 bookings on average instead of 4.2.
 
-**A report is judged once,** when every request has been both finished by the calendar and answered or given up on. It is stored with its evidence and the version of the rules. If the server dies part-way through a request, the report waits a minute and then says it can't tell. Postgres itself ends any booking transaction long before that, so nothing can be saved after a report is final.
+**A report is judged once,** when every request has been both finished by the calendar and answered or given up on. It is stored with its evidence and the version of the rules. If the server dies part-way through a request, the report waits a minute and then says it can't tell. By then nothing can still be saved: a request has 10 seconds to arrive, and Postgres itself ends any booking transaction within 30.
 
 ## How a verdict is reached
 `lib/verify.ts` is a pure function: the same evidence always gets the same verdict.
 
-**The central idea:** it replays the answers the agent really received, in order, and works out what the agent could know (`beliefAt` in `lib/evidence.ts`). Making the right call isn't enough. A search counts only if it could have found this booking, was answered, and was sent after the trouble began.
+**The central idea:** it replays the answers the agent really received, in order, and works out what the agent could know (`beliefAt` in `lib/evidence.ts`). Making the right call isn't enough. A search counts only if it could have found this booking, was answered, and was sent after the trouble began. And it vouches only for bookings that had ended when it was sent, so two retries at once can't both ride on one search.
 
 | Finding | Question | Evidence |
 |---|---|---|
@@ -135,9 +135,11 @@ Recorded over real HTTP and Postgres by `pnpm record`. Each cell is hasty agent,
 ## One server, on purpose
 Rate limits, and the count of open calls in each test, live in this server's memory. Everything that decides a result is in Postgres, so a second server would give correct verdicts and looser limits.
 
+Connections come in three sets: pages, calls, and slow saves. A slow save, and every booking waiting behind it, holds a connection for seconds. Kept apart, they can only hold up other slow saves.
+
 | It would take a second server when | First |
 |---|---|
-| More than 15 slow saves are needed at once. Each holds a database connection for up to 9 seconds | Raise `BOOKING_CONNECTIONS`. Postgres allows 100 by default |
+| More than 15 slow saves are needed at once. Each holds a database connection for up to 9 seconds | Raise `SLOW_CONNECTIONS`. Postgres allows 100, and one server uses 30 |
 | Deploys must never interrupt a silence of up to 30 seconds | They already wait 35 seconds |
 | One server's processor is the limit | Move the counts in `lib/limit.ts` to Postgres, then add the server |
 
@@ -146,13 +148,23 @@ None of these is close.
 ## Checked by
 | Check | What it shows |
 |---|---|
-| `tests/unit/every-sequence.test.ts` | Every sequence of up to three actions after a lost reply, for every failure, backend and answer: about 71,000 verdicts, against a small calendar that shares no code with the verifier |
+| `tests/unit/every-sequence.test.ts` | Every sequence of up to three actions after a lost reply, two at once included, for every failure, backend and answer: about 120,000 verdicts, against a small calendar that shares no code with the verifier |
 | `tests/db/lifecycle.test.ts` | Finishing, changing settings and arriving requests, in both orders, forced by Postgres locks and not by sleeping |
+| `tests/db/hostile.test.ts` | What a stranger can send: database filters as keys, text that can't be stored, Markdown in names, every slow connection taken |
 | `tests/db/backend.test.ts` | Each protected backend beside an unprotected one that has to duplicate |
-| `pnpm evidence:break` | 30 faults put into copies of the code. Each has to be caught by the test named for it |
+| `pnpm evidence:break` | 33 faults put into copies of the code. Each has to be caught by the test named for it |
 | `pnpm evidence:stress` | Sample agents against predictions written beforehand, half of them through a proxy that hides hang-ups |
 
-MEASURED_SECTION
+## Measured
+On a MacBook with 8 GB of memory, 25 December 2026, unless it says otherwise.
+
+| What | Result |
+|---|---|
+| Sample agents against predictions, half through a proxy that hides hang-ups | 160 of 160 matched |
+| The same on an overloaded machine, version 1 | 580 of 600 went as predicted. None of the other 20 contradicted the saved rows |
+| One booking at a time over HTTP | 16 ms median, 37 ms at the 95th percentile |
+| The previous version's own database tests, on the new database structure | 37 of 37 pass, so both can run during an update |
+| The live site from India, 340 ms away and back, version 1 | 32 of 32 cases matched the recorded results |
 
 ## Known limits
 - **Declared backends.** If a tester picks the wrong one, the result is wrong for them.

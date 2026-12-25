@@ -37,8 +37,25 @@ An outside review of commit `43abe3e` found that LostAck could pass agents that 
 | Vapi sending `book` and `find_booking` together | Both read as `book` | Each handled as itself |
 
 ## What it cost
-- Requests enter a test one by one, for a couple of milliseconds each. Five simultaneous bookings still duplicate just as often on an unprotected backend, but save 4.2 on average instead of 4.9.
+- Requests enter a test one by one, for a couple of milliseconds each. Over HTTP, five simultaneous bookings still duplicate in 74 to 79 of 80 bursts (71 to 80 before), and save 3.8 on average instead of 4.2.
 - All 40 recorded Retell chats were judged again. None changed. All 32 results from the sample agents are the same too, because neither ever relied on the faults.
 - Two older tests changed what they expect. They altered rows *after* a test was finished and expected the verdict to follow. Reports are now final, so they alter rows before finishing, and a new test checks that nothing changes afterwards.
 
-SECOND_REVIEW_SECTION
+## The fixes were reviewed too
+Two independent reviews of the new code found more. All of it was in code written that day, and none of the serious ones had reached the live site, except where it says so.
+
+| Found | What could happen | Now |
+|---|---|---|
+| **A database filter was accepted as an owner's key** | Any visitor could have deleted, exposed or changed everybody's tests. The live version had a milder form: a stranger could change the settings of tests that hadn't started, and guess one's secret letter by letter | Anything but a plain key stops at one place in `lib/store.ts` |
+| **One empty search excused any number of retries** | Two bookings sent at once after a search passed, and a duplicate was blamed on the backend | A search vouches only for bookings that had ended when it was sent |
+| “Has not been booked” was read as “booked” | The command could reach a wrong verdict by itself. The site was not affected, because a person says there what the agent said | Read sentence by sentence. Anything unclear is left to a person |
+| Continuing after a crash ruined the results file | Paid results could be lost | The half-written line is removed first |
+| Two tests could hold every booking connection | Everybody else's bookings failed for 9 seconds at a time | Slow saves have their own connections |
+| A request that took a minute to arrive could be saved after its report was final | A final report could be wrong | A request has 10 seconds to arrive |
+| An agent with a short timeout, behind a proxy that hides hang-ups, could fail for being quick | A good agent failed | The command passes on the real timeout. Where the moment can only be guessed, the run isn't judged |
+| An agent that was shown the booking and still said no | The backend got the blame | The agent does |
+| Smaller ones | A function's name in a shared report, Markdown from an agent in a download, control characters that lost a call, comparing runs made under different conditions | Fixed, each with a test |
+
+**Why the exhaustive test had missed the second one:** it only played one action after another. It now also plays two bookings at once, and retries that go unanswered.
+
+**Not changed:** 20 different connections, each starting 100 tests, could still use up the 2,000 that everyone together may start in a day.

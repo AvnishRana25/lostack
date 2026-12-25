@@ -89,9 +89,12 @@ Never set `RETELL_API_KEY` or `LOSTACK_NO_LIMITS` on the server.
 ## Limits
 | Limit | Amount |
 |---|---|
-| Tests started by one connection | 40 a minute, 500 a day |
+| Tests started by one connection | 40 a minute, 100 a day |
 | Tests started by everyone | 2,000 a day |
-| Calls in one test | 60 in total, 10 open at once |
-| Slow saves at the same time, everyone together | 15 |
+| Calls in one test | 60 in total, 6 open at once |
+| Slow saves at the same time, everyone together | 15. They have their own connections, so nothing else waits for them |
+| Looking at pages and reports, one connection | 1,500 a minute |
+| Time for a request to arrive | 10 seconds |
+| Database connections | 30, or 60 while an update replaces the old server. Postgres allows 100 |
 
 **Run one server only.** The counts are kept in memory, so two servers would each allow the full amount. Verdicts would still be right. [When a second one would be needed](ARCHITECTURE.md#one-server-on-purpose).

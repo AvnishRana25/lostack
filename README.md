@@ -106,7 +106,7 @@ It needs `RETELL_API_KEY` and `PUBLIC_URL` in `.env`. Retell charges about 7 cen
 ```bash
 pnpm check           # types, unit and database tests with coverage, production build
 pnpm test:e2e        # browser tests on desktop and phone, with accessibility
-pnpm evidence:break  # puts 30 faults into copies of the code, and names the test that has to catch each
+pnpm evidence:break  # puts 33 faults into copies of the code, and names the test that has to catch each
 ```
 
 An outside review found that an earlier version passed agents it should have failed, while all 135 tests were green. [What was wrong, and what changed](docs/REVIEW.md).
