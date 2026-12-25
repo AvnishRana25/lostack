@@ -1,19 +1,21 @@
 import { vi } from 'vitest'
 import { POST } from '@/app/api/tools/[token]/[tool]/route'
 import { bookingDb, db } from '@/lib/db'
-import { createSession, viewByToken } from '@/lib/store'
+import * as store from '@/lib/store'
 import type { Intent, Origin, Setup, Tool } from '@/lib/types'
 
 export const INTENT: Intent = { name: 'Priya Nair', phone: '+1 202 555 0142', date: '2027-01-14', time: '10:00', timezone: 'Asia/Kolkata' }
 export const ASK = { date: INTENT.date, time: INTENT.time, name: INTENT.name }
 export const NORMAL: Setup = { scenario: 'none', delivery: 'timeout', contract: 'no_protection' }
 
-const made: string[] = []
+/** Every test made here, and the owner's key for each. */
+const keys = new Map<string, string>()
+const keyOf = (token: string) => keys.get(token) ?? token
 
 /** Sample timings by default, so a slow save takes 2.25 s rather than 9. */
 export async function session(setup: Partial<Setup> = {}, origin: Origin = 'sample_hasty', intent: Intent = INTENT) {
-  const created = await createSession({ ...NORMAL, ...setup }, intent, origin)
-  made.push(created.token)
+  const created = await store.createSession({ ...NORMAL, ...setup }, intent, origin)
+  keys.set(created.token, created.key)
   return created
 }
 
@@ -35,7 +37,9 @@ export const failureMet = (token: string) =>
     if (!faultedBy) throw new Error('No request has met the failure yet.')
   }, { timeout: 5_000, interval: 20 })
 
-export const view = async (token: string) => (await viewByToken(token))!
+export const view = async (token: string) => (await store.viewByKey(keyOf(token)))!
+export const finish = (token: string, ...rest: [Parameters<typeof store.finish>[1], Parameters<typeof store.finish>[2], string?]) => store.finish(keyOf(token), ...rest)
+export const changeSetup = (token: string, setup: Setup) => store.changeSetup(keyOf(token), setup)
 
 /** Counts rows with plain SQL, so a test never relies on the code it is testing. */
 export async function rowsSaved(token: string): Promise<number> {
@@ -45,6 +49,6 @@ export async function rowsSaved(token: string): Promise<number> {
 }
 
 export async function cleanUp() {
-  await db().session.deleteMany({ where: { token: { in: made } } })
+  await db().session.deleteMany({ where: { token: { in: [...keys.keys()] } } })
   await Promise.all([db().$disconnect(), bookingDb().$disconnect()])
 }

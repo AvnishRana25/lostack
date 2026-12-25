@@ -9,7 +9,7 @@ import { INTENT } from '../helpers'
 const T0 = Date.parse('2027-01-12T09:00:00.000Z')
 const ms = (n: number) => new Date(T0 + n).toISOString()
 const book = (id: string, change: Partial<AttemptRow>): AttemptRow => ({
-  id, tool: 'book', platform: 'http', toolCallId: null, conversationId: null, args: { date: INTENT.date, time: '10:00', name: 'Priya Nair' },
+  id, tool: 'book', platform: 'http', toolCallId: null, conversationId: null, authenticated: false, args: { date: INTENT.date, time: '10:00', name: 'Priya Nair' },
   receivedAt: ms(0), settledAt: ms(5), outcome: 'saved', reply: { ok: true }, status: 200, bookingId: id, answeredAt: null, abandonedAt: null, movedOnAt: null, faulted: false, ...change,
 })
 const row = (id: string, change: Partial<BookingRow> = {}): BookingRow => ({ id, attemptId: id, name: 'Priya Nair', phone: null, date: INTENT.date, time: '10:00', insertedAt: ms(1), cancelledAt: null, ...change })
@@ -83,5 +83,8 @@ group('starting a test', () => {
     expect(tool!.schema).toContain('request_id')
     expect(JSON.stringify(toolSchema('book', 'checks_first'))).not.toContain('request_id')
     expect(curlExample('https://example.test', 'tok', INTENT)).toContain('-m 5')
+    // Every line but the last ends in exactly one backslash, or pasting it breaks.
+    for (const line of curlExample('https://example.test', 'tok', INTENT, 'secret').split('\n').slice(0, -1)) expect(line).toMatch(/[^\\]\\$/)
+    expect(JSON.parse(setupTools('https://example.test', 'tok', 'no_protection', 'secret')[0]!.vapi).server.headers).toEqual({ 'X-LostAck-Key': 'secret' })
   })
 })

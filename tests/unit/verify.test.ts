@@ -14,7 +14,7 @@ const row = (id: string, change: Partial<BookingRow> = {}): BookingRow => ({
 /** What an agent reads back when a booking is in the answer. */
 const shown = { id: 'bk_1', status: 'active', ...ASK }
 const call = (id: string, tool: AttemptRow['tool'], from: number, to: number, change: Partial<AttemptRow> = {}): AttemptRow => ({
-  id, tool, platform: 'http', toolCallId: null, conversationId: null, args: tool === 'book' ? ASK : {}, receivedAt: at(from), settledAt: at(to), outcome: 'saved',
+  id, tool, platform: 'http', toolCallId: null, conversationId: null, authenticated: false, args: tool === 'book' ? ASK : {}, receivedAt: at(from), settledAt: at(to), outcome: 'saved',
   reply: { ok: true, booking: shown }, status: 200, bookingId: null, answeredAt: at(to), abandonedAt: null, movedOnAt: null, faulted: false, ...change,
 })
 /** The first booking: saved at once, but the agent gave up at second 5. */

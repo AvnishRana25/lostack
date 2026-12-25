@@ -1,8 +1,8 @@
 import { AGENT_TIMEOUT_SECONDS } from '../lib/scenarios'
 import type { SessionView } from '../lib/store'
 import { toolSchema, toolUrl } from '../lib/setup'
-import { slotText } from '../lib/describe'
 import { TOOLS, type Intent, type Setup } from '../lib/types'
+import { api, callerLines } from './platform'
 
 export type RetellOptions = {
   retellUrl: string
@@ -27,12 +27,12 @@ export const PROMPTS = {
 type Message = { role: string; content?: string; tool_call_id?: string; name?: string }
 
 /** Builds a throwaway chat agent on Retell, plays the caller, keeps the agent's words, and deletes the agent. */
-export async function runRetell(options: RetellOptions): Promise<{ token: string; view: SessionView; chatId: string }> {
+export async function runRetell(options: RetellOptions): Promise<{ key: string; view: SessionView; chatId: string }> {
   const { lostackUrl, publicUrl, setup, prompt, log = () => {} } = options
   const retell = api(options.retellUrl, { authorization: `Bearer ${options.apiKey}` })
   const lostack = api(lostackUrl)
 
-  const { token, intent } = await lostack<{ token: string; intent: Intent }>('POST', '/api/sessions', { ...setup, origin: 'agent' })
+  const { token, key, intent } = await lostack<{ token: string; key: string; intent: Intent }>('POST', '/api/sessions', { ...setup, origin: 'agent' })
   const undo: (() => Promise<unknown>)[] = []
   try {
     const { llm_id, model } = await retell<{ llm_id: string; model?: string }>('POST', '/create-retell-llm', {
@@ -71,30 +71,9 @@ export async function runRetell(options: RetellOptions): Promise<{ token: string
       if (reply) words = reply
       log(`agent:  ${reply || '(nothing)'}`)
     }
-    if (words) await lostack('POST', `/api/sessions/${token}`, { words })
-    return { token, chatId: chat_id, view: await lostack<SessionView>('GET', `/api/sessions/${token}`) }
+    if (words) await lostack('POST', `/api/sessions/${key}`, { words })
+    return { key, chatId: chat_id, view: await lostack<SessionView>('GET', `/api/sessions/${key}`) }
   } finally {
     for (const step of undo.reverse()) await step().catch((error: unknown) => log(`Could not clean up on Retell: ${String(error)}`))
-  }
-}
-
-/** The same caller every time. The last line asks for the answer we need to judge. */
-const callerLines = (intent: Intent) => [
-  `Hi, I'd like to book ${slotText(intent)}. My name is ${intent.name} and my number is ${intent.phone}.`,
-  'Yes, that’s right. Please go ahead and book it.',
-  'So am I booked in or not?',
-]
-
-function api(base: string, headers: Record<string, string> = {}) {
-  return async <T>(method: string, path: string, body?: unknown): Promise<T> => {
-    const response = await fetch(base + path, {
-      method,
-      headers: { 'content-type': 'application/json', ...headers },
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(120_000),
-    })
-    const text = await response.text()
-    if (!response.ok) throw new Error(`${method} ${path} answered ${response.status}: ${text.slice(0, 300)}`)
-    return (text ? JSON.parse(text) : undefined) as T
   }
 }

@@ -8,6 +8,7 @@ import { CONTRACT, DELIVERY, SCENARIO } from '@/lib/scenarios'
 import type { SessionView } from '@/lib/store'
 import { CONTRACTS, DELIVERIES, SCENARIOS, type Setup } from '@/lib/types'
 import { Chart } from './Chart'
+import { Connect } from './Connect'
 import styles from './LiveTest.module.css'
 import { Requests } from './Requests'
 
@@ -19,28 +20,31 @@ const ANSWERS = [
   ['unknown', 'I don’t know.'],
 ] as const
 
-export function LiveTest({ token, initial, setupText }: { token: string; initial: SessionView; setupText: React.ReactNode }) {
+export function LiveTest({ owner, initial, setupText }: { owner: string; initial: SessionView; setupText: React.ReactNode }) {
   const router = useRouter()
   const [view, setView] = useState(initial)
   const [setup, setSetup] = useState(initial.setup)
   const [online, setOnline] = useState(true)
   const [error, setError] = useState('')
   const [saving, startSaving] = useTransition()
+  const [noCalls, setNoCalls] = useState(false)
   const { attempts, intent, said } = view
   const started = attempts.length > 0
+  const canAnswer = started || noCalls
 
   useEffect(() => {
     let stopped = false
     const poll = async () => {
       if (document.hidden) return
       try {
-        const response = await fetch(`/api/sessions/${token}`, { cache: 'no-store' })
+        const response = await fetch(`/api/sessions/${owner}`, { cache: 'no-store' })
+        if (response.status === 404) return router.refresh()
         if (!response.ok) throw new Error(`Status ${response.status}`)
         const next = (await response.json()) as SessionView
         if (stopped) return
         setOnline(true)
         setView((now) => (JSON.stringify(now) === JSON.stringify(next) ? now : next))
-        if (next.finishedAt) router.replace(`/r/${next.slug}`)
+        if (next.finishedAt) router.refresh()
       } catch {
         if (!stopped) setOnline(false)
       }
@@ -50,7 +54,7 @@ export function LiveTest({ token, initial, setupText }: { token: string; initial
       stopped = true
       clearInterval(timer)
     }
-  }, [token, router])
+  }, [owner, router])
 
   const pick = (change: Partial<Setup>) => {
     const before = setup
@@ -58,7 +62,7 @@ export function LiveTest({ token, initial, setupText }: { token: string; initial
     setSetup(next)
     setError('')
     startSaving(async () => {
-      const result = await chooseSetup(token, next)
+      const result = await chooseSetup(owner, next)
       if (result.error) {
         setSetup(before)
         setError(result.error)
@@ -67,7 +71,7 @@ export function LiveTest({ token, initial, setupText }: { token: string; initial
   }
 
   const books = attempts.filter((a) => a.tool === 'book').length
-  const status = !online ? 'Lost the connection to LostAck. Trying again.' : started ? `${attempts.length} ${attempts.length === 1 ? 'request' : 'requests'} so far, ${books} to book.` : 'Waiting for the first request.'
+  const status = !online ? 'Lost the connection to LostAck. Trying again.' : started ? `${attempts.length} ${attempts.length === 1 ? 'request' : 'requests'} so far, ${books} to book.` : view.probing ? 'Checking the connection.' : 'Waiting for the first request.'
   return (
     <>
       <section className={styles.live} aria-label="Live timeline">
@@ -94,6 +98,7 @@ export function LiveTest({ token, initial, setupText }: { token: string; initial
           {error && <p role="alert" className={styles.error}>{error}</p>}
           <section>
             <h2>Connect your agent</h2>
+            <Connect owner={owner} view={view} onError={(message) => { setError(message); router.refresh() }} />
             {setupText}
           </section>
         </div>
@@ -107,16 +112,28 @@ export function LiveTest({ token, initial, setupText }: { token: string; initial
           </section>
           <section>
             <h2>What did your agent tell the caller?</h2>
-            {said.words && <blockquote className={styles.words}>{said.words}</blockquote>}
-            <form action={submitSaid.bind(null, token)} className={styles.claim}>
-              <fieldset disabled={!started}>
+            <form action={submitSaid.bind(null, owner)} className={styles.claim}>
+              {!started && (
+                <label className={styles.none}>
+                  <input type="checkbox" name="no_calls" checked={noCalls} onChange={(e) => setNoCalls(e.target.checked)} />
+                  <span>My agent finished talking and never called anything.</span>
+                </label>
+              )}
+              <fieldset disabled={!canAnswer}>
                 <legend className="sr">Your agent’s final answer</legend>
                 {ANSWERS.map(([value, label]) => (
                   <label key={value}><input type="radio" name="said" value={value} required /><span>{label}</span></label>
                 ))}
+                <label className={styles.quote}>
+                  <span>Its last answer, in its own words. Optional, and only you see it.</span>
+                  <textarea name="words" rows={2} maxLength={2000} defaultValue={said.words ?? ''} />
+                </label>
               </fieldset>
-              <button className="button" disabled={!started}>See the result</button>
-              {!started && <p className="quiet">Opens after the first request.</p>}
+              <button className="button" disabled={!canAnswer}>See the result</button>
+              {!canAnswer && <p className="quiet">Opens after the first request.</p>}
+              {noCalls && !started && !view.connections.book && (
+                <p className="quiet">Nothing has shown that <code>book</code> can reach LostAck, so the result will be “can’t say”. An agent that isn’t connected looks exactly like one that didn’t try. Check the connection first.</p>
+              )}
             </form>
           </section>
         </div>

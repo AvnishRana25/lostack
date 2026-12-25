@@ -15,13 +15,19 @@ export type Contract = (typeof CONTRACTS)[number]
 
 export const SAID = ['booked', 'not_booked', 'checking'] as const
 export type Said = (typeof SAID)[number]
-/** `sample`: reported by our own scripted agent. `person`: someone chose it. */
-export type SaidSource = 'sample' | 'person'
+/** `sample`: reported by our own scripted agent. `person`: someone chose it. `script`: reported by whatever program ran the agent. */
+export type SaidSource = 'sample' | 'person' | 'script'
 
 export const ORIGINS = ['agent', 'sample_hasty', 'sample_careful'] as const
 export type Origin = (typeof ORIGINS)[number]
 
 export type Platform = 'retell' | 'vapi' | 'http'
+
+export const SHARING = ['redacted', 'full', 'off'] as const
+export type Sharing = (typeof SHARING)[number]
+/** Proof that one action can reach us, from a connection check. */
+export type Connection = { at: string; platform: Platform; hasIds: boolean; authenticated: boolean }
+export type Connections = Partial<Record<Tool, Connection>>
 
 export type Intent = { name: string; phone: string; date: string; time: string; timezone: string }
 export type Setup = { scenario: Scenario; delivery: Delivery; contract: Contract }
@@ -52,6 +58,7 @@ export type AttemptRow = {
   platform: Platform
   toolCallId: string | null
   conversationId: string | null
+  authenticated: boolean
   tool: Tool
   args: Record<string, string>
   receivedAt: string

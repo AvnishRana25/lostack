@@ -1,7 +1,6 @@
 import { afterAll, describe, expect, test } from 'vitest'
-import { finish } from '@/lib/store'
 import type { Said, Setup } from '@/lib/types'
-import { ASK, cleanUp, rowsSaved, send, session, view } from '../helpers'
+import { ASK, cleanUp, finish, rowsSaved, send, session, view } from '../helpers'
 
 afterAll(cleanUp)
 

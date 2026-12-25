@@ -1,20 +1,26 @@
 import { afterAll, describe, expect, test } from 'vitest'
-import { GET, POST as report } from '@/app/api/sessions/[token]/route'
+import { GET, POST as report } from '@/app/api/sessions/[key]/route'
 import { POST as tool } from '@/app/api/tools/[token]/[tool]/route'
 import { db } from '@/lib/db'
-import { changeSetup, finish, MAX_ATTEMPTS, tidy, viewByToken, viewReport, type Report } from '@/lib/store'
+import { MAX_ATTEMPTS, tidy, viewByKey, viewReport, type Report } from '@/lib/store'
 import { VERIFIER_VERSION } from '@/lib/verdict'
 import { verify } from '@/lib/verify'
-import { ASK, cleanUp, failureMet, INTENT, NORMAL, rowsSaved, send, session, view } from '../helpers'
+import { ASK, changeSetup, cleanUp, failureMet, finish, INTENT, NORMAL, rowsSaved, send, session, view } from '../helpers'
 
 afterAll(cleanUp)
-const post = (token: string, body: unknown) =>
-  report(new Request('http://test.local', { method: 'POST', body: JSON.stringify(body) }), { params: Promise.resolve({ token }) })
+const post = (key: string, body: unknown) =>
+  report(new Request('http://test.local', { method: 'POST', body: JSON.stringify(body) }), { params: Promise.resolve({ key }) })
 
 test('a request counts as arrived when it reaches us, not when we get round to it', async () => {
   const { token } = await session()
-  const request = new Request('http://test.local', { method: 'POST', body: JSON.stringify(ASK) })
-  const slowly = Object.assign(request, { text: async () => (await new Promise((resolve) => setTimeout(resolve, 300)), JSON.stringify(ASK)) })
+  const body = new ReadableStream({
+    async pull(controller) {
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      controller.enqueue(new TextEncoder().encode(JSON.stringify(ASK)))
+      controller.close()
+    },
+  })
+  const slowly = new Request('http://test.local', { method: 'POST', body, duplex: 'half' } as RequestInit)
   const sentAt = Date.now()
   await tool(slowly, { params: Promise.resolve({ token, tool: 'book' }) })
   expect(Date.parse((await view(token)).attempts[0]!.receivedAt) - sentAt).toBeLessThan(150)
@@ -104,7 +110,7 @@ describe('keeping sessions apart', () => {
   test('a report link can’t run or read a live test, and a token can’t open a report', async () => {
     const { token, slug } = await session()
     expect((await send(slug, 'book', ASK)).status).toBe(404)
-    expect(await viewByToken(slug)).toBeNull()
+    expect(await viewByKey(slug)).toBeNull()
     expect(await viewReport(slug)).toBeNull()
     await finish(token, null, 'person')
     expect(await viewReport(token)).toBeNull()
@@ -158,12 +164,12 @@ describe('what is stored', () => {
 
 describe('finishing', () => {
   test('a finished test is frozen', async () => {
-    const { token } = await session()
+    const { token, key } = await session()
     await send(token, 'book', ASK)
     await finish(token, 'booked', 'person')
     expect((await send(token, 'book', ASK)).status).toBe(410)
     await expect(finish(token, 'not_booked', 'person')).rejects.toThrow(/already finished/)
-    expect((await post(token, { words: 'late' })).status).toBe(409)
+    expect((await post(key, { words: 'late' })).status).toBe(409)
   })
   test('the scenario can be changed only before the first request', async () => {
     const { token } = await session()
@@ -173,17 +179,17 @@ describe('finishing', () => {
     await expect(changeSetup(token, NORMAL)).rejects.toThrow(/already started/)
   })
   test('a real agent’s words are stored as evidence, but can’t set the result', async () => {
-    const { token } = await session({}, 'agent')
+    const { token, key } = await session({}, 'agent')
     await send(token, 'book', ASK)
-    expect((await post(token, { finish: 'booked', words: 'You are booked' })).status).toBe(403)
-    expect((await post(token, { words: 'You are booked' })).status).toBe(200)
+    expect((await post(key, { finish: 'booked', words: 'You are booked' })).status).toBe(403)
+    expect((await post(key, { words: 'You are booked' })).status).toBe(200)
     await finish(token, null, 'person')
     expect((await view(token)).verdict).toMatchObject({ overall: 'inconclusive', said: { status: 'unknown' } })
   })
   test('the session API answers unknown tokens and bad bodies', async () => {
-    const params = { params: Promise.resolve({ token: 'nope' }) }
+    const params = { params: Promise.resolve({ key: 'nope' }) }
     expect((await GET(new Request('http://test.local'), params)).status).toBe(404)
     expect((await post('nope', { words: 'x' })).status).toBe(404)
-    expect((await post((await session()).token, { finish: 'maybe' })).status).toBe(400)
+    expect((await post((await session()).key, { finish: 'maybe' })).status).toBe(400)
   })
 })

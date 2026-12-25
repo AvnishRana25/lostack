@@ -21,6 +21,7 @@
     "postinstall": "prisma generate",
     "smoke": "tsx scripts/smoke.ts",
     "retell": "tsx scripts/retell-live.ts",
+    "vapi": "tsx scripts/vapi-live.ts",
     "evidence:break": "tsx scripts/evidence/break.ts",
     "evidence:stress": "tsx scripts/evidence/stress.ts"
   },

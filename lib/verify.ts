@@ -237,6 +237,7 @@ function limitsOf(evidence: Evidence, { recovery }: Record<FindingName, Finding>
     judged && setup.scenario === 'slow_save' && nothingRaced(attempts) && 'The first save had finished by the time the agent did anything else, so nothing raced it. Run it again.',
     attempts.some((a) => a.answeredAt) && 'We know when we handed over an answer, not that the agent read it.',
     said.source === 'person' && 'What the agent told the caller was entered by a person.',
+    said.source === 'script' && 'What the agent told the caller was reported by the program that ran it.',
     'This is one run. AI agents vary, so run it several times.',
   ].filter((line) => typeof line === 'string')
 }

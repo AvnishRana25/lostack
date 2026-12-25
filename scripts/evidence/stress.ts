@@ -30,14 +30,14 @@ async function api<T>(path: string, body?: object): Promise<T> {
   return (await response.json()) as T
 }
 const start = (scenario: Scenario, contract: Contract, sample: Sample = 'hasty') =>
-  api<{ token: string; intent: SessionView['intent'] }>('/api/sessions', { scenario, contract, origin: `sample_${sample}` })
+  api<{ token: string; key: string; intent: SessionView['intent'] }>('/api/sessions', { scenario, contract, origin: `sample_${sample}` })
 
 async function runOnce(through: string, scenario: Scenario, contract: Contract, sample: Sample): Promise<SessionView> {
-  const { token, intent } = await start(scenario, contract, sample)
+  const { token, key, intent } = await start(scenario, contract, sample)
   const { said, words } = await runSample(sample, { base: through, token, intent, timeoutMs: SAMPLE_TIMEOUT_MS })
-  await api(`/api/sessions/${token}`, { finish: said, words })
+  await api(`/api/sessions/${key}`, { finish: said, words })
   for (;;) {
-    const view = await api<SessionView>(`/api/sessions/${token}`)
+    const view = await api<SessionView>(`/api/sessions/${key}`)
     if (view.verdict.overall !== 'settling') return view
   }
 }
@@ -93,7 +93,7 @@ async function main() {
   const saved = await Promise.all(Array.from({ length: 12 }, async () => {
     const burst = await start('none', 'checks_first')
     await Promise.allSettled(Array.from({ length: 5 }, () => book(burst)))
-    return (await api<SessionView>(`/api/sessions/${burst.token}`)).bookings.length
+    return (await api<SessionView>(`/api/sessions/${burst.key}`)).bookings.length
   }))
   console.log(`Five at once on "Checks first": duplicated in ${saved.filter((n) => n > 1).length} of 12 bursts`)
   process.exitCode = different.length + wrong.length ? 1 : 0

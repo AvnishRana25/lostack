@@ -1,12 +1,13 @@
 'use server'
 
+import { refresh } from 'next/cache'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { DEFAULT_TIMEZONE, isTimezone, newIntent } from '@/lib/intent'
 import { mayStart } from '@/lib/limit'
-import { changeSetup, createSession, finish, SessionError, viewByToken } from '@/lib/store'
-import { CONTRACTS, DELIVERIES, SAID, SCENARIOS, type Setup } from '@/lib/types'
+import { changeSetup, checkConnection, createSession, deleteTest, finish, requireSecret, SessionError, setSharing, viewByKey } from '@/lib/store'
+import { CONTRACTS, DELIVERIES, SAID, SCENARIOS, SHARING, type Setup, type Sharing } from '@/lib/types'
 
 const SetupInput = z.object({ scenario: z.enum(SCENARIOS), delivery: z.enum(DELIVERIES), contract: z.enum(CONTRACTS) })
 const FIRST: Setup = { scenario: 'saved_no_reply', delivery: 'timeout', contract: 'checks_first' }
@@ -16,15 +17,14 @@ export async function startTest(data: FormData) {
   const asked = data.get('timezone')
   const picked = SetupInput.safeParse(Object.fromEntries(data))
   const intent = newIntent(new Date(), isTimezone(asked) ? asked : DEFAULT_TIMEZONE)
-  const { token } = await createSession(picked.success ? picked.data : FIRST, intent, 'agent')
-  redirect(`/t/${token}`)
+  const { key } = await createSession(picked.success ? picked.data : FIRST, intent, 'agent')
+  redirect(`/t/${key}`)
 }
 
-export async function chooseSetup(token: string, setup: Setup): Promise<{ error?: string }> {
-  const parsed = SetupInput.safeParse(setup)
-  if (!parsed.success) return { error: 'Those settings don’t exist.' }
+type Done = { error?: string }
+async function attempt(change: () => Promise<unknown>): Promise<Done> {
   try {
-    await changeSetup(token, parsed.data)
+    await change()
     return {}
   } catch (error) {
     if (error instanceof SessionError) return { error: error.message }
@@ -32,11 +32,33 @@ export async function chooseSetup(token: string, setup: Setup): Promise<{ error?
   }
 }
 
-export async function submitSaid(token: string, data: FormData) {
-  const view = await viewByToken(token)
+export async function chooseSetup(key: string, setup: Setup): Promise<Done> {
+  const parsed = SetupInput.safeParse(setup)
+  return parsed.success ? attempt(() => changeSetup(key, parsed.data)) : { error: 'Those settings don’t exist.' }
+}
+export const setChecking = async (key: string, on: boolean): Promise<Done> => attempt(() => checkConnection(key, on === true))
+export const setSecret = async (key: string, on: boolean): Promise<Done> => attempt(() => requireSecret(key, on === true))
+
+export async function submitSaid(key: string, data: FormData) {
+  const view = await viewByKey(key)
   if (!view) redirect('/')
   const answer = z.enum([...SAID, 'unknown']).safeParse(data.get('said'))
-  if (!answer.success || view.attempts.length === 0) redirect(`/t/${token}`)
-  if (!view.finishedAt) await finish(token, answer.data === 'unknown' ? null : answer.data, 'person')
-  redirect(`/r/${view.slug}`)
+  const words = z.string().trim().max(10_000).safeParse(data.get('words'))
+  // With no requests at all, the person has to say on purpose that the agent called nothing.
+  const meant = view.attempts.length > 0 || data.get('no_calls') === 'on'
+  if (answer.success && meant && !view.finishedAt) {
+    await attempt(() => finish(key, answer.data === 'unknown' ? null : answer.data, 'person', words.data || undefined))
+  }
+  redirect(`/t/${key}`)
+}
+
+export async function shareReport(key: string, sharing: Sharing): Promise<void> {
+  const parsed = z.enum(SHARING).safeParse(sharing)
+  if (parsed.success) await setSharing(key, parsed.data)
+  refresh()
+}
+
+export async function deleteForGood(key: string): Promise<void> {
+  await deleteTest(key)
+  redirect('/deleted')
 }

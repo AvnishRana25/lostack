@@ -26,11 +26,11 @@ test('both agents get the same results through a proxy that hides hang-ups', asy
   }
 
   const run = async (scenario: Scenario, contract: Contract) => Promise.all(SAMPLES.map(async (sample) => {
-    const { token, intent } = await api<{ token: string; intent: SessionView['intent'] }>('/api/sessions', { scenario, contract, origin: `sample_${sample}` })
+    const { token, key, intent } = await api<{ token: string; key: string; intent: SessionView['intent'] }>('/api/sessions', { scenario, contract, origin: `sample_${sample}` })
     const { said, words } = await runSample(sample, { base: through, token, intent, timeoutMs: SAMPLE_TIMEOUT_MS })
-    await api(`/api/sessions/${token}`, { finish: said, words })
-    let view = await api<SessionView>(`/api/sessions/${token}`)
-    while (view.verdict.overall === 'settling') view = await api<SessionView>(`/api/sessions/${token}`)
+    await api(`/api/sessions/${key}`, { finish: said, words })
+    let view = await api<SessionView>(`/api/sessions/${key}`)
+    while (view.verdict.overall === 'settling') view = await api<SessionView>(`/api/sessions/${key}`)
     expect(view.attempts.find((a) => a.faulted)).toMatchObject({ abandonedAt: null, movedOnAt: expect.any(String) })
     return view.verdict.overall
   }))

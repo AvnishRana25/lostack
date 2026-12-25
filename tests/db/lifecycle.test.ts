@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test, vi } from 'vitest'
 import { bookingDb, db } from '@/lib/db'
-import { changeSetup, finish, MAX_ATTEMPTS, SessionError, viewReport } from '@/lib/store'
-import { ASK, cleanUp, failureMet, NORMAL, rowsSaved, send, session, view } from '../helpers'
+import { MAX_ATTEMPTS, SessionError, viewReport } from '@/lib/store'
+import { ASK, changeSetup, cleanUp, failureMet, finish, NORMAL, rowsSaved, send, session, view } from '../helpers'
 
 afterAll(cleanUp)
 
@@ -122,7 +122,9 @@ describe('when something of ours breaks', { concurrent: false }, () => {
     const broken = vi.spyOn(bookingDb(), '$transaction').mockRejectedValueOnce(new Error('connection lost'))
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
     expect((await send(token, 'book', ASK)).status).toBe(503)
-    expect(quiet).toHaveBeenCalledWith(expect.stringContaining('LostAck failed'), expect.objectContaining({ tool: 'book' }))
+    const [line] = quiet.mock.calls.map(([text]) => String(text))
+    expect(JSON.parse(line!)).toMatchObject({ level: 'error', event: 'call.failed', tool: 'book', session: expect.any(String), attempt: expect.any(String) })
+    for (const secret of [token, ASK.name]) expect(line).not.toContain(secret)
     broken.mockRestore()
     quiet.mockRestore()
     await send(token, 'book', ASK)

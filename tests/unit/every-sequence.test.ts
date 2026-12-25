@@ -34,7 +34,7 @@ function play(scenario: Scenario, contract: Contract, steps: readonly Step[], sa
   const asBooking = (r: Row) => ({ id: r.id, status: 'active', date: r.date, time: ASK.time, name: ASK.name })
   const record = (tool: AttemptRow['tool'], args: Record<string, string>, from: number, settled: number, outcome: Outcome, reply: Reply, status: number, answered = true, more: Partial<AttemptRow> = {}) =>
     attempts.push({
-      id: `a${attempts.length}`, tool, args, platform: 'http', toolCallId: null, conversationId: null, receivedAt: at(from), settledAt: at(settled), outcome, reply, status,
+      id: `a${attempts.length}`, tool, args, platform: 'http', toolCallId: null, conversationId: null, authenticated: false, receivedAt: at(from), settledAt: at(settled), outcome, reply, status,
       bookingId: null, answeredAt: answered ? at(settled) : null, abandonedAt: answered ? null : at(settled + GAVE_UP), movedOnAt: null, faulted: false, ...more,
     })
   const no = (error: string): Reply => ({ ok: false, error, message: error })

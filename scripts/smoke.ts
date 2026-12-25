@@ -9,7 +9,7 @@ import { SAMPLE_TIMEOUT_MS } from '../lib/scenarios'
 import type { SessionView } from '../lib/store'
 
 const base = (process.argv[2] ?? 'http://localhost:3100').replace(/\/$/, '')
-type Started = { token: string; slug: string; intent: SessionView['intent'] }
+type Started = { token: string; key: string; slug: string; intent: SessionView['intent'] }
 
 const post = (path: string, body: object, init: RequestInit = {}) => fetch(base + path, { method: 'POST', body: JSON.stringify(body), ...init })
 async function start(origin: string): Promise<Started> {
@@ -22,10 +22,10 @@ function expect(ok: boolean, problem: string) {
 }
 
 async function sample(name: Sample, wanted: string): Promise<string> {
-  const { token, intent } = await start(`sample_${name}`)
+  const { token, key, intent } = await start(`sample_${name}`)
   const { said, words } = await runSample(name, { base, token, intent, timeoutMs: SAMPLE_TIMEOUT_MS })
-  await post(`/api/sessions/${token}`, { finish: said, words })
-  const view = (await (await fetch(`${base}/api/sessions/${token}`)).json()) as SessionView
+  await post(`/api/sessions/${key}`, { finish: said, words })
+  const view = (await (await fetch(`${base}/api/sessions/${key}`)).json()) as SessionView
   expect(view.verdict.overall === wanted, `expected ${wanted}, got ${view.verdict.overall}: ${view.verdict.headline}`)
   return view.attempts.find((a) => a.faulted)?.abandonedAt ? 'the host passes on hang-ups' : 'the host hides hang-ups, so they are worked out from the next request'
 }
@@ -42,8 +42,8 @@ const CHECKS: [name: string, check: () => Promise<string | void>][] = [
     expect(new URL(base).hostname === 'localhost' || !(await page.text()).includes('localhost'), 'the page mentions localhost')
   }],
   ['setup text gives the public address', async () => {
-    const { token } = await start('agent')
-    const page = await (await fetch(`${base}/t/${token}`)).text()
+    const { token, key } = await start('agent')
+    const page = await (await fetch(`${base}/t/${key}`)).text()
     expect(page.includes(`${base}/api/tools/${token}`), 'APP_URL doesn’t match this address, so agents would call the wrong place')
   }],
   ['hasty agent fails', () => sample('hasty', 'fail')],
