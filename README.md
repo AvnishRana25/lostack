@@ -60,3 +60,6 @@ pnpm test:e2e   # browser tests, including accessibility
 `pnpm evidence:break` breaks copies of the code eight ways and checks the tests notice. `pnpm evidence:stress` compares 200 runs with predictions.
 
 The concurrency tests use real Postgres, and each protected backend is tested beside an unprotected one that must duplicate.
+
+## Licence
+[MIT](LICENSE)

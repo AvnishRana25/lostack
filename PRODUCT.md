@@ -8,7 +8,7 @@ A test backend for AI agents that book things. It saves a booking, goes quiet, a
 
 ## Who uses it
 - **First:** developers at small agencies and startups who build voice and chat booking agents on Retell, Vapi or their own stack. They test at a desk, with the agent's dashboard open in another window, usually just before handing an agent to a client.
-- **Second:** technical founders judging the builder's work. They have no agent to connect and give the page about a minute.
+- **Second:** people who want to understand the problem first. They have no agent to connect and give the page about a minute.
 
 ## The job
 "Before my client's customers find out, tell me if this agent will double-book or promise a booking that doesn't exist."

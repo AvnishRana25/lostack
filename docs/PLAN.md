@@ -5,7 +5,7 @@ A test backend for AI agents that book things. It saves a booking, goes quiet, a
 
 **The question it answers:** when your agent doesn't know whether a booking was saved, does the caller still end up with one booking and a true answer?
 
-**Who it's for:** agencies and startups about to hand a booking agent to a client. Founders judging the work are a second audience, and need to get it within a minute.
+**Who it's for:** agencies and startups about to hand a booking agent to a client.
 
 ## What a result proves
 | It shows | It doesn't show |
@@ -158,10 +158,8 @@ Hours are for a human engineer. The agent's own time is in the effort log.
 
 Total: 36 hours, all done.
 
-## Go or stop
-- **Technical go:** milestone 5 passes.
-- **Commercial go:** of 15 qualified agencies, 3 connect a staging agent and 1 pays.
-- **Stop building:** nobody connects one. Keep it as a portfolio piece.
+## What's next
+People outside the project testing their own agents. Everything so far was tested by the people who built it.
 
 ## Known limits
 - **Declared backends.** If a customer picks the wrong one, the result is wrong for them.
