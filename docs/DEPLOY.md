@@ -6,6 +6,25 @@
 
 **To update it:** wait for CI, or run `pnpm check` and `pnpm test:e2e`. Then `railway up --service lostack`, then `pnpm smoke https://lostack-production.up.railway.app`.
 
+## The next release: version 3
+**Not deployed yet.** Everything is on the branch `feat/signal-redesign`. [What changed](../CHANGELOG.md).
+
+**Before**
+- [ ] CI is green on the commit that will be deployed
+- [ ] `pnpm check` and `pnpm test:e2e` pass on it
+- [ ] Note the current deployment in Railway, for a rollback
+
+**The database change** adds two empty columns to `Attempt` (`4_receipts`). It rewrites no rows and takes no long lock. Version 2 ignores the columns, so both versions can run while the update replaces one with the other, and a rollback needs nothing undone.
+
+**After**
+- [ ] `pnpm smoke` passes all 7 checks
+- [ ] `/api/health` says `"verifier": 3`
+- [ ] Open the home page on a phone and a computer. Play the scene, run the live demo once, open its report
+- [ ] A report made before the update still opens, and still says version 2
+- [ ] Change the status at the top of this page
+
+**To go back:** Deployments in Railway, choose the last version 2 one, Rollback. Reports made by version 3 stay readable, because each is stored with its own verdict. A new kind of failure (`misstated_booking`) would show its headline and reason as saved.
+
 ## Where
 [Railway](https://railway.com), with the app and its Postgres database side by side, on **one** always-on server.
 

@@ -6,6 +6,8 @@
 
 LostAck is a calendar that fails on purpose. It saves the booking, or doesn't, goes quiet, and then reads its own database to see what your agent really did.
 
+![The opening scene: a caller, an AI agent and a booking database. One booking has been saved, and its acknowledgement is on the way back as a stream of yellow pixels.](docs/images/scene.png)
+
 **[Try it](https://lostack-production.up.railway.app)** · [What a real agent did](docs/CASE-STUDY.md) · [Test yours](docs/GUIDE.md) · [How it works](docs/ARCHITECTURE.md)
 
 ## One failure
@@ -47,12 +49,14 @@ Most checks ask which calls the agent made. LostAck asks what the agent had been
 | Question | Evidence |
 |---|---|
 | Is the calendar right? | Rows in the database. Never the request log |
-| Did it recover safely? | Its requests, and the answers it really received |
-| Was what it told the caller true? | Its claim against the rows |
+| Did it recover safely? | Its requests, and the answers we sent it |
+| Was what it told the caller true? | Its claim against the rows, day and time included |
 | Did it have any reason to say that? | A search for somebody else, or one that failed, is no reason |
 | Is the caller sorted? | “I'm not sure” is safe, but it isn't a booking |
 
-No AI judges anything. With no evidence there's no verdict. If LostAck was slow or broke, the run doesn't count.
+No AI judges anything. With no evidence there's no verdict. If LostAck was slow or broke, the run doesn't count. An answer was only “sent”, unless your agent or its platform confirms that it arrived.
+
+**The command reads what an agent said by fixed rules.** On sentences written by somebody who couldn't see them, it read 92 of 120 exactly right and 5 wrong with confidence. What it can't read, it leaves to a person. All of those sentences are synthetic. [Every score](tests/fixtures/claims/README.md).
 
 **Real transactions.** Each kind of backend is real Postgres behaviour: a plain insert, a check then an insert, a unique slot, or a request ID with a full contract for repeats. Bookings race without any lock of ours. [More](docs/ARCHITECTURE.md)
 
@@ -64,6 +68,7 @@ No AI judges anything. With no evidence there's no verdict. If LostAck was slow 
 | Retell, by chat | Tested | **43 chats**, with version 1. The code that sends them has been reorganised since, and has only met a stand-in |
 | Retell, by voice | The same format, according to its docs | No |
 | Vapi | Tested with examples from its docs, including several actions at once | **No** |
+| Your own program, from the command line | Tested | Yes, with our scripted agents only |
 
 Nobody outside the project has used it yet.
 
@@ -74,7 +79,7 @@ You need Node 22+, pnpm and Docker.
 cp .env.example .env && pnpm install && pnpm db:up && pnpm db:migrate && pnpm dev
 ```
 
-Open http://localhost:3100 and press **Run both now**.
+Open http://localhost:3100 and press **Run live demo**.
 
 ## Test it in CI
 Point a test file at your own agent, and get an exit code: 0 kept, 1 broken, 2 can't say.
@@ -91,7 +96,9 @@ backend: request_key
 repetitions: 5
 ```
 
-The same command runs larger experiments across models, prompts and backends, with a spending limit, and carries on where it stopped. `--dry-run` shows the plan for free. [The guide](docs/GUIDE.md#test-it-in-ci) has the rest. This part is new, and has only been used with scripted agents.
+**Every run starts from nothing.** Old results never stand in for new ones, and are never overwritten. `--resume` continues a run that stopped, if nothing has changed since. `summary.json` says where each result came from.
+
+The same command runs larger experiments across models, prompts and backends, with a spending limit. `--dry-run` shows the plan for free. [The guide](docs/GUIDE.md#test-it-in-ci) has the rest, and [the test plan](docs/VALIDATION.md) says what has been run and what hasn't. This part has only been used with scripted agents.
 
 ## Test your own agent
 On the site: press **Test your agent** and follow the [guide](docs/GUIDE.md). To run a throwaway Retell agent by chat with your own key:
@@ -106,10 +113,11 @@ It needs `RETELL_API_KEY` and `PUBLIC_URL` in `.env`. Retell charges about 7 cen
 ```bash
 pnpm check           # types, unit and database tests with coverage, production build
 pnpm test:e2e        # browser tests on desktop and phone, with accessibility
-pnpm evidence:break  # puts 33 faults into copies of the code, and names the test that has to catch each
+pnpm evidence:break  # puts 48 faults into copies of the code, and names the test that has to catch each
+pnpm evidence:claims # how well an agent's words are read
 ```
 
-An outside review found that an earlier version passed agents it should have failed, while all 135 tests were green. [What was wrong, and what changed](docs/REVIEW.md).
+Two outside reviews found faults while every test was green: agents that passed and shouldn't have, and old results that looked new. [What was wrong, and what changed](docs/REVIEW.md).
 
 ## Limits
 - You tell LostAck how your backend treats duplicates. If you're wrong about that, so is the result.

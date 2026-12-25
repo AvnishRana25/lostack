@@ -8,6 +8,8 @@ Three kinds of result are kept apart here, and must never be added together.
 | **Real model, run by us** | How one model, prompt and script behaved | 43 Retell chats, one model, one day |
 | **Run by somebody else** | That it's useful outside this project | **None** |
 
+**Sentences** for testing how an agent's words are read are a fourth kind: 337 of them, all written and labelled by AI. [Their scores](../tests/fixtures/claims/README.md) say nothing about agents.
+
 ## The matrix
 | | Conversations | Failures | Backends | Status |
 |---|---|---|---|---|

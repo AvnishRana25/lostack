@@ -19,12 +19,15 @@ const input = await new Promise((resolve) => {
 })
 const { tools, caller, timeout_seconds, confirm } = input
 
+/** Sent alongside, so that they never hold up the agent. */
+const receipts = []
+
 /** Null means no usable answer, which is not the same as "no". */
 async function call(tool, args) {
   try {
     const response = await fetch(tools[tool], { method: 'POST', body: JSON.stringify(args), signal: AbortSignal.timeout(timeout_seconds * 1000) })
     const body = await response.json()
-    await fetch(confirm, { method: 'POST', body: JSON.stringify({ requests: [response.headers.get('x-lostack-request')] }) }).catch(() => null)
+    receipts.push(fetch(confirm, { method: 'POST', body: JSON.stringify({ requests: [response.headers.get('x-lostack-request')] }) }).catch(() => null))
     return 'ok' in body ? body : null
   } catch {
     return null
@@ -42,4 +45,5 @@ for (let tries = 0; tries < 3; tries++) {
     break
   }
 }
+await Promise.all(receipts)
 console.log(JSON.stringify({ words }))

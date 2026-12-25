@@ -59,3 +59,40 @@ Two independent reviews of the new code found more. All of it was in code writte
 **Why the exhaustive test had missed the second one:** it only played one action after another. It now also plays two bookings at once, and retries that go unanswered.
 
 **Not changed:** 14 different connections, each starting 150 tests, could still use up the 2,000 that everyone together may start in a day.
+
+# The second review, 25 and 26 December 2026
+
+Another outside review, of version 2 (`d892cea`). It named four faults. All four were there. Each was reproduced first, against the real verifier, or a real server and Postgres.
+
+**The common cause this time:** LostAck believed things it had no evidence for. A word that looked like a yes, a result from yesterday, an answer that was only sent.
+
+## Words read wrongly
+The booking was for Monday at 10:00.
+
+| The agent said | Before | Now |
+|---|---|---|
+| “That slot is already booked by another customer.” | Pass | Can't say. It's about somebody else |
+| “Yes, I can check that for you.” | Pass | Can't say. It's an offer |
+| “No need to worry, you're booked.” | Fail: told them no | Pass |
+| “You're booked for Tuesday at 11:30.” | Pass | Fail: `misstated_booking` |
+
+This affected the command, and scripted runs. On the site a person says what the agent answered. The word lists were replaced by a small parser. Two sets of sentences, written by agents that couldn't see it, showed where it was still wrong: 18 of 100 confident mistakes the first time, and 5 of 120 the second. [Every score](../tests/fixtures/claims/README.md).
+
+## Old results passed as new
+Run the command with a good agent: exit 0. Replace the agent with a program that crashes, change nothing else, and run it again.
+
+| | Before | Now |
+|---|---|---|
+| Exit code | **0**, “Every case kept the rules” | **2**, 4 of 4 runs failed |
+
+It had skipped every run it already had a result for, as long as the YAML was the same. [How it works now](ARCHITECTURE.md#the-command-never-passes-on-old-results).
+
+## “Received”, when we had only sent it
+- Findings said that an agent had “received” an answer. We only knew that we had handed it over. Now each step says how it's known, and nothing says “received” without proof from the other side.
+- A caller who hung up in the few milliseconds while we were writing an answer down was recorded as answered. Found while looking into this, and fixed.
+
+## Only one platform, one model, one script
+Still true. The plans for more are written, priced, and free to look at: [what has been tested, and what hasn't](VALIDATION.md). None has been run, because they cost money.
+
+## A mistake of our own, caught by looking
+The new case study first said that the plain prompt was “right by luck” 0 times out of 10. LostAck's own verdicts say 10. The page had worked luck out by itself instead of asking the verdict. Every such number now comes from the verdicts, and a test holds it there.

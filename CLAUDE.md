@@ -16,7 +16,8 @@ See "What works today" in `README.md`. Never call a platform supported because e
 | `pnpm test` | Unit and database tests |
 | `pnpm test:e2e` | Browser tests |
 | `pnpm check` | Types, unit tests with coverage, production build |
-| `pnpm lostack run <file.yaml>` | Test an agent repeatedly, with an exit code. `--dry-run` first. Paid platforms need `--spend`, so ask first |
+| `pnpm lostack run <file.yaml>` | Test an agent repeatedly, with an exit code. Always starts from nothing. `--resume` continues. `--dry-run` first. Paid platforms need `--spend`, so ask first |
+| `pnpm evidence:claims` | How well an agent's words are read. `--errors` lists the mistakes |
 | `pnpm record` | Rerun both sample agents through all 32 cases, and save the results the landing page shows |
 | `pnpm evidence:break` | Break copies of the code on purpose, and check the tests notice |
 | `pnpm evidence:stress` | 200 runs against written predictions, plus speed. Start the app with `LOSTACK_NO_LIMITS=1` |
@@ -28,10 +29,14 @@ See "What works today" in `README.md`. Never call a platform supported because e
 - `lib/store.ts` handles sessions, requests and reports. `admit` is one SQL statement on purpose: don't split it, and don't hold the session's row during a booking.
 - `lib/evidence.ts` works out what the agent had been told. `lib/verify.ts` decides results from that. Both are pure and also run in the browser. `lib/wording.ts` holds the sentences and decides nothing.
 - `lib/verdict.ts` holds the result codes. Programs rely on them, so never change what one means. Raise `VERIFIER_VERSION` when the same evidence could get another result.
+- `lib/claim/` reads what an agent said, by fixed rules. Anything it can't read has to make the whole answer unclear. After changing it, run `pnpm evidence:claims`. The blind sets are blind only once, so say so in their README if you learn from one.
+- `lib/delivery.ts` says how far each answer got, and how we know. Never write that an agent “received” something without proof from its side.
 - `lib/identity.ts` compares names, numbers and bookings. `lib/phone.ts` decides what is stored of a phone number.
 - `Booking` rows are the truth about what was saved. `Attempt` rows are only the trace. The "what was saved" finding must never read the trace.
 - `lib/agents.ts` holds the two sample agents. They use real HTTP and must not know which failure they'll meet.
-- `cli/` is `pnpm lostack`. It uses the simulator and rules above, and must not have its own.
+- `cli/` is `pnpm lostack`. It uses the simulator and rules above, and must not have its own. `cli/provenance.ts` decides whether old and new results may be joined. Results are never overwritten.
+- `lib/visual.ts` turns a run into events for the scene and the timelines. It decides nothing. Numbers on a page come from verdicts, never from a page's own counting.
+- `components/scene/` is the 3D scene. `stage.ts` acts out steps and knows nothing about bookings. `Poster.tsx` is the same in SVG, and must always work by itself.
 - `recorded/runs.json` is written by `pnpm record`. Never edit it by hand. The `recorded/retell-*.json` files are the evidence from 40 live chats. Don't change them. `docs/SAMPLE-REPORT.md` is written by `scripts/sample-report.ts`.
 
 ## Rules
@@ -46,6 +51,7 @@ See "What works today" in `README.md`. Never call a platform supported because e
 - Never invent usage numbers, customers or testimonials. Label sample data as sample data.
 - Ask before committing, pushing, deploying, opening a public tunnel, messaging anyone or spending money.
 - An agent only ever gets `token`. The owner's key must never reach an agent, a log or a shared report.
+- What's live, recorded or only an illustration must be labelled as that.
 - `docs/BUSINESS.md` and `.private/` are private and must stay out of Git.
 
 ## Design skills
