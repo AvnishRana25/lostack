@@ -94,5 +94,20 @@ It had skipped every run it already had a result for, as long as the YAML was th
 ## Only one platform, one model, one script
 Still true. The plans for more are written, priced, and free to look at: [what has been tested, and what hasn't](VALIDATION.md). None has been run, because they cost money.
 
+## The fixes were reviewed too, again
+An independent review of the finished code tried to break it, and did. Each case below was run, not imagined.
+
+| Found | What could happen | Now |
+|---|---|---|
+| **The new parser believed a statement once it found a word that means “done”** | “I've confirmed that the booking did not go through” passed. So did “I've saved your details” and “I doubt you're booked” | A yes counts only if every word in it is accounted for. Otherwise a person has to read it |
+| A wrong day in an unusual form was dropped, and the rest believed | “You're booked for Monday week at 10” passed | Unclear |
+| Ordinary words were taken for time zones | “You're booked at Pacific Dental for Monday at 10” **failed**, for telling the caller 13:00 | A zone has to stand next to a time |
+| An agent chooses which answers it confirms | By leaving one out, it could turn its own fail into “can't say” | Leaving a receipt out can cost a pass. It never saves a fail |
+| Several paid runs started before anybody knew what one costs | With a price far too low in the file, a limit of 8 cents spent 400 | One paid run goes first, and shows the real price |
+| `--resume` didn't notice another build of LostAck, or a stand-in for Retell | Results of two different things could be joined | Both are compared |
+| A 504 could be confirmed as if the held-back answer had arrived | A report could say that a lost answer was received | Errors can't be confirmed |
+
+And from looking at the site with four pairs of eyes: “No prompt can save you” was too strong, because an agent can say that it isn't sure. The scene changed backends without telling. The command line was “tried for real”, but only with our scripted agents. All three now say what is true.
+
 ## A mistake of our own, caught by looking
 The new case study first said that the plain prompt was “right by luck” 0 times out of 10. LostAck's own verdicts say 10. The page had worked luck out by itself instead of asking the verdict. Every such number now comes from the verdicts, and a test holds it there.

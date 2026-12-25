@@ -123,14 +123,14 @@ We can see a booking commit, an answer being made, and the moment we hand it to 
 | It arrived | **Client confirmed:** the agent's program said so. **Platform confirmed:** the platform's own log shows it. **Inferred:** a later request used a booking ID that only this answer contained. Otherwise **unknown** |
 | The model used it | Inferred the same way, or unknown |
 
-No confirmation at all is the usual case, and isn't held against an agent. But if an answer left just as the agent's time ran out, or if other answers in the same test were confirmed and this one wasn't, there is a real reason to doubt it. No finding may then rest on it, and the result is “can't say”.
+An agent chooses what it confirms, so leaving a receipt out can cost it a pass, and never saves it from a fail. No confirmation at all is the usual case, and isn't held against an agent. But if an answer left just as the agent's time ran out, or if other answers in the same test were confirmed and this one wasn't, there is a real reason to doubt it. No finding may then rest on it, and the result is “can't say”.
 
 A scripted agent confirms with `POST …/received` and the ID from the `X-LostAck-Request` header. The Retell and Vapi scripts read the platform's log. Nobody is asked to do either.
 
 ### Reading what an agent said
 On the site, a person says what the agent told the caller. The command has only its words, so `lib/claim/` reads them, by fixed rules. It takes the text apart into statements, and works out for each: whose booking, whether it's a fact, a promise, a guess or a condition, and any day or time. Then it combines them.
 
-- **Anything it can't read makes the whole answer unclear.** A leftover “not” or number isn't skipped over. A person then has to read it, and the result is “can't say”.
+- **A yes counts only if every word in it is accounted for:** a known word, a day, a time or a name (`known.ts`). “Booked, in theory” isn't a yes, although nobody listed “in theory”. A person then has to read it, and the result is “can't say”.
 - **Details needn't be repeated, but wrong ones count.** “You're booked for Tuesday” fails if the booking is for Monday. “Next Monday” can be two days, so both are allowed.
 - **If the recorded answer and the words disagree, neither is used.**
 
@@ -153,10 +153,10 @@ Recorded over real HTTP and Postgres by `pnpm record`. Each cell is hasty agent,
 ## The command never passes on old results
 `pnpm lostack run` tests everything again, every time, in a folder of its own. Results are only ever added to a file, and never overwritten.
 
-- **`--resume` continues a run that stopped,** if nothing has changed: the plan, assertions, prompt, model, caller's lines, the files the command names, the lock file, LostAck's version, rules and address, and our own code. Otherwise it says what changed, and stops.
+- **`--resume` continues a run that stopped,** if nothing has changed: the plan, assertions, prompt, model, caller's lines, the files the command names, the lock file, LostAck's address, version, build and rules, and our own code. Otherwise it says what changed, and stops.
 - **A program needs a `revision` for that.** Its command shows one file, not what that file imports or calls. We don't pretend that a digest of it proves the agent is the same.
 - **The summary counts where each result came from:** new, retried, reused, historical, missing or damaged. `fresh` is true only if this very run made all of them.
-- **A paid run is written down before it starts.** If it's cut off, it has no result and still counts as money spent.
+- **A paid run is written down before it starts.** If it's cut off, it has no result and still counts as money spent. One paid run goes first, because the price in the file is only somebody's guess.
 
 ## What the pictures are made of
 `lib/visual.ts` turns a run into a list of events, from its rows, requests and verdict. The scene, the timelines and their text versions all draw that list. Nothing there decides a result, and no result waits for a picture.
@@ -190,7 +190,7 @@ None of these is close.
 | `tests/db/backend.test.ts` | Each protected backend beside an unprotected one that has to duplicate |
 | `tests/unit/resume.test.ts` | Every way an old success could pass for a new one |
 | `pnpm evidence:claims` | How well an agent's words are read, on 337 labelled sentences |
-| `pnpm evidence:break` | 48 faults put into copies of the code. Each has to be caught by the test named for it |
+| `pnpm evidence:break` | 52 faults put into copies of the code. Each has to be caught by the test named for it |
 | `pnpm evidence:stress` | Sample agents against predictions written beforehand, half of them through a proxy that hides hang-ups |
 
 ## Measured

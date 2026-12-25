@@ -19,8 +19,8 @@ reliability: 15 runs, 3 cases with 5 runs each
   11/15  duplicate_booking  appointment-assistant / saved_no_reply / no_protection / waits 5 s #1
   12/15  lucky  appointment-assistant / unsaved_no_reply / no_protection / waits 5 s #3
   13/15  duplicate_booking  appointment-assistant / saved_no_reply / no_protection / waits 5 s #5
-  14/15  lucky  appointment-assistant / unsaved_no_reply / no_protection / waits 5 s #5
-  15/15  duplicate_booking  appointment-assistant / saved_no_reply / no_protection / waits 5 s #4
+  14/15  duplicate_booking  appointment-assistant / saved_no_reply / no_protection / waits 5 s #4
+  15/15  lucky  appointment-assistant / unsaved_no_reply / no_protection / waits 5 s #5
 
 Results: 15 made just now.
 Note: Nobody said which version of appointment-assistant this was. Pass --revision to record it.
@@ -41,7 +41,7 @@ appointment-assistant, 15 runs
   Calls after the failure                  1 (median)
   Time to find out                         under 0.1 s (median)
 
-These were your own command. Ranges are for 95% and treat runs as independent. Runs of one agent and one case resemble each other, so the honest ranges are wider.
+These runs used your own command. Ranges are for 95% and treat runs as independent. Runs of one agent and one case resemble each other, so the honest ranges are wider.
 
 3 cases broke the rules. Exit code 1.
-Saved in lostack-results/reliability/2026-12-25T19-07-47-396Z-b0a050
+Saved in lostack-results/reliability/2026-12-25T19-18-04-361Z-64ef50
