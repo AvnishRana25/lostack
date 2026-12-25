@@ -215,3 +215,14 @@ test('a finished report downloads as text and as JSON, and says how each answer 
   expect(json.requests[0].delivery.find((s: { stage: string }) => s.stage === 'received')).toMatchObject({ happened: true, proof: 'client_confirmed' })
   expect(json.verifier).toBe(3)
 })
+
+test('the scene finishes its story when it’s scrolled out of view, and never waits for a picture nobody sees', async ({ page }) => {
+  await page.goto('/')
+  await phase(page, 'travelling')
+  await page.getByRole('button', { name: 'Drop the acknowledgement' }).click()
+  await phase(page, 'lost')
+  await page.getByRole('button', { name: 'Retry immediately' }).click()
+  await page.getByRole('heading', { name: 'What a pass doesn’t mean' }).scrollIntoViewIfNeeded()
+  await phase(page, 'over')
+  await expect(scene(page)).toHaveAttribute('data-rows', '2')
+})

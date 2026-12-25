@@ -142,7 +142,7 @@ export function Scene({ runs, recordedOn }: { runs: SceneRuns; recordedOn: strin
             : phase === 'travelling' ? <p><strong>The booking is saved.</strong> The database is sending its reply, the acknowledgement, back to the agent. Stop it on its way.</p>
             : event ? <p><strong>{event.title}.</strong> {event.text}</p>
             : <p>A caller asks an AI agent to book 10:00. Press play, or read on.</p>}
-          <p className={styles.source}>Drawn from three recorded runs, {recordedOn}. Scripted agents, real requests, a real Postgres database.</p>
+          <p className={styles.source}>LostAck plays the booking backend, and then reads its own rows. Drawn from three recorded runs of scripted agents, {recordedOn}: real requests, and a real Postgres database.</p>
         </div>
         <div className={styles.controls} role="group" aria-label="What happens next">
           {phase === 'lost' || phase === 'over'

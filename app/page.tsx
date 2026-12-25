@@ -66,13 +66,13 @@ export default function Home() {
           <div className={`wrap ${styles.opening}`}>
             <h1 id="title"><span>Lose the reply.</span> <span>See if your agent books twice.</span></h1>
             <div className={styles.offer}>
-              <p>Test how your AI agent handles failed responses, slow transactions and duplicate bookings. See what actually happened in the database: LostAck saves the booking, goes quiet, and then reads its own rows.</p>
+              <p>Test how your AI agent handles failed responses, slow transactions and duplicate bookings. See what actually happened in the database.</p>
               <div className={styles.actions}>
                 <RunDemo />
                 <StartTest className="button plain" />
                 <p className={styles.third}><Link href="/retell">Explore the Retell study</Link> <span>0 of 10 callers told the truth, then 10 of 10.</span></p>
               </div>
-              <p className={styles.facts}>Open source. Real PostgreSQL transactions. No API key needed for the demo.</p>
+              <p className={styles.facts}>Open source · Real PostgreSQL transactions · No API key needed for the demo</p>
             </div>
           </div>
           <Scene runs={scene} recordedOn={recordedOn} />

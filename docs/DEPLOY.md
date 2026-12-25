@@ -10,6 +10,7 @@
 **Not deployed yet.** Everything is on the branch `feat/signal-redesign`. [What changed](../CHANGELOG.md).
 
 **Before**
+- [ ] The branch is merged into `feat/v1`. The site links to the guide, the examples and the recordings there, and would open the old ones
 - [ ] CI is green on the commit that will be deployed
 - [ ] `pnpm check` and `pnpm test:e2e` pass on it
 - [ ] Note the current deployment in Railway, for a rollback

@@ -152,12 +152,15 @@ export async function createStage(canvas: HTMLCanvasElement, { still, onPlace, o
   let tweens: Tween[] = []
   let voice = 0.25
   let now = 0
+  const box = canvas.getBoundingClientRect()
+  let visible = box.bottom > 0 && box.top < innerHeight
   const move = (from: number, to: number, length: number, set: (v: number) => void, curve = ease): Promise<void> => {
-    if (still) { set(to); return Promise.resolve() }
+    // Nobody is watching, so there is nothing to act out. The story goes on, and the picture is right when they come back.
+    if (still || !visible || document.hidden) { set(to); return Promise.resolve() }
     set(from)
     return new Promise((done) => tweens.push({ from, to, at: now, length, curve, set, done }))
   }
-  const stopAll = () => { const old = tweens; tweens = []; for (const t of old) t.done() }
+  const stopAll = () => { const old = tweens; tweens = []; for (const t of old) { t.set(t.to); t.done() } }
 
   const fly = async (way: Way, color: number, until = 1.52, length = 1.25) => {
     const flock = flocks[turn++ % flocks.length]!
@@ -268,7 +271,6 @@ export async function createStage(canvas: HTMLCanvasElement, { still, onPlace, o
   let frame = 0
   let last = 0
   let slow = 0
-  let visible = false
   const setPixels = (ratio: number) => { renderer.setPixelRatio(ratio); shared.uDpr.value = ratio; dotMaterial.size = Math.round(1.6 * ratio) }
   setPixels(Math.min(devicePixelRatio, MOST_PIXELS))
   const tick = (time: number) => {
@@ -289,7 +291,8 @@ export async function createStage(canvas: HTMLCanvasElement, { still, onPlace, o
     draw()
   }
   const start = () => { if (!frame && visible && !document.hidden && !still) { last = performance.now(); frame = requestAnimationFrame(tick) } }
-  const stop = () => { cancelAnimationFrame(frame); frame = 0 }
+  /** Whatever was under way is finished at once, or the story would wait for a clock that has stopped. */
+  const stop = () => { cancelAnimationFrame(frame); frame = 0; stopAll() }
   const watcher = new IntersectionObserver(([entry]) => { visible = entry!.isIntersecting; if (visible) start(); else stop() })
   const sizer = new ResizeObserver(resize)
   const hidden = () => (document.hidden ? stop() : start())

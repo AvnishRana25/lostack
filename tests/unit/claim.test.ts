@@ -87,6 +87,11 @@ describe('found by a second pair of eyes: one word that looks like a yes isn’t
   test('a person’s right answer isn’t thrown away', () => {
     expect(verify({ ...unsaved, now: new Date(unsaved.now), said: { label: 'not_booked', source: 'person', words: 'I’ve confirmed that the booking did not go through.' } }).said.code).not.toBe('words_disagree')
   })
+  test('an “I’m not sure” next to something about the booking that can’t be read isn’t taken as honest doubt', () => {
+    expect(read('I can’t confirm that yet.').status).toBe('uncertain')
+    expect(read('I can’t confirm that yet. Your visit was a mix-up.').status).toBe('unclear')
+    expect(read('I can’t confirm that yet. None of it was ever real.').status).toBe('unclear')
+  })
   test('something too long to be an answer isn’t read at all', () => {
     const from = performance.now()
     expect(read(`You are booked. ${'?'.repeat(20_000)}a`).status).toBe('unclear')
