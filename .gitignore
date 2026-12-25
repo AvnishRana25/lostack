@@ -23,3 +23,6 @@ lib/generated/
 
 # Full local evidence from live runs. Never publish.
 .private/
+
+# Results of `pnpm lostack run`.
+lostack-results/

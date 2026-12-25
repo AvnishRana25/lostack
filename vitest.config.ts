@@ -15,8 +15,9 @@ export default defineConfig({
     sequence: { concurrent: true },
     testTimeout: 15_000,
     coverage: {
-      include: ['lib/**/*.ts'],
-      exclude: ['lib/generated/**'],
+      include: ['lib/**/*.ts', 'cli/**/*.ts'],
+      // The command's entry point is tested as a real process, in tests/e2e/cli.spec.ts.
+      exclude: ['lib/generated/**', 'cli/main.ts'],
       thresholds: { lines: 80, functions: 80, branches: 80, statements: 80 },
     },
   },

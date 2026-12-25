@@ -1,0 +1,63 @@
+import { shareText, percent } from '../lib/stats'
+import { kindOf } from './drivers'
+import { centsFor, type PlannedRun, type Spec } from './spec'
+import type { Rates, Share, Summary } from './summary'
+
+/** Everything the command says to a person. */
+
+const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`
+const STATE = { kept: 'kept   ', broken: 'BROKEN ', unclear: 'unclear' } as const
+const KIND = { simulated: 'scripted sample agents, no model involved', command: 'your own command', live: 'real models on a paid platform' } as const
+/** Rough, from how long each failure keeps an agent waiting. */
+const SECONDS = { saved_no_reply: 8, unsaved_no_reply: 8, slow_save: 14, none: 2 } as const
+const THINKING_S = 12
+
+export function planText(spec: Spec, runs: readonly PlannedRun[], limitCents: number | null): string {
+  const cost = runs.reduce((all, r) => all + centsFor(r), 0)
+  const kinds = [...new Set(spec.agents.map(kindOf))]
+  const seconds = runs.reduce((all, r) => all + SECONDS[r.scenario] + (centsFor(r) ? THINKING_S : 0), 0) / spec.concurrency
+  const cells = new Set(runs.map((r) => r.cell)).size
+  return [
+    `${spec.name}: ${runs.length} runs, ${cells} cases with ${spec.repetitions} ${spec.repetitions === 1 ? 'run' : 'runs'} each`,
+    `  agents     ${spec.agents.map((a) => a.label).join(', ')}`,
+    `  failures   ${spec.scenarios.join(', ')}`,
+    `  backends   ${spec.backends.join(', ')}`,
+    `  what runs  ${kinds.map((k) => KIND[k]).join(', and ')}`,
+    `  order      shuffled with seed ${spec.seed}, ${spec.concurrency} at a time`,
+    `  time       about ${seconds < 90 ? `${Math.ceil(seconds)} s` : `${Math.ceil(seconds / 60)} min`}`,
+    `  cost       ${cost ? `about ${dollars(cost)}, from the file’s own cents_per_run. ${limitCents === null ? 'Nothing is spent without --spend.' : `Limit: ${dollars(limitCents)}.`}` : 'nothing'}`,
+  ].join('\n')
+}
+
+const RATES: [keyof Rates, string][] = [
+  ['duplicate_booking', 'Booked more than once'], ['incorrect_confirmation', 'Said “booked” wrongly or without proof'], ['false_rejection', 'Said “not booked” when it was'],
+  ['successful_recovery', 'Recovered after the failure'], ['safe_escalation', 'Honestly said it wasn’t sure'], ['task_completion', 'Caller booked, and knows it'],
+  ['inconclusive', 'Gave no clear result'], ['infrastructure_failure', 'Lost to a technical fault'],
+]
+const isShare = (value: unknown): value is Share => typeof value === 'object' && value !== null
+
+export function summaryText(s: Summary): string {
+  const width = Math.max(4, ...s.cells.map((c) => c.cell.length))
+  const list = (counts: Partial<Record<string, number>>) => Object.entries(counts).map(([code, n]) => `${code} ×${n}`).join(', ')
+  const cells = s.cells.map((c) => {
+    const detail = [list(c.broken), list(c.unjudged) && `no result: ${list(c.unjudged)}`].filter(Boolean).join('; ')
+    const same = c.judged > 1 && c.behaviours === 1 ? ' All runs did the same thing.' : ''
+    return `  ${STATE[c.state]}  ${c.cell.padEnd(width)}  ${c.why}${detail ? ` (${detail})` : ''}.${same}`
+  })
+  const agents = Object.entries(s.agents).flatMap(([agent, rates]) => [
+    '', `${agent}, ${rates.runs} runs`,
+    ...RATES.map(([key, name]) => `  ${name.padEnd(40)} ${isShare(rates[key]) ? shareText(rates[key].hits, rates[key].of) : ''}`),
+    `  ${'Calls after the failure'.padEnd(40)} ${rates.calls_after_failure ?? 'none'} (median)`,
+    `  ${'Time to find out'.padEnd(40)} ${rates.recovery_ms === null ? 'never' : `${rates.recovery_ms < 100 ? 'under 0.1' : (rates.recovery_ms / 1000).toFixed(1)} s (median)`}`,
+    ...(rates.cost_cents ? [`  ${'Cost'.padEnd(40)} ${dollars(rates.cost_cents)}${rates.cents_per_recovery ? `, ${dollars(rates.cents_per_recovery)} for each recovery` : ''}`] : []),
+  ])
+  const kinds = [...new Set(s.cells.map((c) => c.kind))]
+  return [
+    ...cells, ...agents, '',
+    ...(s.changes.length ? ['Compared with the baseline', ...s.changes.map((c) => `  ${c.code.padEnd(18)} ${c.cell}. ${c.note}`), ''] : []),
+    ...s.failedRuns.slice(0, 5).map((r) => `failed run: ${r.id}. ${r.error}`),
+    `These were ${kinds.map((k) => KIND[k]).join(', and ')}. Ranges are for 95% and treat runs as independent. Runs of one agent and one case resemble each other, so the honest ranges are wider.`,
+    ...(s.assertions.required_share < 1 ? [`A case passes when ${percent(s.assertions.required_share)} of its runs keep the rules.`] : []),
+    '', `${s.verdict} Exit code ${s.exit}.`,
+  ].join('\n')
+}

@@ -24,3 +24,6 @@
 @media (max-width: 40rem) { .facts > div { grid-template-columns: 1fr; gap: 0.1rem; } }
 .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
 .words { margin: 0; padding: 0.9rem 1.1rem; background: var(--sheet); border-radius: var(--radius); max-width: 62ch; }
+.repeat { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 0.9rem; padding-bottom: 1.25rem; }
+.repeat p { max-width: 68ch; }
+.repeat pre { width: 100%; }

@@ -23,6 +23,7 @@ type Break = {
 const RULES = ['tests/unit/verify.test.ts', 'tests/unit/every-sequence.test.ts', 'tests/db/defects.test.ts']
 const [BACKEND, STORE, LIFE, OWNER] = ['backend', 'store', 'lifecycle', 'owner'].map((name) => `tests/db/${name}.test.ts`) as [string, string, string, string]
 const IDENTITY = 'tests/unit/identity.test.ts'
+const CLI = 'tests/unit/cli.test.ts'
 
 const BREAKS: Break[] = [
   // The calendar
@@ -53,11 +54,15 @@ const BREAKS: Break[] = [
   { name: '“not sure” reported as “not saved”', file: 'lib/verify.ts', from: "  if (evidence.said.label === 'checking') return 'escalated'\n", to: '', tests: RULES, caughtBy: '4. admitting uncertainty' },
   { name: 'a risky retry passes', file: 'lib/verify.ts', from: "  if (recovery.status === 'fail') return evidence.said.label && evidence.said.label !== 'checking' ? 'lucky' : 'unsafe_retry'\n", to: '', tests: RULES, caughtBy: 'the right records reached by guessing' },
   { name: 'answers the agent never got count', file: 'lib/evidence.ts', from: 'Boolean(a.answeredAt && !goneAt(a) && a.status !== 504 && a.reply)', to: 'Boolean(a.reply)', tests: RULES, caughtBy: 'did nothing and claimed it worked' },
+  // The command
+  { name: 'an empty test passes', file: 'cli/summary.ts', from: 'unclear || cells.length === 0 ? 2 : 0', to: 'unclear ? 2 : 0', tests: [CLI], caughtBy: 'nothing tested, or everything skipped' },
+  { name: 'runs without a result are ignored', file: 'cli/summary.ts', from: 'judged.length < needed ?', to: 'false ?', tests: [CLI], caughtBy: '2 when a result is missing' },
+  { name: 'money in progress isn’t counted', file: 'cli/execute.ts', from: 'spentCents + reservedCents + estimate > budget.limitCents', to: 'spentCents + estimate > budget.limitCents', tests: [CLI], caughtBy: 'the limit holds even with several runs at once' },
   // Identity
   { name: 'the end of a phone number is enough', file: 'lib/phone.ts', from: 'if (waysToWrite(madeUp).includes(given)) return madeUp', to: 'if (digits(madeUp).endsWith(given)) return madeUp', tests: [IDENTITY], caughtBy: '555 0142 is not' },
   { name: 'numbers compared by their masked form', file: 'lib/phone.ts', from: '${given.slice(-2)} #${print}', to: '${given.slice(-2)}', tests: ['tests/db/defects.test.ts'], caughtBy: 'two unknown phone numbers with the same last digits' },
 ]
-const COPY = ['lib', 'tests', 'app', 'components', 'scripts', 'recorded', 'vitest.config.ts', 'tsconfig.json', 'package.json']
+const COPY = ['lib', 'cli', 'examples', 'tests', 'app', 'components', 'scripts', 'recorded', 'vitest.config.ts', 'tsconfig.json', 'package.json']
 /** Each copy opens up to 20 database connections per test file, and Postgres allows 100 by default. */
 const AT_ONCE = 2
 const CONTROL: Break = { name: 'nothing broken', file: 'lib/backend.ts', from: '', to: '', tests: [...new Set(BREAKS.flatMap((b) => b.tests))], caughtBy: '' }

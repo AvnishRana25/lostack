@@ -9,6 +9,7 @@ import { Requests } from './Requests'
 import { Settling } from './Settling'
 import { StartTest } from './StartTest'
 import { resultWord, slotText, zoneText } from '@/lib/describe'
+import { testFile } from '@/lib/repeat'
 import { CONTRACT, DELIVERY, SCENARIO, TWIN } from '@/lib/scenarios'
 import type { SessionView } from '@/lib/store'
 
@@ -78,6 +79,14 @@ export function Report({ report, owner }: { report: SessionView; owner?: string 
               <div><dt>Limits</dt><dd>{verdict.limits.join(' ')}</dd></div>
               <div><dt>Final</dt><dd>{report.finalisedAt ? `Fixed on ${report.finalisedAt.slice(0, 10)} at ${report.finalisedAt.slice(11, 19)} UTC by version ${verdict.version} of the rules. It can’t change after that. It’s deleted 7 days after the test began.` : 'Not yet. A request is still open.'}</dd></div>
             </dl>
+            <details className={styles.raw}>
+              <summary>Run this again and again, from your terminal or CI</summary>
+              <div className={styles.repeat}>
+                <p>Save this as <code>reliability.yaml</code> in a copy of <a href="https://github.com/AvnishRana25/lostack#test-it-in-ci">LostAck’s code</a>, point it at your agent, and run <code>pnpm lostack run reliability.yaml</code>. It exits with 0, 1 or 2 for kept, broken and can’t say.</p>
+                <Copy text={testFile(setup)} label="Copy the test file" />
+                <pre tabIndex={0}>{testFile(setup)}</pre>
+              </div>
+            </details>
             <details className={styles.raw}>
               <summary>Raw evidence for engineers</summary>
               <pre tabIndex={0}>{JSON.stringify({ setup, intent, bookings, attempts, said: report.said, connections: report.connections, verdict }, null, 2)}</pre>
