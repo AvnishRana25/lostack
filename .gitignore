@@ -1,0 +1,22 @@
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+coverage/
+playwright-report/
+test-results/
+.DS_Store
+
+# Private business notes. Never publish. Git does not back this file up.
+docs/BUSINESS.md
+
+# Third-party design skills. Reinstall steps are in CLAUDE.md.
+.claude/skills/
+.claude/settings.local.json
+.taste-skill/
+.impeccable/*
+!.impeccable/config.json
+lib/generated/

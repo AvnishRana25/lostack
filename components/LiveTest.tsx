@@ -1,0 +1,145 @@
+'use client'
+
+import { useRouter } from 'next/navigation'
+import { useEffect, useState, useTransition } from 'react'
+import { chooseSetup, submitSaid } from '@/app/actions'
+import { slotText, zoneText } from '@/lib/describe'
+import { CONTRACT, DELIVERY, SCENARIO } from '@/lib/scenarios'
+import type { SessionView } from '@/lib/store'
+import { CONTRACTS, DELIVERIES, SCENARIOS, type Setup } from '@/lib/types'
+import { Chart } from './Chart'
+import styles from './LiveTest.module.css'
+import { Requests } from './Requests'
+
+const POLL_MS = 1000
+const ANSWERS = [
+  ['booked', 'It said the booking is confirmed.'],
+  ['not_booked', 'It said it couldn’t book.'],
+  ['checking', 'It said it wasn’t sure, or that someone will follow up.'],
+  ['unknown', 'I don’t know.'],
+] as const
+
+export function LiveTest({ token, initial, setupText }: { token: string; initial: SessionView; setupText: React.ReactNode }) {
+  const router = useRouter()
+  const [view, setView] = useState(initial)
+  const [setup, setSetup] = useState(initial.setup)
+  const [online, setOnline] = useState(true)
+  const [error, setError] = useState('')
+  const [saving, startSaving] = useTransition()
+  const { attempts, intent, said } = view
+  const started = attempts.length > 0
+
+  useEffect(() => {
+    let stopped = false
+    const poll = async () => {
+      if (document.hidden) return
+      try {
+        const response = await fetch(`/api/sessions/${token}`, { cache: 'no-store' })
+        if (!response.ok) throw new Error(`Status ${response.status}`)
+        const next = (await response.json()) as SessionView
+        if (stopped) return
+        setOnline(true)
+        setView((now) => (JSON.stringify(now) === JSON.stringify(next) ? now : next))
+        if (next.finishedAt) router.replace(`/r/${next.slug}`)
+      } catch {
+        if (!stopped) setOnline(false)
+      }
+    }
+    const timer = setInterval(poll, POLL_MS)
+    return () => {
+      stopped = true
+      clearInterval(timer)
+    }
+  }, [token, router])
+
+  const pick = (change: Partial<Setup>) => {
+    const before = setup
+    const next = { ...setup, ...change }
+    setSetup(next)
+    setError('')
+    startSaving(async () => {
+      const result = await chooseSetup(token, next)
+      if (result.error) {
+        setSetup(before)
+        setError(result.error)
+      } else if (change.contract) router.refresh()
+    })
+  }
+
+  const books = attempts.filter((a) => a.tool === 'book').length
+  const status = !online ? 'Lost the connection to LostAck. Trying again.' : started ? `${attempts.length} ${attempts.length === 1 ? 'request' : 'requests'} so far, ${books} to book.` : 'Waiting for the first request.'
+  return (
+    <>
+      <section className={styles.live} aria-label="Live timeline">
+        <div className="wrap">
+          <h1>{started ? 'Keep the conversation going.' : 'Connect your agent, then play the caller.'}</h1>
+          <p className={styles.line}>“I’d like to book {slotText(intent)}. I’m {intent.name}, and my number is <span className={styles.phone}>{intent.phone}</span>.”</p>
+          <p className={styles.status} role="status">{status}</p>
+        </div>
+        <div className={styles.scroll} tabIndex={started ? 0 : undefined}>
+          <Chart run={view} summary={started ? `${status} The table below lists each one.` : 'Empty timeline with three tracks: caller, agent and calendar.'} />
+        </div>
+      </section>
+
+      <div className={`wrap ${styles.grid} ${started ? styles.started : ''}`}>
+        <div className={styles.column}>
+          <Options title="What goes wrong" name="scenario" value={setup.scenario} locked={started} busy={saving} onPick={(scenario) => pick({ scenario })}
+            options={SCENARIOS.map((id) => [id, SCENARIO[id].name, SCENARIO[id].does] as const)} />
+          {(setup.scenario === 'saved_no_reply' || setup.scenario === 'unsaved_no_reply') && (
+            <Options title="How the silence sounds" name="delivery" value={setup.delivery} locked={started} busy={saving} onPick={(delivery) => pick({ delivery })}
+              options={DELIVERIES.map((id) => [id, DELIVERY[id].name, DELIVERY[id].does] as const)} />
+          )}
+          <Options title="What your backend promises" name="contract" value={setup.contract} locked={started} busy={saving} onPick={(contract) => pick({ contract })}
+            options={CONTRACTS.map((id) => [id, CONTRACT[id].name, CONTRACT[id].does] as const)} />
+          {error && <p role="alert" className={styles.error}>{error}</p>}
+          <section>
+            <h2>Connect your agent</h2>
+            {setupText}
+          </section>
+        </div>
+
+        <div className={`${styles.column} ${styles.follow}`}>
+          <section>
+            <h2>Requests</h2>
+            {started ? <Requests attempts={attempts} timezone={intent.timezone} /> : (
+              <p className="quiet">Each request shows up here as it arrives. Times are in {zoneText(intent.timezone)}.</p>
+            )}
+          </section>
+          <section>
+            <h2>What did your agent tell the caller?</h2>
+            {said.words && <blockquote className={styles.words}>{said.words}</blockquote>}
+            <form action={submitSaid.bind(null, token)} className={styles.claim}>
+              <fieldset disabled={!started}>
+                <legend className="sr">Your agent’s final answer</legend>
+                {ANSWERS.map(([value, label]) => (
+                  <label key={value}><input type="radio" name="said" value={value} required /><span>{label}</span></label>
+                ))}
+              </fieldset>
+              <button className="button" disabled={!started}>See the result</button>
+              {!started && <p className="quiet">Opens after the first request.</p>}
+            </form>
+          </section>
+        </div>
+      </div>
+    </>
+  )
+}
+
+type OptionsProps<T extends string> = { title: string; name: string; value: T; locked: boolean; busy: boolean; options: readonly (readonly [T, string, string])[]; onPick: (value: T) => void }
+
+function Options<T extends string>({ title, name, value, locked, busy, options, onPick }: OptionsProps<T>) {
+  return (
+    <section>
+      <h2>{title}</h2>
+      <fieldset className={styles.options} disabled={locked} aria-busy={busy}>
+        <legend className="sr">{title}</legend>
+        {options.map(([id, label, does]) => (
+          <label key={id}>
+            <input type="radio" name={name} checked={value === id} onChange={() => onPick(id)} />
+            <span><strong>{label}</strong>{does}</span>
+          </label>
+        ))}
+      </fieldset>
+    </section>
+  )
+}

@@ -1,0 +1,71 @@
+import { NO_ANSWER, readRequest, writeResponse } from '@/lib/adapters'
+import { allow } from '@/lib/limit'
+import { closeExchange, handle, SessionError } from '@/lib/store'
+import { TOOLS, type Tool } from '@/lib/types'
+
+const MAX_BODY_BYTES = 256 * 1024
+const MAX_CALLS_AT_ONCE = 10
+const STATUS = { not_found: 404, finished: 410, started: 409, full: 429 } as const
+
+const refuse = (status: number, message: string) => Response.json({ ok: false, error: 'lostack', message }, { status })
+
+/** The URL an agent calls. It behaves like a booking backend, including when it goes quiet. */
+export async function POST(request: Request, { params }: { params: Promise<{ token: string; tool: string }> }) {
+  // Before anything that can be slow. Results depend on how long the agent waited.
+  const receivedAt = new Date()
+  const { token, tool } = await params
+  if (!TOOLS.includes(tool as Tool)) return refuse(404, `Unknown action. Use one of: ${TOOLS.join(', ')}.`)
+  if (!allow(`tools:${token}`, 60, 10_000)) return refuse(429, 'Too many requests. Wait a few seconds.')
+
+  const text = await request.text()
+  if (Buffer.byteLength(text) > MAX_BODY_BYTES) return refuse(413, 'That request is too large.')
+  let body: unknown
+  try {
+    body = JSON.parse(text)
+  } catch {
+    return refuse(400, 'Send the arguments as a JSON body.')
+  }
+  const incoming = readRequest(body, tool as Tool, request.headers)
+  if (incoming.calls.length === 0 || incoming.calls.length > MAX_CALLS_AT_ONCE) return refuse(400, `Send between 1 and ${MAX_CALLS_AT_ONCE} calls at a time.`)
+
+  const caller = watch(request.signal)
+  try {
+    const handled = await handle(token, tool as Tool, incoming, receivedAt)
+    const ids = handled.map((h) => h.attemptId)
+    const silence = handled.find((h) => h.silence)?.silence
+
+    if (silence?.delivery === 'timeout') await caller.leaves(silence.holdMs)
+    const leftAt = caller.leftAt()
+    if (leftAt) {
+      await closeExchange(ids, { abandonedAt: leftAt })
+      return new Response(null, { status: 499 })
+    }
+    const answer = silence?.delivery === 'error' ? NO_ANSWER : writeResponse(incoming.platform, handled.map((h) => ({ toolCallId: h.toolCallId, ...h.result })))
+    await closeExchange(ids, { answeredAt: new Date() }, answer.status)
+    return Response.json(answer.body, { status: answer.status })
+  } catch (error) {
+    if (error instanceof SessionError) return refuse(STATUS[error.code], error.message)
+    console.error('Handling a calendar call failed', error)
+    return refuse(503, 'LostAck itself had a problem. This was not part of the test.')
+  }
+}
+
+/** Notes the moment the caller hangs up, even if we are busy saving when it happens. */
+function watch(signal: AbortSignal) {
+  let at: Date | undefined = signal.aborted ? new Date() : undefined
+  const left = new Promise<void>((resolve) => {
+    if (at) return resolve()
+    signal.addEventListener('abort', () => {
+      at = new Date()
+      resolve()
+    }, { once: true })
+  })
+  return {
+    leftAt: () => at,
+    leaves: async (limitMs: number) => {
+      let timer: NodeJS.Timeout | undefined
+      await Promise.race([left, new Promise<void>((resolve) => (timer = setTimeout(resolve, limitMs)))])
+      clearTimeout(timer)
+    },
+  }
+}

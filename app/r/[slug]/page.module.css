@@ -1,0 +1,24 @@
+.top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1.5rem 3rem; padding-block: clamp(2.25rem, 6vw, 5rem) clamp(1.75rem, 4vw, 3rem); }
+.verdict { display: grid; gap: 0.75rem; max-width: 52rem; }
+.verdict h1 { font-size: clamp(2.125rem, 5.2vw, 4.25rem); letter-spacing: -0.03em; line-height: 1.03; }
+.pass { color: var(--green); }
+.fail { color: var(--red); }
+.inconclusive, .not_tested, .settling { color: var(--ink-2); }
+.reason { font-size: 1.1875rem; max-width: 62ch; }
+.field { background: var(--yellow); padding-block: 2rem; }
+.scroll { padding-left: max(var(--gutter), calc((100vw - 90rem) / 2 + var(--gutter))); overflow-x: auto; }
+.body { display: grid; gap: clamp(2.5rem, 5vw, 4.5rem); padding-block: clamp(2.5rem, 5vw, 4.5rem); }
+.body > * { max-width: 72rem; }
+.body section { display: grid; gap: 1rem; }
+.body h2 { font-size: 1.625rem; }
+.fix p { font-size: 1.1875rem; max-width: 62ch; }
+.facts > div { display: grid; grid-template-columns: 10rem 1fr; gap: 1rem; padding: 0.7rem 0; border-bottom: 1px solid var(--line); }
+.facts dt { color: var(--ink-2); }
+.raw { border-top: 1px solid var(--line); }
+.raw summary { padding-block: 0.9rem; font-weight: 600; }
+.raw pre { margin: 0; padding: 1rem; max-height: 28rem; overflow: auto; background: var(--sheet); border-radius: var(--radius); font-size: 0.8125rem; }
+.next p { max-width: 56ch; margin-top: 0.4rem; }
+.next { background: var(--sheet); padding-block: clamp(2rem, 4vw, 3.5rem); }
+.next > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.25rem; }
+@media (max-width: 52rem) { .scroll { padding-inline: var(--gutter); overflow: visible; } }
+@media (max-width: 40rem) { .facts > div { grid-template-columns: 1fr; gap: 0.1rem; } }

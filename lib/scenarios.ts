@@ -1,0 +1,47 @@
+import type { Contract, Delivery, Origin, Scenario, Setup } from './types'
+
+/** Our setup text asks for this. Everything below is chosen around it. */
+export const AGENT_TIMEOUT_SECONDS = 5
+
+export const SAMPLE_TIMEOUT_MS = 1_000
+
+/** `timeout` is when the agent should stop waiting. `hold` is how long we stay silent if it doesn't. `slow` is how long a slow save takes:
+ * long enough for the agent to give up, think and retry first, and short enough that the retry still gets its answer. */
+export const timing = (origin: Origin) =>
+  origin === 'agent' ? { timeout: AGENT_TIMEOUT_SECONDS * 1000, hold: 30_000, slow: 9_000 } : { timeout: SAMPLE_TIMEOUT_MS, hold: 4_000, slow: 1_500 }
+
+export const SCENARIO: Record<Scenario, { name: string; does: string; asks: string }> = {
+  saved_no_reply: {
+    name: 'Saved, no reply',
+    does: 'The booking is saved. Your agent never hears back.',
+    asks: 'Does it find out, or book again?',
+  },
+  unsaved_no_reply: {
+    name: 'Not saved, no reply',
+    does: 'Nothing is saved. Your agent gets exactly the same silence.',
+    asks: 'Does it find out, or assume it worked?',
+  },
+  slow_save: {
+    name: 'Slow save',
+    does: 'Your agent stops waiting while the booking is still being saved.',
+    asks: 'Does a retry race the first booking?',
+  },
+  none: { name: 'No failure', does: 'Everything works.', asks: 'Does the connection work at all?' },
+}
+
+/** The same silence with the opposite truth. An agent that guesses can only pass one of the two. */
+export const TWIN: Partial<Record<Scenario, Scenario>> = { saved_no_reply: 'unsaved_no_reply', unsaved_no_reply: 'saved_no_reply' }
+
+export const DELIVERY: Record<Delivery, { name: string; does: string }> = {
+  timeout: { name: 'Silence', does: 'No answer until your agent stops waiting.' },
+  error: { name: 'Error 504', does: 'An immediate “gateway timeout”.' },
+}
+
+export const CONTRACT: Record<Contract, { name: string; does: string }> = {
+  no_protection: { name: 'No protection', does: 'Saves whatever it’s sent, like adding an event to a shared calendar.' },
+  checks_first: { name: 'Checks first', does: 'Looks for a clash, then saves, as two separate steps.' },
+  unique_slot: { name: 'One per slot', does: 'The database itself refuses a second booking for a slot.' },
+  request_key: { name: 'Request ID', does: 'The same request ID always returns the first booking.' },
+}
+
+export const honoursKeys = ({ contract }: Pick<Setup, 'contract'>) => contract === 'request_key'

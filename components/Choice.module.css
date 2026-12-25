@@ -1,0 +1,14 @@
+.choice legend { float: left; padding: 0.5rem 0.9rem 0 0; font-weight: 500; min-width: 5.75rem; }
+.choice > div { display: flex; flex-wrap: wrap; }
+.choice label { position: relative; cursor: pointer; }
+.choice input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.choice span { display: block; padding: 0.5rem 0.85rem; border-radius: var(--radius); font-weight: 500; transition: background 0.18s var(--ease); }
+.choice label:hover span { background: rgb(255 255 255 / 0.5); }
+.choice input:checked + span { background: var(--white); font-weight: 650; }
+.choice input:focus-visible + span { outline: 3px solid var(--blue); outline-offset: 2px; }
+@media (max-width: 52rem) {
+  .choice { width: 100%; }
+  .choice legend { float: none; padding: 0 0 0.35rem; }
+  .choice > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.25rem; }
+  .choice span { background: rgb(255 255 255 / 0.32); padding: 0.6rem 0.75rem; overflow-wrap: anywhere; }
+}

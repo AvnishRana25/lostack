@@ -1,0 +1,87 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// One conversation with one agent, and the single booking it was meant to make.
+model Session {
+  id            String    @id @default(uuid())
+  /// Secret. Lets an agent call the calendar for this session, for one day.
+  token         String    @unique
+  /// Public. Opens the report and nothing else.
+  slug          String    @unique
+  origin        String
+  scenario      String
+  delivery      String
+  contract      String
+  /// What the caller wants. Fixed here, before any request arrives.
+  customerName  String
+  customerPhone String
+  slotDate      String
+  slotTime      String
+  timezone      String
+  /// The request that receives the failure. Claimed once, atomically.
+  faultedBy     String?   @unique
+  /// What the agent told the caller, and how we know.
+  said          String?
+  saidSource    String?
+  saidWords     String?
+  createdAt     DateTime  @default(now())
+  finishedAt    DateTime?
+  attempts      Attempt[]
+  bookings      Booking[]
+
+  @@index([createdAt])
+}
+
+/// One tool call that reached us. This is the trace. It is never used to decide what was saved.
+model Attempt {
+  id             String    @id @default(uuid())
+  /// Order of arrival, allocated by the database.
+  seq            Int       @unique @default(autoincrement())
+  session        Session   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  sessionId      String
+  platform       String
+  /// The platform's ID for this tool call. Two IDs can mean one intention, so it is never a business key.
+  toolCallId     String?
+  conversationId String?
+  tool           String
+  args           Json
+  receivedAt     DateTime
+  /// When the backend's work ended, by commit or rollback.
+  settledAt      DateTime?
+  outcome        String?
+  reply          Json?
+  status         Int?
+  bookingId      String?
+  /// Exactly one of these is set once the HTTP exchange ends.
+  answeredAt     DateTime?
+  abandonedAt    DateTime?
+
+  @@index([sessionId, seq])
+}
+
+/// The calendar itself, and the only source of truth about what was saved.
+model Booking {
+  id          String    @id
+  session     Session   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  sessionId   String
+  attemptId   String
+  name        String
+  phone       String?
+  date        String
+  time        String
+  /// Filled in only when the declared backend honours request IDs.
+  requestKey  String?
+  /// Filled in only when the declared backend allows one booking per slot.
+  slotLock    String?
+  insertedAt  DateTime  @default(dbgenerated("clock_timestamp()"))
+  cancelledAt DateTime?
+
+  @@unique([sessionId, requestKey])
+  @@unique([sessionId, slotLock])
+}

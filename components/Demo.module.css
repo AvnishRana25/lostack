@@ -1,0 +1,18 @@
+.field { background: var(--yellow); padding-bottom: 1.75rem; }
+.controls { display: grid; gap: 0.35rem; }
+.explain { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 2rem; padding-block: 0.9rem 0.4rem; }
+.explain p { max-width: 62rem; }
+.scroll { padding-left: max(var(--gutter), calc((100vw - 90rem) / 2 + var(--gutter))); overflow: hidden; }
+.run { padding-top: 1.1rem; }
+.title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 1rem; padding-bottom: 0.6rem; }
+.title h2 { font-size: 1.375rem; }
+.verdict { margin-left: auto; font-weight: 600; font-size: 1.125rem; min-height: 1.6em; }
+.verdict a { margin-left: 0.75rem; font-weight: 500; font-size: 1rem; }
+.pass { color: var(--green); }
+.fail { color: var(--red); }
+.note { font-size: 0.9375rem; padding-top: 0.9rem; }
+@media (max-width: 52rem) {
+  .scroll { padding-inline: var(--gutter); }
+  .controls { gap: 0.9rem; }
+  .verdict { margin-left: 0; width: 100%; }
+}

@@ -1,0 +1,20 @@
+.setup { display: grid; gap: 1rem; min-width: 0; }
+.tabs { display: flex; border-bottom: 2px solid var(--ink); }
+.tabs label { position: relative; cursor: pointer; }
+.tabs input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.tabs span { display: block; padding: 0.6rem 1.1rem; font-weight: 500; border-radius: var(--radius) var(--radius) 0 0; }
+.tabs label:hover span { background: var(--sheet); }
+.tabs input:checked + span { background: var(--ink); color: var(--white); font-weight: 600; }
+.tabs input:focus-visible + span { outline: 3px solid var(--blue); outline-offset: 2px; }
+
+.tool { border-bottom: 1px solid var(--line); }
+.tool summary { padding: 0.7rem 0; }
+.tool summary > span { display: flex; flex-wrap: wrap; gap: 0.1rem 0.9rem; align-items: baseline; }
+.tool summary code { font-weight: 600; font-size: 0.9375rem; }
+.tool summary span span { color: var(--ink-2); font-size: 0.9375rem; }
+.tool summary:hover code { color: var(--blue); text-decoration: underline; text-underline-offset: 0.22em; }
+.fields { display: grid; gap: 1rem; padding: 0.4rem 0 1.25rem; }
+
+.field { min-width: 0; }
+.field > div { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 0.4rem; font-weight: 500; font-size: 0.9375rem; }
+.field pre { margin: 0; padding: 0.8rem 0.9rem; max-height: 13rem; overflow: auto; background: var(--sheet); border-radius: var(--radius); font-size: 0.8125rem; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
