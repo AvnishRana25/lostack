@@ -1,0 +1,9 @@
+.ranges dl > div { display: grid; grid-template-columns: 14rem 13rem minmax(0, 1fr); align-items: center; gap: 0.25rem 1.5rem; padding-block: 0.8rem; border-top: 1px solid var(--line); }
+.ranges dt { font-weight: 500; }
+.words { color: var(--muted); font-size: 0.9375rem; }
+.scale { position: relative; height: 1.5rem; background: linear-gradient(90deg, var(--control) 1px, transparent 1px) 0 0 / 50% 100%, linear-gradient(90deg, var(--control), var(--control)) right / 1px 100% no-repeat; }
+.scale i { position: absolute; top: 0.35rem; bottom: 0.35rem; background: color-mix(in srgb, var(--request) 32%, transparent); }
+.scale b { position: absolute; top: 0; bottom: 0; width: 0.5rem; translate: -50% 0; background: var(--text); }
+.axis { display: flex; justify-content: space-between; max-width: none; margin-left: calc(27rem + 3rem); color: var(--muted); font-size: 0.875rem; }
+.axis span:nth-child(2) { translate: 3.5rem 0; }
+@media (max-width: 62rem) { .ranges dl > div { grid-template-columns: 1fr auto; } .scale { grid-column: 1 / -1; } .axis { margin-left: 0; } }

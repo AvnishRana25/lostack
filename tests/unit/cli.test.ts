@@ -138,6 +138,7 @@ describe('money', () => {
     await writeFile(path, `${lines.slice(0, -1).join('\n')}\n`) // the power went before the second result was written down
     const { spentCents, summary } = await go(s, path, paid(10), { limitCents: 30, resume: true })
     expect(spentCents).toBe(30) // 10 finished, 10 cut off, and only one more fits
+    expect(summary.observations).toMatchObject({ new: 1, reused: 1 })
     expect(summary).toMatchObject({ spentCents: 30, exit: 2, notes: [expect.stringContaining('cut off')] })
   })
   test('paid results are never overwritten, whatever starts next', async () => {

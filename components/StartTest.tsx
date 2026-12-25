@@ -4,7 +4,7 @@ import { useFormStatus } from 'react-dom'
 import { startTest } from '@/app/actions'
 import type { Setup } from '@/lib/types'
 
-export function StartTest({ label = 'Test your agent', setup }: { label?: string; setup?: Setup }) {
+export function StartTest({ label = 'Test your agent', setup, className = 'button' }: { label?: string; setup?: Setup; className?: string }) {
   return (
     <form
       action={(data) => {
@@ -13,12 +13,12 @@ export function StartTest({ label = 'Test your agent', setup }: { label?: string
       }}
     >
       {setup && Object.entries(setup).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
-      <Submit label={label} />
+      <Submit label={label} className={className} />
     </form>
   )
 }
 
-function Submit({ label }: { label: string }) {
+function Submit({ label, className }: { label: string; className: string }) {
   const { pending } = useFormStatus()
-  return <button className="button" disabled={pending}>{pending ? 'Starting…' : label}</button>
+  return <button className={className} disabled={pending}>{pending ? 'Starting…' : label}</button>
 }

@@ -1,0 +1,26 @@
+.race { --label: 9rem; display: grid; gap: 2rem; min-width: 0; }
+.chart { position: relative; display: grid; grid-template-columns: var(--label) 1fr; align-items: center; gap: 0.75rem 0; padding: 2.75rem 0 1rem; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.label { font-size: 0.9375rem; font-weight: 500; }
+.lane { position: relative; height: 3.25rem; }
+.lane > span { position: absolute; top: 0.4rem; height: 2.45rem; display: flex; align-items: center; font-size: 0.875rem; white-space: nowrap; transition: opacity var(--calm), left var(--slow) var(--ease), width var(--slow) var(--ease); }
+.open { padding-left: 0.75rem; border: 1px dashed var(--saved); border-right: 0; color: var(--saved); background: color-mix(in srgb, var(--saved) 9%, transparent); overflow: hidden; }
+.again { border-color: var(--signal); color: var(--signal); background: color-mix(in srgb, var(--signal) 9%, transparent); }
+.commit, .double, .refused { padding: 0 0.7rem; translate: -100% 0; font-weight: 550; color: #121312; }
+.commit { background: var(--saved); }
+.lane .double { background: var(--lost); translate: 0 0; }
+.lane .refused { background: var(--paper); }
+.look { padding: 0 0.7rem; background: var(--request); color: #121312; font-weight: 550; }
+.gave { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--signal); transition: opacity var(--calm), left var(--slow) var(--ease); }
+.gave i { position: absolute; top: 0.6rem; left: 0.5rem; color: var(--signal); font-style: normal; font-size: 0.875rem; white-space: nowrap; }
+.later { opacity: 0; }
+.steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1rem; }
+.steps button { display: grid; align-content: start; gap: 0.35rem; height: 100%; width: 100%; padding: 0.9rem 0.9rem 0.9rem 0; border: 0; border-top: 2px solid var(--line); background: none; text-align: left; color: var(--muted); font-size: 0.9375rem; line-height: 1.5; transition: border-color var(--quick), color var(--quick); }
+.steps button:hover { border-color: var(--control); }
+.steps strong { color: var(--text); font-weight: 550; }
+.steps button[aria-current] { border-color: var(--signal); color: var(--text); }
+@media (max-width: 62rem) { .steps { grid-template-columns: 1fr; gap: 0; } .steps button { height: auto; border-top-width: 1px; } }
+@media (max-width: 40rem) {
+  .race { --label: 0rem; }
+  .chart { grid-template-columns: 1fr; gap: 0.1rem; }
+  .label { margin-top: 0.6rem; color: var(--muted); font-size: 0.875rem; }
+}

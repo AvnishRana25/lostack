@@ -1,4 +1,6 @@
-.manage { padding: 1.1rem 1.25rem 1.25rem; background: var(--sheet); border-radius: var(--radius); }
-.manage p { max-width: 68ch; }
+.manage { display: grid; gap: 1rem; margin-bottom: 4rem; padding: 1.75rem; background: var(--raised); border: 1px solid var(--line); border-radius: var(--radius); }
+.manage h2 { font-size: 1.75rem; }
 .buttons { display: flex; flex-wrap: wrap; gap: 0.6rem; }
-.delete { background: var(--red); }
+.delete { background: var(--lost); color: var(--white); }
+.delete:hover { background: color-mix(in srgb, var(--lost) 85%, #000); }
+@media print { .manage { display: none; } }

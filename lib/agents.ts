@@ -72,4 +72,15 @@ export async function careful(options: SampleOptions): Promise<SampleResult> {
   return unsure
 }
 
+/** Sends the same request again, with the same request ID, until it hears something. Only safe where the backend honours those. Used for the opening scene. */
+export async function repeater(options: SampleOptions): Promise<SampleResult> {
+  const { intent } = options
+  const call = client(options)
+  const request = { date: intent.date, time: intent.time, name: intent.name, phone: intent.phone, request_id: crypto.randomUUID() }
+  await call('check_slots', { date: intent.date })
+  const reply = (await call('book', request)) ?? (await call('book', request))
+  if (!reply) return unsure
+  return reply.ok ? booked(intent) : gone(intent)
+}
+
 export const runSample = (sample: Sample, options: SampleOptions) => (sample === 'hasty' ? hasty : careful)(options)

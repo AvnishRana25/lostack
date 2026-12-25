@@ -1,0 +1,15 @@
+.truth { display: grid; gap: 2.25rem; }
+.rows { display: grid; gap: 2.25rem; }
+.row p { margin-top: 0.1rem; color: var(--muted); }
+.row strong { color: var(--text); }
+.squares { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: clamp(0.3rem, 0.7vw, 0.6rem); margin-top: 0.9rem; }
+.squares span { aspect-ratio: 1; transition: background var(--calm) calc(var(--i) * 35ms), box-shadow var(--calm) calc(var(--i) * 35ms); }
+.passed { background: var(--saved); }
+/* Hollow: the right colour on the outside, and nothing behind it. */
+.lucky { background: transparent; box-shadow: inset 0 0 0 3px var(--saved); }
+.false { background: repeating-linear-gradient(45deg, var(--lost) 0 4px, color-mix(in srgb, var(--lost) 72%, var(--ground)) 4px 8px); }
+.reading { min-height: 4.8em; }
+.key { display: flex; flex-wrap: wrap; gap: 0.4rem 1.5rem; color: var(--muted); font-size: 0.9375rem; }
+.key li { display: inline-flex; align-items: center; gap: 0.55rem; }
+.key i { width: 0.85rem; height: 0.85rem; }
+.key .lucky { box-shadow: inset 0 0 0 2px var(--saved); }

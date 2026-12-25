@@ -1,18 +1,22 @@
-.matrix { padding-block: clamp(3rem, 6vw, 5rem); display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
-.matrix h2 { max-width: 20em; }
-.matrix > p { font-size: 1.125rem; max-width: 62ch; }
-.scroll { overflow-x: auto; margin-top: 0.75rem; }
-.matrix table { width: 100%; min-width: 46rem; border-collapse: collapse; text-align: left; }
-.matrix thead th { font-weight: 500; color: var(--ink-2); padding: 0 0.9rem 0.7rem; border-bottom: 2px solid var(--ink); }
-.matrix tbody th { font-size: 1.1875rem; font-weight: 600; padding-right: 1rem; }
-.matrix th:first-child { padding-left: 0; }
-.matrix tbody th, .matrix td { border-bottom: 1px solid var(--line); }
-.matrix td { padding: 0.3rem 0; }
-.matrix button { display: grid; gap: 0.1rem; width: 100%; text-align: left; padding: 0.6rem 0.9rem; border: 0; border-radius: var(--radius); background: none; }
-.matrix button:hover { background: var(--sheet); }
-.matrix button[aria-pressed='true'] { background: var(--yellow); }
-.pass { color: var(--green); }
-.fail { color: var(--red); }
-.backends { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1.25rem clamp(1.25rem, 3vw, 2.5rem); margin-top: 1rem; }
-.backends dt { font-weight: 600; }
-.backends dd { font-size: 0.9688rem; }
+.matrix { display: grid; gap: 2.5rem; }
+.intro { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: 1rem 4rem; align-items: end; }
+.scroll { overflow-x: auto; }
+.matrix table { width: 100%; min-width: 50rem; border-collapse: collapse; table-layout: fixed; }
+.matrix th { padding: 0.75rem 1rem 0.75rem 0; text-align: left; font-weight: 550; }
+.matrix thead th { padding-left: 1rem; }
+.matrix tbody tr { border-top: 1px solid var(--line); }
+.matrix td { padding: 0; }
+.matrix button { display: grid; gap: 0.2rem; width: 100%; padding: 1rem; border: 0; background: none; text-align: left; font-size: 0.9375rem; transition: background var(--quick); }
+.matrix button:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.matrix button[aria-pressed='true'] { background: var(--raised); box-shadow: inset 0 0 0 1.5px var(--text); }
+.matrix button span { display: flex; align-items: center; gap: 0.5rem; }
+.matrix b { font-weight: 600; }
+.matrix i { width: 0.7rem; height: 0.7rem; }
+.pass b { color: var(--saved); }
+.pass i { background: var(--saved); }
+.fail b { color: var(--lost); }
+.fail i { background: linear-gradient(45deg, transparent 38%, var(--lost) 38% 62%, transparent 62%), linear-gradient(-45deg, transparent 38%, var(--lost) 38% 62%, transparent 62%); }
+.backends { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.5rem 2rem; font-size: 0.9375rem; }
+.backends dt { font-weight: 550; }
+@media (max-width: 62rem) { .intro { grid-template-columns: 1fr; } .backends { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 40rem) { .backends { grid-template-columns: 1fr; } }

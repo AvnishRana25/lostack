@@ -35,6 +35,7 @@
     "prisma": "7.10.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "three": "^0.188.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -43,6 +44,7 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
     "@vitest/coverage-v8": "^5.1.2",
     "railway": "3.26.0",
     "tsx": "^4.23.16",

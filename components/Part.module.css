@@ -1,0 +1,9 @@
+.part { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 1.5rem 4.5rem; padding-block: clamp(2.5rem, 5vw, 4.25rem); border-top: 1px solid var(--line); }
+.whole { grid-template-columns: minmax(0, 1fr); }
+.title { display: grid; align-content: start; gap: 0.9rem; }
+.title h2 { font-size: clamp(1.75rem, 2.7vw, 2.375rem); }
+.title p { color: var(--muted); }
+.content { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 1.25rem; min-width: 0; }
+.content > * { min-width: 0; }
+@media (max-width: 62rem) { .part { grid-template-columns: minmax(0, 1fr); } }
+@media print { .part { grid-template-columns: 1fr; padding-block: 1rem; break-inside: avoid; } }

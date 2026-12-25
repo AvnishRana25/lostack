@@ -60,7 +60,7 @@ describe('continuing', { concurrent: false }, () => {
     await go(spec(), works)
     const text = await readFile(path, 'utf8')
     await writeFile(path, text.slice(0, -40))
-    expect(await go(spec(), works, resumed)).toMatchObject({ exit: 0, observations: { new: 1, reused: 3 } })
+    expect(await go(spec(), works, resumed)).toMatchObject({ exit: 0, observations: { new: 1, reused: 3, damaged: 0 } })
     const aside = (await readdir(folder)).filter((name) => name.includes('cut-off'))
     expect(aside).toHaveLength(1)
     expect(text).toContain(await readFile(join(folder, aside[0]!), 'utf8'))
