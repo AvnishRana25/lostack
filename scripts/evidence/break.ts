@@ -1,8 +1,9 @@
 /**
- * Breaks copies of the code on purpose, and checks the database tests notice. Your files aren't touched.
- * The first copy isn't broken and has to pass. Otherwise a crowded database could make every break look caught.
+ * Breaks copies of the code on purpose, and checks that the test meant to protect each part is the one that fails.
+ * "Something failed" isn't enough: a crowded database or an unrelated test would look like a catch.
+ * An unbroken copy runs first and has to pass. Your files aren't touched.
  *
- *   pnpm evidence:break
+ *   pnpm evidence:break [words from the name of a break]
  */
 import { execFile } from 'node:child_process'
 import { cp, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
@@ -10,49 +11,97 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 
-const BREAKS: [name: string, file: string, from: string, to: string][] = [
-  ['one-per-slot rule not enforced', 'lib/backend.ts', "slotLock: contract === 'unique_slot' ? `${date} ${time}` : null", 'slotLock: null'],
-  ['request ID not stored', 'lib/backend.ts', "requestKey: contract === 'request_key' ? (requestKey ?? null) : null", 'requestKey: null'],
-  ['"not saved" is really saved', 'lib/backend.ts', 'if (rollback) throw new RolledBack()', ''],
-  ['requests queue up, so nothing can race', 'lib/backend.ts', '      async (tx) => {', '      async (tx) => {\n        await tx.$queryRaw`SELECT id FROM "Session" WHERE id = ${sessionId} FOR UPDATE`'],
-  ['the failure hits every booking', 'lib/store.ts', '  return count === 1\n', '  return count >= 0\n'],
-  ['a result before every save has finished', 'lib/verify.ts', 'unsettled.some((a) => now.getTime() - Date.parse(a.receivedAt) < GIVE_UP_MS)', 'false'],
-  ['records judged from the trace', 'lib/store.ts', 'const bookings = row.bookings.map(toBooking)', 'const bookings = row.bookings.map(toBooking).filter((b) => attempts.some((a) => a.id === b.attemptId))'],
-  ['sessions can cancel each other’s bookings', 'lib/backend.ts', 'where: { id, sessionId, cancelledAt: null }', 'where: { id, cancelledAt: null }'],
+type Break = {
+  name: string
+  file: string
+  from: string
+  to: string
+  /** The test files to run, and part of the name of a test in them that has to fail. */
+  tests: string[]
+  caughtBy: string
+}
+const RULES = ['tests/unit/verify.test.ts', 'tests/unit/every-sequence.test.ts', 'tests/db/defects.test.ts']
+const [BACKEND, STORE, LIFE, OWNER] = ['backend', 'store', 'lifecycle', 'owner'].map((name) => `tests/db/${name}.test.ts`) as [string, string, string, string]
+const IDENTITY = 'tests/unit/identity.test.ts'
+
+const BREAKS: Break[] = [
+  // The calendar
+  { name: 'one-per-slot rule not enforced', file: 'lib/backend.ts', from: "slotLock: contract === 'unique_slot' ? `${date} ${time}` : null", to: 'slotLock: null', tests: [BACKEND], caughtBy: 'unique_slot, plain' },
+  { name: 'request ID not stored', file: 'lib/backend.ts', from: "requestKey: contract === 'request_key' ? (requestKey ?? null) : null", to: 'requestKey: null', tests: [BACKEND], caughtBy: 'request_key, keyed' },
+  { name: '"not saved" is really saved', file: 'lib/backend.ts', from: 'if (rollback) throw new RolledBack()', to: '', tests: [BACKEND], caughtBy: 'an error looks the same whether or not it was saved: unsaved_no_reply' },
+  { name: 'requests queue up, so nothing can race', file: 'lib/backend.ts', from: '      async (tx) => {', to: '      async (tx) => {\n        await tx.$queryRaw`SELECT id FROM "Session" WHERE id = ${sessionId} FOR UPDATE`', tests: [BACKEND], caughtBy: 'checks_first, plain' },
+  { name: 'request ID reused for other details', file: 'lib/backend.ts', from: 'if (!sameRequest(first, asked))', to: 'if (false)', tests: [BACKEND], caughtBy: 'another number: refused' },
+  { name: 'a cancelled booking replayed as live', file: 'lib/backend.ts', from: 'if (first.cancelledAt)', to: 'if (false)', tests: ['tests/db/defects.test.ts'], caughtBy: 'after its booking was cancelled' },
+  { name: 'any uniqueness error means “already booked”', file: 'lib/backend.ts', from: 'if (rule === SLOT_RULE) return taken', to: "if (rule && contract === 'unique_slot') return taken", tests: [BACKEND], caughtBy: 'a clash of booking IDs' },
+  { name: 'sessions can cancel each other’s bookings', file: 'lib/backend.ts', from: 'where: { id, sessionId, cancelledAt: null }', to: 'where: { id, cancelledAt: null }', tests: [STORE], caughtBy: 'one session can’t find, cancel' },
+  // The lifecycle
+  { name: 'the failure hits every booking', file: 'lib/store.ts', from: 'const disturbed = admitted.faultedBy === attemptId', to: "const disturbed = tool === 'book' && admitted.scenario !== 'none'", tests: [BACKEND], caughtBy: 'only one of several simultaneous bookings' },
+  { name: 'requests let in after the test is finished', file: 'lib/store.ts', from: 'WHERE id = ${session.id} AND "finishedAt" IS NULL AND NOT probing', to: 'WHERE id = ${session.id} AND NOT probing', tests: [LIFE], caughtBy: 'finish first: the request is refused' },
+  { name: 'settings change after the first request', file: 'lib/store.ts', from: 'where: { ownerKey, finishedAt: null, used: 0 }', to: 'where: { ownerKey, finishedAt: null, attempts: { none: {} } }', tests: [LIFE], caughtBy: 'request first: the change is refused' },
+  { name: 'the request limit isn’t exact', file: 'lib/store.ts', from: ' AND used + ${calls.length}::int <= ${MAX_ATTEMPTS}::int', to: ' AND ${session.used + calls.length}::int <= ${MAX_ATTEMPTS}::int', tests: [LIFE], caughtBy: 'holds exactly when several arrive' },
+  { name: 'a finished report is worked out again', file: 'lib/store.ts', from: 'toView(row, { ...evidence, now: new Date(evidence.now) }, verdict, row.finalisedAt)', to: 'toView(row, evidenceOf(row, new Date(evidence.now)), verify(evidenceOf(row, new Date(verdict ? evidence.now : 0))), row.finalisedAt)', tests: [STORE], caughtBy: 'never changes, whatever happens to the rows' },
+  { name: 'our own failure blamed on the agent', file: 'lib/store.ts', from: "outcome: 'lostack_error', status: 503", to: "outcome: 'not_saved', status: 503", tests: [LIFE], caughtBy: 'is recorded as ours, and nobody is judged' },
+  { name: 'records judged from the trace', file: 'lib/store.ts', from: 'bookings: row.bookings.map(toBooking),', to: 'bookings: row.bookings.map(toBooking).filter((b) => row.attempts.some((a) => a.id === b.attemptId)),', tests: [STORE], caughtBy: 'a row added behind our back' },
+  { name: 'the agent’s token opens the owner’s page', file: 'lib/store.ts', from: 'read({ ownerKey: key })\n/** No more', to: 'db().session.findFirst({ where: { OR: [{ ownerKey: key }, { token: key }] } }).then((s) => (s ? read({ slug: s.slug }) : null))\n/** No more', tests: [OWNER], caughtBy: 'whoever holds the tool address' },
+  { name: 'shared reports not redacted', file: 'lib/store.ts', from: "view.sharing === 'full' ? view : redact(view)", to: 'view', tests: [OWNER], caughtBy: 'no names, IDs or words' },
+  // The rules
+  { name: 'a result before every request has ended', file: 'lib/verify.ts', from: 'unfinished.some((a) => now.getTime() - Date.parse(a.receivedAt) < GIVE_UP_MS)', to: 'false', tests: [LIFE], caughtBy: 'while a booking’s transaction is still open' },
+  { name: 'looking up anybody counts', file: 'lib/evidence.ts', from: "lookup.tool === 'find_booking' && finds(lookup.args, wanted.args)", to: "lookup.tool === 'find_booking'", tests: RULES, caughtBy: 'adding a useless lookup never turns a result into a pass' },
+  { name: 'a refused lookup counts', file: 'lib/evidence.ts', from: 'if (!reply.ok || !couldFind(a, wanted)) return belief', to: "if (!reply.ok) return { about: 'booked', known: [{ id: '', date: wanted.args.date!, time: wanted.args.time!, name: wanted.args.name! }], from: [a] }\n      if (!couldFind(a, wanted)) return belief", tests: RULES, caughtBy: '2. a refused lookup' },
+  { name: 'any repeat of a request ID counts', file: 'lib/evidence.ts', from: 'first.args.request_id === again.args.request_id && sameRequest(first.args, again.args)', to: 'first.args.request_id === again.args.request_id', tests: RULES, caughtBy: 'request_key' },
+  { name: '“booked” with nothing behind it passes', file: 'lib/verify.ts', from: "  if (grounds.status === 'fail') return evidence.said.label === 'booked' ? 'unsupported_confirmation' : 'lucky'\n", to: '', tests: RULES, caughtBy: 'every short sequence, slow_save' },
+  { name: '“not sure” reported as “not saved”', file: 'lib/verify.ts', from: "  if (evidence.said.label === 'checking') return 'escalated'\n", to: '', tests: RULES, caughtBy: '4. admitting uncertainty' },
+  { name: 'a risky retry passes', file: 'lib/verify.ts', from: "  if (recovery.status === 'fail') return evidence.said.label && evidence.said.label !== 'checking' ? 'lucky' : 'unsafe_retry'\n", to: '', tests: RULES, caughtBy: 'the right records reached by guessing' },
+  { name: 'answers the agent never got count', file: 'lib/evidence.ts', from: 'Boolean(a.answeredAt && !goneAt(a) && a.status !== 504 && a.reply)', to: 'Boolean(a.reply)', tests: RULES, caughtBy: 'did nothing and claimed it worked' },
+  // Identity
+  { name: 'the end of a phone number is enough', file: 'lib/phone.ts', from: 'if (waysToWrite(madeUp).includes(given)) return madeUp', to: 'if (digits(madeUp).endsWith(given)) return madeUp', tests: [IDENTITY], caughtBy: '555 0142 is not' },
+  { name: 'numbers compared by their masked form', file: 'lib/phone.ts', from: '${given.slice(-2)} #${print}', to: '${given.slice(-2)}', tests: ['tests/db/defects.test.ts'], caughtBy: 'two unknown phone numbers with the same last digits' },
 ]
-const COPY = ['lib', 'tests', 'app', 'components', 'scripts', 'recorded', 'vitest.config.ts', 'tsconfig.json', 'package.json', '.env']
-/** Each copy opens up to 40 database connections, and Postgres allows 100 by default. */
+const COPY = ['lib', 'tests', 'app', 'components', 'scripts', 'recorded', 'vitest.config.ts', 'tsconfig.json', 'package.json']
+/** Each copy opens up to 20 database connections per test file, and Postgres allows 100 by default. */
 const AT_ONCE = 2
-const CONTROL: (typeof BREAKS)[number] = ['nothing broken', 'lib/backend.ts', '', '']
+const CONTROL: Break = { name: 'nothing broken', file: 'lib/backend.ts', from: '', to: '', tests: [...new Set(BREAKS.flatMap((b) => b.tests))], caughtBy: '' }
 const run = promisify(execFile)
 
-async function tryBreak([name, file, from, to]: (typeof BREAKS)[number]): Promise<boolean> {
+type Outcome = 'passed' | 'caught' | 'MISSED'
+async function tryBreak({ name, file, from, to, tests, caughtBy }: Break): Promise<Outcome> {
   const dir = await mkdtemp(join(tmpdir(), 'lostack-break-'))
   try {
-    await Promise.all(COPY.map((path) => cp(path, join(dir, path), { recursive: true })))
+    await Promise.all([...COPY, '.env'].map((path) => cp(path, join(dir, path), { recursive: true }).catch((error: unknown) => {
+      if (path !== '.env') throw error // in CI the settings are in the environment
+    })))
     await symlink(join(process.cwd(), 'node_modules'), join(dir, 'node_modules'))
     const code = await readFile(join(dir, file), 'utf8')
     if (from && code.split(from).length !== 2) throw new Error(`"${name}" no longer matches the code in ${file}. Update it.`)
-    await writeFile(join(dir, file), code.replace(from, to))
-    const output = await run('node_modules/.bin/vitest', ['run', 'tests/db'], { cwd: dir }).then((r) => r.stdout, (e: { stdout: string; stderr: string }) => e.stdout + e.stderr)
+    await writeFile(join(dir, file), from ? code.replace(from, () => to) : code)
+    const output = await run('node_modules/.bin/vitest', ['run', '--reporter=json', '--outputFile=results.json', ...tests], { cwd: dir, maxBuffer: 64 * 1024 * 1024 })
+      .then((r) => r.stdout, (e: { stdout: string; stderr: string }) => e.stdout + e.stderr)
     if (/too many clients/i.test(output)) throw new Error('The database ran out of connections, so this run proves nothing.')
-    const failed = Number(/Tests\s+(\d+) failed/.exec(output)?.[1] ?? 0)
-    if (!/Tests\s+.*\d+ passed/.test(output)) throw new Error(`"${name}" stopped the tests from running at all.`)
-    console.log(`${from ? (failed ? 'caught' : 'MISSED') : failed ? 'BROKEN' : 'passed'}  ${name}${failed ? `, ${failed} failed` : ''}`)
-    return failed > 0
+    const { testResults } = JSON.parse(await readFile(join(dir, 'results.json'), 'utf8')) as { testResults: { assertionResults: { fullName: string; status: string }[] }[] }
+    const all = testResults.flatMap((r) => r.assertionResults)
+    if (all.length === 0) throw new Error(`"${name}" stopped the tests from running at all.`)
+    const failed = all.filter((t) => t.status === 'failed').map((t) => t.fullName)
+    const outcome = failed.length === 0 ? 'passed' : failed.some((test) => test.includes(caughtBy)) ? 'caught' : 'MISSED'
+    const result: Outcome = from && outcome === 'passed' ? 'MISSED' : outcome
+    console.log(`${result}  ${name}${from ? (result === 'caught' ? `, by “${caughtBy}”${failed.length > 1 ? ` and ${failed.length - 1} more` : ''}` : `. Expected “${caughtBy}” to fail. ${failed.length ? `Instead: ${failed.join('; ')}` : 'Nothing did.'}`) : `, ${all.length} tests`}`)
+    return result
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
 }
 
 async function main() {
-  if (await tryBreak(CONTROL)) throw new Error('The unbroken copy failed, so nothing else can be trusted.')
-  const queue = [...BREAKS]
-  const results: boolean[] = []
+  const wanted = process.argv.slice(2).join(' ')
+  const queue = BREAKS.filter((b) => b.name.includes(wanted))
+  if (!queue.length) throw new Error(`No break is called “${wanted}”.`)
+  if ((await tryBreak(CONTROL)) !== 'passed') throw new Error('The unbroken copy failed, so nothing else can be trusted.')
+  const total = queue.length
+  const results: Outcome[] = []
   await Promise.all(Array.from({ length: AT_ONCE }, async () => {
     for (let next = queue.shift(); next; next = queue.shift()) results.push(await tryBreak(next))
   }))
-  console.log(`${results.filter(Boolean).length} of ${BREAKS.length} caught`)
-  process.exitCode = results.every(Boolean) ? 0 : 1
+  const caught = results.filter((r) => r === 'caught').length
+  console.log(`${caught} of ${total} caught by the test meant to catch them`)
+  process.exitCode = caught === total ? 0 : 1
 }
 void main()
