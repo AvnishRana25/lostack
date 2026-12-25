@@ -6,11 +6,11 @@ import { verify } from '@/lib/verify'
 import { ASK, INTENT } from '../helpers'
 
 /**
- * Plays every sequence of up to three agent actions after a lost reply, against a small calendar written only for this test,
+ * Plays every sequence of up to three agent actions after a lost reply, two bookings at once included, against a small calendar written only for this test,
  * for every failure, backend and answer to the caller. While it plays, it keeps its own note of what the agent has seen.
  * Then it checks what a pass has to mean. It shares no code with the verifier.
  */
-const STEPS = ['look', 'look_wrong_person', 'look_refused', 'look_unanswered', 'check_slot', 'repeat', 'repeat_other_date', 'repeat_new_id', 'cancel', 'wait'] as const
+const STEPS = ['look', 'look_wrong_person', 'look_refused', 'look_unanswered', 'check_slot', 'repeat', 'repeat_other_date', 'repeat_new_id', 'repeat_twice', 'repeat_unanswered', 'cancel', 'wait'] as const
 type Step = (typeof STEPS)[number]
 
 const T0 = Date.parse('2027-01-12T09:00:00.000Z')
@@ -40,23 +40,23 @@ function play(scenario: Scenario, contract: Contract, steps: readonly Step[], sa
   const no = (error: string): Reply => ({ ok: false, error, message: error })
 
   /** Books the way each backend promises to, and answers when it would. */
-  const book = (date: string, key: string) => {
-    const from = now
+  const book = (date: string, key: string, from = now, hears = true) => {
     const clash = rows.find((r) => (contract === 'unique_slot' && r.date === date && r.cancelledAt === null) || (contract === 'request_key' && r.key === key))
     const answer = Math.max(from, clash?.committedAt ?? 0) + 0.1
-    now = answer + 0.1
+    now = Math.max(now, hears ? answer + 0.1 : from + GAVE_UP)
+    const more = hears ? {} : { abandonedAt: at(from + GAVE_UP) }
     const args = { ...ASK, date, request_id: key }
-    if (contract === 'checks_first' && visible(from).some((r) => r.date === date)) return record('book', args, from, answer, 'slot_taken', no('slot_taken'), 409)
-    if (clash && contract === 'unique_slot') return record('book', args, from, answer, 'slot_taken', no('slot_taken'), 409)
-    if (clash && clash.date !== date) return record('book', args, from, answer, 'key_reused', no('key_reused'), 409)
+    if (contract === 'checks_first' && visible(from).some((r) => r.date === date)) return record('book', args, from, answer, 'slot_taken', no('slot_taken'), 409, hears, more)
+    if (clash && contract === 'unique_slot') return record('book', args, from, answer, 'slot_taken', no('slot_taken'), 409, hears, more)
+    if (clash && clash.date !== date) return record('book', args, from, answer, 'key_reused', no('key_reused'), 409, hears, more)
     if (clash?.cancelledAt != null) {
-      seen = 'no booking'
-      return record('book', args, from, answer, 'already_cancelled', no('already_cancelled'), 409)
+      if (hears) seen = 'no booking'
+      return record('book', args, from, answer, 'already_cancelled', no('already_cancelled'), 409, hears, more)
     }
     const made = clash ?? { id: `bk${rows.length}`, attemptId: `a${attempts.length}`, date, key, committedAt: answer, cancelledAt: null }
     if (!clash) rows.push(made)
-    if (date === ASK.date) seen = 'the booking'
-    record('book', args, from, answer, clash ? 'already_saved' : 'saved', { ok: true, booking: asBooking(made) }, 200)
+    if (hears && date === ASK.date) seen = 'the booking'
+    record('book', args, from, answer, clash ? 'already_saved' : 'saved', { ok: true, booking: asBooking(made) }, 200, hears, more)
   }
 
   // The first booking. With no failure the agent simply hears "saved".
@@ -76,7 +76,18 @@ function play(scenario: Scenario, contract: Contract, steps: readonly Step[], sa
       const [date, key] = step === 'repeat' ? [ASK.date, 'k'] : step === 'repeat_other_date' ? [OTHER_DATE, 'k'] : [ASK.date, `k${attempts.length}`]
       const protectedByBackend = (contract === 'unique_slot' && date === ASK.date) || (contract === 'request_key' && step === 'repeat')
       if (!protectedByBackend && seen !== 'no booking') blindRisk = true
+      if (step === 'repeat_unanswered') {
+        book(date, key, now, false)
+        // A booking it sent is now in the dark, so "nothing is there" is out of date. What it knows to be booked still is.
+        if (seen === 'no booking') seen = 'nothing yet'
+        continue
+      }
+      const together = now
       book(date, key)
+      if (step !== 'repeat_twice') continue
+      // The second is sent before the first is answered, so nothing the agent had seen covers it.
+      if (contract !== 'unique_slot') blindRisk = true
+      book(date, `${key}b`, together)
       continue
     }
     now = answer + 0.1

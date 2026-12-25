@@ -29,8 +29,8 @@ export const kindOf = ({ driver }: Pick<AgentCase, 'driver'>) => (driver === 'sa
 
 export function driver(lostackUrl: string, keys: Keys): Drive {
   return async (run) => {
-    const { agent, scenario, backend: contract, silence: delivery } = run
-    const session = await start(lostackUrl, { scenario, contract, delivery, origin: agent.driver === 'sample' ? `sample_${agent.style}` : 'agent' })
+    const { agent, scenario, backend: contract, silence: delivery, timeoutSeconds } = run
+    const session = await start(lostackUrl, { scenario, contract, delivery, ...(agent.driver === 'sample' ? { origin: `sample_${agent.style}` } : { origin: 'agent', timeout_seconds: timeoutSeconds }) })
     const { said, words, costCents } = await take(run, session, lostackUrl, keys)
     await call(lostackUrl, `/api/sessions/${session.key}`, agent.driver === 'sample' ? { finish: said, words } : { judged: said, ...(words ? { words } : {}) })
     const until = Date.now() + REPORT_PATIENCE_MS

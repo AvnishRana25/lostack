@@ -69,6 +69,7 @@ test('a run LostAck was too slow for is never shown as the agent’s failure', a
   await page.goto('/')
   await page.getByRole('button', { name: 'Run both now' }).click()
   await expect(page.getByText('Not tested. This run wasn’t a fair test.')).toHaveCount(2)
+  await page.unrouteAll({ behavior: 'ignoreErrors' }) // the page may still be asking when the test ends
 })
 
 test('the results table shows who is at fault', async ({ page }) => {

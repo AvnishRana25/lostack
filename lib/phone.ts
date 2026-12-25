@@ -19,9 +19,9 @@ export const isPhone = (value: string) => {
 }
 
 /**
- * The form a number is stored and compared in. Our made-up number is kept in full. Any other could belong to a real person,
- * so it's reduced to its last two digits and a short fingerprint. Two numbers that merely end alike get different fingerprints
- * (they'd clash once in 65,536), and 16 bits are far too few to work the number out again.
+ * The form a number is stored and compared in. Our made-up number is kept in full. Any other could belong to a real person, so it's
+ * reduced to its last two digits and a short fingerprint, which is enough to tell two numbers apart (they'd clash once in 65,536).
+ * This hides the number from readers. It isn't proof against somebody with the whole database, who could narrow it down by trying numbers.
  */
 export function storedPhone(phone: string, madeUp: string, salt: string): string {
   const given = digits(phone)

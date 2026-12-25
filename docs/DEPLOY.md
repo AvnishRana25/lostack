@@ -2,7 +2,7 @@
 
 > **Status:** live at <https://lostack-production.up.railway.app> since 25 December 2026, on Railway's 30-day trial. All 7 outside checks passed.
 
-**To update it:** run `pnpm check` and `pnpm test:e2e`, then `railway up --service lostack`, then `pnpm smoke https://lostack-production.up.railway.app`.
+**To update it:** wait for CI, or run `pnpm check` and `pnpm test:e2e`. Then `railway up --service lostack`, then `pnpm smoke https://lostack-production.up.railway.app`.
 
 ## Where
 [Railway](https://railway.com), with the app and its Postgres database side by side, on **one** always-on server.
@@ -74,7 +74,9 @@ Never set `RETELL_API_KEY` or `LOSTACK_NO_LIMITS` on the server.
 - Database changes are applied before each new version goes live.
 - A new version gets traffic only once `/api/health` answers, database included.
 - A stopping server gets 35 seconds to finish open requests, longer than our longest silence.
-- Tests older than 7 days are deleted every hour.
+- Tests older than 7 days are deleted every hour. `/api/health` says `"cleanup": "late"` if that has stopped working. That doesn't count as unhealthy, because a restart wouldn't be the answer.
+- Postgres ends any statement after 20 seconds, and any transaction left idle after 30.
+- Logs are one JSON line per event. Search for `call.failed`, `tidy.failed` or a session's internal ID. They never hold secrets, names or what an agent said.
 - After a crash, Railway restarts it, up to 10 times. On the trial that can't be raised.
 
 ## If something goes wrong
@@ -92,4 +94,4 @@ Never set `RETELL_API_KEY` or `LOSTACK_NO_LIMITS` on the server.
 | Calls in one test | 60 in total, 10 open at once |
 | Slow saves at the same time, everyone together | 15 |
 
-**Run one server only.** The counts are kept in memory, so two servers would each allow the full amount.
+**Run one server only.** The counts are kept in memory, so two servers would each allow the full amount. Verdicts would still be right. [When a second one would be needed](ARCHITECTURE.md#one-server-on-purpose).

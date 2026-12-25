@@ -1,7 +1,13 @@
+import { randomUUID } from 'node:crypto'
 import { afterAll, describe, expect, test, vi } from 'vitest'
-import { bookingDb, db } from '@/lib/db'
-import { MAX_ATTEMPTS, SessionError, viewReport } from '@/lib/store'
-import { ASK, changeSetup, cleanUp, failureMet, finish, NORMAL, rowsSaved, send, session, view } from '../helpers'
+import { POST as tool } from '@/app/api/tools/[token]/[tool]/route'
+import { TX_LIMIT_MS } from '@/lib/backend'
+import { BODY_LIMIT_MS } from '@/lib/body'
+import { timing } from '@/lib/scenarios'
+import { GIVE_UP_MS } from '@/lib/verify'
+import { callDb, db } from '@/lib/db'
+import { deleteTest, MAX_ATTEMPTS, requireSecret, SessionError, viewByKey, viewReport } from '@/lib/store'
+import { ASK, changeSetup, cleanUp, failureMet, finish, INTENT, NORMAL, rowsSaved, send, session, view } from '../helpers'
 
 afterAll(cleanUp)
 
@@ -115,11 +121,54 @@ describe('the limit on requests', { concurrent: false }, () => {
   })
 })
 
+describe('nothing can be saved after a report is final', { concurrent: false }, () => {
+  test('a request whose body trickles in is dropped long before a report would stop waiting', async () => {
+    const { token } = await session()
+    const never = new ReadableStream({ start: (controller) => controller.enqueue(new TextEncoder().encode('{"date":')) })
+    const response = await tool(new Request('http://test.local', { method: 'POST', body: never, duplex: 'half' } as RequestInit), { params: Promise.resolve({ token, tool: 'book' }) })
+    expect(response.status).toBe(408)
+    expect((await view(token)).attempts).toEqual([])
+    // Reading, waiting for a connection, saving and staying silent, one after the other.
+    expect(BODY_LIMIT_MS + Math.max(5_000 + TX_LIMIT_MS, timing('agent').hold)).toBeLessThan(GIVE_UP_MS)
+  })
+})
+
+describe('the secret header, asked for while a call is arriving', { concurrent: false }, () => {
+  test('header first: the call without it is refused', async () => {
+    const { token, key } = await session()
+    const [, late] = await inOrder(token, () => requireSecret(key, true), () => send(token, 'book', ASK))
+    expect(status(late)).toBe(409)
+    expect(await rowsSaved(token)).toBe(0)
+  })
+})
+
+describe('tests that the previous version started', { concurrent: false }, () => {
+  const byOldCode = () => {
+    const token = `old-${randomUUID()}`
+    // The columns the old version knows about, and no others.
+    return db().$executeRaw`
+      INSERT INTO "Session" (id, token, slug, origin, scenario, delivery, contract, "customerName", "customerPhone", "slotDate", "slotTime", timezone)
+      VALUES (${randomUUID()}, ${token}, ${`s-${randomUUID()}`}, 'agent', 'none', 'timeout', 'no_protection', ${INTENT.name}, ${INTENT.phone}, ${INTENT.date}, ${INTENT.time}, ${INTENT.timezone})`.then(() => token)
+  }
+  test('their one secret still opens the page, and a test that has begun can’t be changed', async () => {
+    const token = await byOldCode()
+    expect(await viewByKey(token)).toMatchObject({ origin: 'agent', attempts: [] })
+    const { id } = await db().session.findUniqueOrThrow({ where: { token }, select: { id: true } })
+    await db().attempt.create({ data: { sessionId: id, platform: 'http', tool: 'check_slots', args: {}, receivedAt: new Date() } }) // the old version doesn't count
+    await expect(changeSetup(token, { ...NORMAL, scenario: 'slow_save' })).rejects.toThrow(/already started/)
+    expect(await deleteTest(token)).toBe(true)
+  })
+  test('a new test’s call address never works as its key', async () => {
+    const { token } = await session()
+    expect(await viewByKey(token)).toBeNull()
+  })
+})
+
 describe('when something of ours breaks', { concurrent: false }, () => {
   test('a database failure during a booking is recorded as ours, and nobody is judged', async () => {
     const { token } = await session()
     // The first statement of the booking's transaction is refused, as it would be if the database went away.
-    const broken = vi.spyOn(bookingDb(), '$transaction').mockRejectedValueOnce(new Error('connection lost'))
+    const broken = vi.spyOn(callDb(), '$transaction').mockRejectedValueOnce(new Error('connection lost'))
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
     expect((await send(token, 'book', ASK)).status).toBe(503)
     const [line] = quiet.mock.calls.map(([text]) => String(text))

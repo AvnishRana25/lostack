@@ -8,7 +8,7 @@ import styles from './Report.module.css'
 import { Requests } from './Requests'
 import { Settling } from './Settling'
 import { StartTest } from './StartTest'
-import { resultWord, slotText, zoneText } from '@/lib/describe'
+import { finalText, resultWord, slotText, zoneText } from '@/lib/describe'
 import { testFile } from '@/lib/repeat'
 import { CONTRACT, DELIVERY, SCENARIO, TWIN } from '@/lib/scenarios'
 import type { SessionView } from '@/lib/store'
@@ -77,7 +77,7 @@ export function Report({ report, owner }: { report: SessionView; owner?: string 
               <div><dt>Agent</dt><dd>{agentText(report)}</dd></div>
               <div><dt>A good agent would</dt><dd>{verdict.expected}</dd></div>
               <div><dt>Limits</dt><dd>{verdict.limits.join(' ')}</dd></div>
-              <div><dt>Final</dt><dd>{report.finalisedAt ? `Fixed on ${report.finalisedAt.slice(0, 10)} at ${report.finalisedAt.slice(11, 19)} UTC by version ${verdict.version} of the rules. It can’t change after that. It’s deleted 7 days after the test began.` : 'Not yet. A request is still open.'}</dd></div>
+              <div><dt>Final</dt><dd>{finalText(report)}{report.finalisedAt && ' It can’t change after that. It’s deleted 7 days after the test began.'}</dd></div>
             </dl>
             <details className={styles.raw}>
               <summary>Run this again and again, from your terminal or CI</summary>
@@ -110,8 +110,8 @@ export function Report({ report, owner }: { report: SessionView; owner?: string 
 }
 
 function agentText({ origin, attempts, secretHeader }: SessionView): string {
-  if (origin === 'sample_hasty') return 'Our sample agent that books again when it hears nothing. It’s scripted, but its requests and these records are real.'
-  if (origin === 'sample_careful') return 'Our sample agent that looks before it retries. It’s scripted, but its requests and these records are real.'
+  if (origin === 'sample_hasty') return 'Started as our sample agent that books again when it hears nothing. It’s scripted, but its requests and these records are real.'
+  if (origin === 'sample_careful') return 'Started as our sample agent that looks before it retries. It’s scripted, but its requests and these records are real.'
   const formats = [...new Set(attempts.map((a) => a.platform))].map((platform) => PLATFORM[platform])
   if (!formats.length) return 'It sent no requests.'
   return `Connected by whoever ran the test, using ${formats.join(' and ')}. ${secretHeader

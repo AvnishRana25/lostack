@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { afterAll, describe, expect, test, vi } from 'vitest'
 import { brokenRule, run } from '@/lib/backend'
-import { bookingDb, db } from '@/lib/db'
+import { callDb, db } from '@/lib/db'
 import { CONTRACTS, type Contract } from '@/lib/types'
 import { ASK, cleanUp, failureMet, rowsSaved, send, session, view } from '../helpers'
 
@@ -132,7 +132,7 @@ describe('only the calendar’s own rules count as “already booked”', () => 
     const { token } = await session({ contract: 'unique_slot' })
     const clash = Object.assign(new Error('unique'), { code: 'P2002', meta: { driverAdapterError: { cause: { constraint: { index: 'Booking_pkey' } } } } })
     const { id: sessionId } = await db().session.findUniqueOrThrow({ where: { token }, select: { id: true } })
-    const broken = vi.spyOn(bookingDb(), '$transaction').mockRejectedValueOnce(clash)
+    const broken = vi.spyOn(callDb(), '$transaction').mockRejectedValueOnce(clash)
     await expect(run({ sessionId, attemptId: 'x', contract: 'unique_slot', timezone: 'UTC' }, 'book', ASK)).rejects.toBe(clash)
     broken.mockRestore()
   })

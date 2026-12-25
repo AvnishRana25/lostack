@@ -54,11 +54,11 @@ export async function submitSaid(key: string, data: FormData) {
 
 export async function shareReport(key: string, sharing: Sharing): Promise<void> {
   const parsed = z.enum(SHARING).safeParse(sharing)
-  if (parsed.success) await setSharing(key, parsed.data)
+  if (parsed.success) await attempt(() => setSharing(key, parsed.data))
   refresh()
 }
 
 export async function deleteForGood(key: string): Promise<void> {
-  await deleteTest(key)
+  await attempt(() => deleteTest(key))
   redirect('/deleted')
 }

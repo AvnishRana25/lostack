@@ -49,7 +49,7 @@ function connectionOf(address: string): string {
 
 const perMinute = limiter(40, MINUTE)
 /** A test can keep about 30 KB for a week, so without these one person could fill the database. */
-const perDay = limiter(500, DAY)
+const perDay = limiter(100, DAY)
 /** A week of this still fits in a 500 MB database. */
 const everyonePerDay = limiter(2_000, DAY)
 
@@ -58,11 +58,15 @@ export function mayStart(headers: Headers): boolean {
   return perMinute(caller) && perDay(caller) && everyonePerDay('all')
 }
 
+/** Looking at tests and reports. The demo asks ten times a second for a few seconds, so this is generous. */
+const looks = limiter(1_500, MINUTE)
+export const mayLook = (headers: Headers) => looks(callerOf(headers))
+
 /** Per test, not per address: a platform calls on behalf of all its customers from a few addresses. */
 export const mayCall = limiter(60, 10_000)
 
 /** Slow saves hold a database connection each, so one test may only have a few calls open. Returns null when that's too many. */
-export const CALLS_AT_ONCE = 10
+export const CALLS_AT_ONCE = 6
 const open = new Map<string, number>()
 export function enter(token: string, calls: number): (() => void) | null {
   const total = (open.get(token) ?? 0) + calls

@@ -98,6 +98,7 @@ describe('running', () => {
     let calls = 0
     await execute(spec(), path, async () => { calls++; return { view: GOOD, costCents: 0 } }, NO_MONEY)
     expect(calls).toBe(1)
+    expect((await readResults(path))!.records).toHaveLength(6) // and the file can still be read
   })
   test('results of another file are never mixed in', async () => {
     const path = await file()
@@ -199,6 +200,13 @@ describe('the exit code', () => {
     expect(summaryOf(fewer, run(fewer, 0), before)).toMatchObject({ exit: 2, changes: [{ code: 'missing' }] })
     const strict = spec()
     expect(compare(summaryOf(strict, run(strict, 3)), summaryOf(strict, run(strict, 0)).cells)).toMatchObject([{ code: 'fixed' }])
+  })
+  test('a run with another timeout or another kind of silence isn’t the same case', () => {
+    const cells = (change: object) => new Set(plan(spec(change)).map((r) => r.cell))
+    const usual = cells({})
+    for (const change of [{ timeout_seconds: 2 }, { silence: 'error' }]) for (const cell of cells(change)) expect(usual).not.toContain(cell)
+    const slow = spec({ timeout_seconds: 8 })
+    expect(summaryOf(spec(), run(spec(), 0), summaryOf(slow, run(slow, 0))).changes.map((c) => c.code).sort()).toEqual(['missing', 'missing', 'new', 'new'])
   })
   test('chance, against values worked out by hand', () => {
     expect(dropByChance(0, 5, 5, 5)).toBeCloseTo(1 / 252, 6)

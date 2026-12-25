@@ -1,3 +1,4 @@
+import { isStorable } from './text'
 import { TOOLS, type Platform, type Reply, type Tool } from './types'
 
 export type IncomingCall = {
@@ -11,7 +12,7 @@ export type Incoming = { platform: Platform; conversationId?: string; calls: Inc
 
 type Json = Record<string, unknown>
 const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value)
-const asText = (value: unknown) => (typeof value === 'string' && value.length <= 200 ? value : undefined)
+const asText = (value: unknown) => (typeof value === 'string' && value.length <= 200 && isStorable(value) ? value : undefined)
 const isTool = (value: unknown): value is Tool => TOOLS.includes(value as Tool)
 
 /**

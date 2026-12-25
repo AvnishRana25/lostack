@@ -108,7 +108,7 @@ function riskOf(retry: AttemptRow, { setup, attempts }: Evidence, hit: AttemptRo
   const fail = (code: string, text: string, from: AttemptRow[] = []) => finding('fail', code, text, [hit, ...from, retry])
   if (retry.receivedAt < learnedAt) return fail('retried_too_soon', 'It booked again before the first request had ended.')
 
-  const belief = beliefAt(attempts, hit, learnedAt, retry.receivedAt)
+  const belief = beliefAt(attempts, hit, learnedAt, retry)
   if (belief.about === 'booked') {
     return belief.from[0]?.tool === 'find_booking'
       ? fail('retried_though_found', 'It found the saved booking and booked again anyway.', belief.from)

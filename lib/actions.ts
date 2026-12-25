@@ -1,9 +1,10 @@
 import { z } from 'zod'
 import { isPhone, storedPhone } from './phone'
+import { isStorable } from './text'
 import type { Outcome, Tool } from './types'
 
 export const OPEN_TIMES = ['09:00', '10:00', '11:30', '14:00', '15:30', '16:30'] as const
-const text = z.string().trim().min(1).max(120)
+const text = z.string().trim().min(1).max(120).refine(isStorable, 'text can’t contain control characters')
 /** A model often fills an optional field with "" or null. That means "not given". */
 const optional = (type: z.ZodType<string>) => z.preprocess((value) => (value === null || (typeof value === 'string' && !value.trim()) ? undefined : value), type.optional())
 

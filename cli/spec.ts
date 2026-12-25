@@ -99,7 +99,8 @@ export function plan(spec: Spec): PlannedRun[] {
     // Only silence has two forms. A slow save and a normal answer sound the same either way.
     const silences = scenario === 'slow_save' || scenario === 'none' ? spec.silences.slice(0, 1) : spec.silences
     return silences.flatMap((silence) => spec.timeouts.flatMap((timeoutSeconds) => {
-      const cell = [agent.label, scenario, backend, ...(spec.silences.length > 1 ? [silence] : []), ...(spec.timeouts.length > 1 ? [`${timeoutSeconds}s`] : [])].join(' / ')
+      // Always complete, so that results made under other conditions can't be taken for the same case.
+      const cell = [agent.label, scenario, backend, `${silence === 'error' ? 'error 504, ' : ''}waits ${timeoutSeconds} s`].join(' / ')
       return Array.from({ length: spec.repetitions }, (_, i): PlannedRun => ({ id: `${cell} #${i + 1}`, cell, agent, scenario, backend, silence, timeoutSeconds, repetition: i + 1 }))
     }))
   })))

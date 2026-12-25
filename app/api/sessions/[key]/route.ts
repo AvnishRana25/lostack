@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { readJson } from '@/lib/body'
+import { mayLook } from '@/lib/limit'
 import { addWords, deleteTest, finish, SessionError, viewByKey } from '@/lib/store'
 import { SAID } from '@/lib/types'
 
@@ -7,7 +8,8 @@ import { SAID } from '@/lib/types'
 type Context = { params: Promise<{ key: string }> }
 const NOT_FOUND = () => Response.json({ error: 'not_found' }, { status: 404 })
 
-export async function GET(_: Request, { params }: Context) {
+export async function GET(request: Request, { params }: Context) {
+  if (!mayLook(request.headers)) return Response.json({ error: 'Too many requests. Wait a minute.' }, { status: 429 })
   const view = await viewByKey((await params).key)
   return view ? Response.json(view, { headers: { 'Cache-Control': 'no-store' } }) : NOT_FOUND()
 }
@@ -47,5 +49,9 @@ export async function POST(request: Request, { params }: Context) {
 
 /** Deletes the test and everything recorded in it, straight away. */
 export async function DELETE(_: Request, { params }: Context) {
-  return (await deleteTest((await params).key)) ? new Response(null, { status: 204 }) : NOT_FOUND()
+  const deleted = await deleteTest((await params).key).catch((error: unknown) => {
+    if (error instanceof SessionError) return false
+    throw error
+  })
+  return deleted ? new Response(null, { status: 204 }) : NOT_FOUND()
 }

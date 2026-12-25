@@ -1,6 +1,6 @@
 import { vi } from 'vitest'
 import { POST } from '@/app/api/tools/[token]/[tool]/route'
-import { bookingDb, db } from '@/lib/db'
+import { callDb, db, slowDb } from '@/lib/db'
 import * as store from '@/lib/store'
 import type { Intent, Origin, Setup, Tool } from '@/lib/types'
 
@@ -50,5 +50,5 @@ export async function rowsSaved(token: string): Promise<number> {
 
 export async function cleanUp() {
   await db().session.deleteMany({ where: { token: { in: [...keys.keys()] } } })
-  await Promise.all([db().$disconnect(), bookingDb().$disconnect()])
+  await Promise.all([db().$disconnect(), callDb().$disconnect(), slowDb().$disconnect()])
 }

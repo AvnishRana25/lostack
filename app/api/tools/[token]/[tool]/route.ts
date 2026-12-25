@@ -19,11 +19,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   if (!TOOLS.includes(tool as Tool)) return refuse(404, `Unknown action. Use one of: ${TOOLS.join(', ')}.`)
   if (!mayCall(token)) return refuse(429, 'Too many requests. Wait a few seconds.')
 
-  const text = await readText(request, MAX_BODY_BYTES)
-  if (text === null) return refuse(413, 'That request is too large.')
+  const read = await readText(request, MAX_BODY_BYTES)
+  if ('problem' in read) return read.problem === 'too_large' ? refuse(413, 'That request is too large.') : refuse(408, 'The request took too long to arrive.')
   let body: unknown
   try {
-    body = JSON.parse(text)
+    body = JSON.parse(read.text)
   } catch {
     return refuse(400, 'Send the arguments as a JSON body.')
   }

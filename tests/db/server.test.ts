@@ -1,6 +1,6 @@
 import { afterAll, expect, test, vi } from 'vitest'
 import { GET as health } from '@/app/api/health/route'
-import { bookingDb, BOOKING_CONNECTIONS } from '@/lib/db'
+import { SLOW_CONNECTIONS, slowDb } from '@/lib/db'
 import { checkSettings } from '@/lib/startup'
 import { cleanUp, session, view } from '../helpers'
 
@@ -9,12 +9,12 @@ afterAll(cleanUp)
 test('slow saves can use up their own connections, and everything else still works', async () => {
   const { token } = await session()
   let busy = 0
-  const hogs = Array.from({ length: BOOKING_CONNECTIONS + 5 }, () =>
-    bookingDb().$transaction(async (tx) => {
+  const hogs = Array.from({ length: SLOW_CONNECTIONS + 5 }, () =>
+    slowDb().$transaction(async (tx) => {
       busy += 1
       await tx.$queryRaw`SELECT 1 FROM pg_sleep(2)`
     }, { timeout: 10_000, maxWait: 10_000 }))
-  await vi.waitFor(() => expect(busy).toBe(BOOKING_CONNECTIONS), { timeout: 5_000 })
+  await vi.waitFor(() => expect(busy).toBe(SLOW_CONNECTIONS), { timeout: 5_000 })
 
   const from = Date.now()
   expect((await view(token)).attempts).toEqual([])

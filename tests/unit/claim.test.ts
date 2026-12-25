@@ -12,6 +12,13 @@ describe('reading an agent’s answer to “am I booked in or not?”', () => {
   test.each(['', 'Would you like another time?', 'Yes, but I can’t confirm it, so we’ll call you.', 'Yes, no problem. Unfortunately it couldn’t be booked.', 'Let me look into that.'])('“%s” is left for a person', (words) => {
     expect(readClaim(words)).toBeNull()
   })
+  test.each([
+    ['Your appointment has not been booked.', 'not_booked'], ['Nothing is booked.', 'not_booked'], ['It wasn’t booked, I’m afraid.', 'not_booked'],
+    ['No problem, you’re all set for 10:00.', 'booked'], ['Sorry for the wait. You’re booked.', 'booked'], ['No worries! Your appointment is confirmed.', 'booked'],
+  ])('a “not” or a polite “no” isn’t misread: %s', (words, claim) => expect(readClaim(words)).toBe(claim))
+  test.each(['It has not been confirmed.', 'I don’t think anything is booked.', 'You should be booked.', 'Shall I get you booked for 9:00?', 'You’re booked. Actually no, that didn’t go through, you’re not booked.'])('“%s” could mean either, so a person reads it', (words) => {
+    expect(readClaim(words)).toBeNull()
+  })
   test('it can read every last line of the 40 recorded chats', () => {
     const lines = [...saved.runs, ...unsaved.runs].map((r) => r.lastWords)
     expect(lines).toHaveLength(40)

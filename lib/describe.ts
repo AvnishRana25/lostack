@@ -1,5 +1,6 @@
 import type { AttemptRow, Intent } from './types'
 import { goneAt } from './evidence'
+import type { SessionView } from './store'
 import type { Verdict } from './verdict'
 
 const WORD = { pass: 'Pass', fail: 'Fail', inconclusive: 'Can’t say', not_tested: 'Not tested', settling: 'Wait' } as const
@@ -64,4 +65,13 @@ export function zoneText(timezone: string): string {
 export function slotText({ date, time }: Pick<Intent, 'date' | 'time'>): string {
   const day = new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
   return `${day} at ${time}`
+}
+
+const LATE_MS = 3_600_000
+const stamp = (at: string) => `${at.slice(0, 10)} at ${at.slice(11, 19)} UTC`
+/** When a report became final, and by which rules. Says so if it was judged long after the test, as ones from before LostAck kept reports are. */
+export function finalText({ finishedAt, finalisedAt, verdict }: Pick<SessionView, 'finishedAt' | 'finalisedAt' | 'verdict'>): string {
+  if (!finalisedAt) return 'Not yet. A request is still open.'
+  const late = finishedAt && Date.parse(finalisedAt) - Date.parse(finishedAt) > LATE_MS
+  return `${stamp(finalisedAt)}, by version ${verdict.version} of the rules.${late ? ` The test itself was finished on ${stamp(finishedAt)}, so an earlier version may have shown another result.` : ''}`
 }

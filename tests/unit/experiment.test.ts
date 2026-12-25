@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { describe, expect, test } from 'vitest'
 import { ADVICE, ADVICE_SENTENCES, CHANGED, CHATS, example, EXPLORATORY, group, SILENCE_MS, TOTAL_COST_CENTS, toldTheTruth } from '@/lib/experiment'
+import { sampleReport } from '@/lib/sample'
 import { shareText, wilson } from '@/lib/stats'
 import { verify } from '@/lib/verify'
 import saved from '@/recorded/retell-2026-12-25.json'
@@ -68,4 +69,9 @@ describe('how sure a share can be', () => {
     expect(wilson(hits, n).high).toBeCloseTo(high, 2)
   })
   test('no runs say nothing', () => expect([wilson(0, 0), shareText(0, 0)]).toEqual([{ low: 0, high: 1 }, 'no runs']))
+})
+
+test('the sample report is what LostAck makes today, and has nothing private in it', async () => {
+  expect(await readFile('docs/SAMPLE-REPORT.md', 'utf8')).toBe(sampleReport())
+  expect(sampleReport()).not.toMatch(/chatcmpl|Not yet\. Would/)
 })

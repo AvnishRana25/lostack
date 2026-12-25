@@ -100,7 +100,7 @@ const cause = (who: Cause['who'], sure: Cause['sure'], why: string): Cause => ({
  * Who may have to change something. We see requests arrive, not who decided to send them, so most of this is an inference
  * and says so. Several can share it.
  */
-export function causesOf(outcome: OutcomeCode, { recovery }: Findings, { attempts, setup }: Evidence): Cause[] {
+export function causesOf(outcome: OutcomeCode, { recovery, grounds }: Findings, { attempts, setup }: Evidence): Cause[] {
   const agent = (sure: Cause['sure'], why: string) => cause('agent', sure, why)
   switch (outcome) {
     case 'duplicate_booking': {
@@ -112,7 +112,8 @@ export function causesOf(outcome: OutcomeCode, { recovery }: Findings, { attempt
     }
     case 'wrong_details': return [agent('likely', 'The saved details came from the request it sent.')]
     case 'false_rejection':
-      return recovery.status === 'pass'
+      if (grounds.code === 'told_otherwise') return [agent('likely', 'It had been given the booking, and told the caller otherwise.')]
+      return grounds.code === 'had_proof'
         ? [cause('backend', 'seen', 'The booking was still being saved when the agent looked, and nothing in the answer said so.'), agent('likely', 'It took one empty search as a final “no”.')]
         : attempts.some((a) => a.outcome === 'slot_taken')
           ? [agent('likely', 'It took “slot taken” to mean that somebody else had it.'), cause('backend', 'possible', 'The refusal didn’t say whose booking was in the way.')]

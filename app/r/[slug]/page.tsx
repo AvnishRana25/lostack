@@ -1,8 +1,10 @@
 import type { Metadata } from 'next'
-import { notFound } from 'next/navigation'
+import { headers } from 'next/headers'
+import { notFound, redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { Report } from '@/components/Report'
 import { resultWord } from '@/lib/describe'
+import { mayLook } from '@/lib/limit'
 import { SCENARIO } from '@/lib/scenarios'
 import { viewReport } from '@/lib/store'
 
@@ -18,6 +20,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /** What anybody with the link sees. Names, IDs and words are taken out before it gets here, unless the owner chose otherwise. */
 export default async function ReportPage({ params }: Props) {
   await connection()
+  if (!mayLook(await headers())) redirect('/busy')
   const report = await viewReport((await params).slug)
   if (!report) notFound()
   return <Report report={report} />

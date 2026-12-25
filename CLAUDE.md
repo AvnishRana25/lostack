@@ -2,10 +2,10 @@
 
 A test backend for AI agents that book things. It saves a booking, goes quiet, and then reads its own database to see what the agent really did.
 
-Read `docs/PLAN.md` before building, and `docs/DEPLOY.md` before touching anything about hosting. `docs/RESEARCH.md` has the evidence and platform facts. `PRODUCT.md` and `DESIGN.md` guide anything visual.
+Read `docs/ARCHITECTURE.md` before building, and `docs/DEPLOY.md` before touching anything about hosting. `docs/RESEARCH.md` has the evidence and platform facts. `docs/REVIEW.md` lists faults that must not come back. `PRODUCT.md` and `DESIGN.md` guide anything visual.
 
 ## Status
-See "Milestones" and "Platform status" in `docs/PLAN.md`. Never call a platform supported because example requests pass. Only a live run counts.
+See "What works today" in `README.md`. Never call a platform supported because example requests pass. Only a live run counts.
 
 ## Commands
 | Command | What it does |
@@ -16,29 +16,37 @@ See "Milestones" and "Platform status" in `docs/PLAN.md`. Never call a platform 
 | `pnpm test` | Unit and database tests |
 | `pnpm test:e2e` | Browser tests |
 | `pnpm check` | Types, unit tests with coverage, production build |
+| `pnpm lostack run <file.yaml>` | Test an agent repeatedly, with an exit code. `--dry-run` first. Paid platforms need `--spend`, so ask first |
 | `pnpm record` | Rerun both sample agents through all 32 cases, and save the results the landing page shows |
 | `pnpm evidence:break` | Break copies of the code on purpose, and check the tests notice |
 | `pnpm evidence:stress` | 200 runs against written predictions, plus speed. Start the app with `LOSTACK_NO_LIMITS=1` |
 | `pnpm smoke https://lostack-production.up.railway.app` | Check the live site from outside. Use it after every deploy |
-| `pnpm retell` | Run a real Retell agent. Costs money, so ask first |
+| `pnpm retell`, `pnpm vapi` | Run a real Retell or Vapi agent. Costs money, so ask first. `pnpm vapi --dry-run` is free |
 
 ## How the code is laid out
 - `lib/backend.ts` is the booking system under test. Its races and refusals must come from Postgres, never from our own code.
-- `lib/store.ts` handles sessions and requests. `lib/verify.ts` decides results, and is pure.
+- `lib/store.ts` handles sessions, requests and reports. `admit` is one SQL statement on purpose: don't split it, and don't hold the session's row during a booking.
+- `lib/evidence.ts` works out what the agent had been told. `lib/verify.ts` decides results from that. Both are pure and also run in the browser. `lib/wording.ts` holds the sentences and decides nothing.
+- `lib/verdict.ts` holds the result codes. Programs rely on them, so never change what one means. Raise `VERIFIER_VERSION` when the same evidence could get another result.
+- `lib/identity.ts` compares names, numbers and bookings. `lib/phone.ts` decides what is stored of a phone number.
 - `Booking` rows are the truth about what was saved. `Attempt` rows are only the trace. The "what was saved" finding must never read the trace.
 - `lib/agents.ts` holds the two sample agents. They use real HTTP and must not know which failure they'll meet.
-- `recorded/runs.json` is written by `pnpm record`. Never edit it by hand. The two `recorded/retell-*.json` files are the evidence from 40 live chats. Don't change them.
+- `cli/` is `pnpm lostack`. It uses the simulator and rules above, and must not have its own.
+- `recorded/runs.json` is written by `pnpm record`. Never edit it by hand. The `recorded/retell-*.json` files are the evidence from 40 live chats. Don't change them. `docs/SAMPLE-REPORT.md` is written by `scripts/sample-report.ts`.
 
 ## Rules
 - Store the action, its arguments, the platform's IDs, and the agent's last words if someone sends them. Never store access tokens, raw request bodies or full transcripts. Callers are always made up.
-- Don't add locks around a session. They would hide the races this exists to test.
+- Credit an agent only for what it was told, never for the calls it made.
+- A report never changes once `finalisedAt` is set.
+- Don't add locks around a booking. They would hide the races this exists to test.
 - Every test of a protected backend needs an unprotected one beside it that must duplicate.
 - If LostAck was too slow for the failure it promised, the run is "not tested". Never judge an agent for our delay.
 - No evidence means "can't say". Never fill the gap with a guess.
 - Vapi ignores any reply that isn't HTTP 200, so normal refusals go back as 200 with an `error` string. Only a deliberate failure returns 504, and it must look identical whether or not the booking was saved.
 - Never invent usage numbers, customers or testimonials. Label sample data as sample data.
 - Ask before committing, pushing, deploying, opening a public tunnel, messaging anyone or spending money.
-- `docs/BUSINESS.md` is private and must stay out of Git.
+- An agent only ever gets `token`. The owner's key must never reach an agent, a log or a shared report.
+- `docs/BUSINESS.md` and `.private/` are private and must stay out of Git.
 
 ## Design skills
 Both live in `.claude/skills/` and are not committed.

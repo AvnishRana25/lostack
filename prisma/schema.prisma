@@ -13,11 +13,14 @@ model Session {
   /// Secret. Lets an agent call the calendar for this session, for one day. It can't read, finish or delete the test.
   token         String    @unique
   /// Secret. Opens and manages the test. It never goes into an agent's settings.
-  ownerKey      String    @unique @default(dbgenerated("(gen_random_uuid())::text"))
+  /// Empty only for tests started by a version that had one secret for everything. Those use their token.
+  ownerKey      String?   @unique
   /// Opens the shared report and nothing else. Replaced when sharing stops, so an old link stays dead.
   slug          String    @unique
   /// What the shared report shows: `redacted`, `full` or `off`.
   sharing       String    @default("redacted")
+  /// How long this agent says it waits for an answer. Empty means the 5 seconds our instructions ask for.
+  timeoutMs     Int?
   /// Optional second secret, which every call has to carry in a header.
   callKey       String?
   /// While this is on, calls only prove that they can arrive. Nothing is booked or judged.

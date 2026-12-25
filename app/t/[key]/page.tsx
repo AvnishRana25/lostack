@@ -1,11 +1,13 @@
 import type { Metadata } from 'next'
-import { notFound } from 'next/navigation'
+import { headers } from 'next/headers'
+import { notFound, redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { Expired } from '@/components/Expired'
 import { Header } from '@/components/Header'
 import { LiveTest } from '@/components/LiveTest'
 import { Report } from '@/components/Report'
 import { Setup } from '@/components/Setup'
+import { mayLook } from '@/lib/limit'
 import { curlExample, setupTools } from '@/lib/setup'
 import { callKeyOf, isExpired, tokenOf, viewByKey } from '@/lib/store'
 
@@ -14,6 +16,7 @@ export const metadata: Metadata = { title: 'Your test', robots: { index: false }
 /** The owner's page: the live test, and once that's finished, its full report. The address is the key, so it's never shown to an agent. */
 export default async function TestPage({ params }: { params: Promise<{ key: string }> }) {
   await connection()
+  if (!mayLook(await headers())) redirect('/busy')
   const { key } = await params
   const view = await viewByKey(key)
   if (!view) notFound()

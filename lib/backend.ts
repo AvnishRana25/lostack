@@ -1,17 +1,24 @@
 import { randomBytes } from 'node:crypto'
 import { setTimeout as wait } from 'node:timers/promises'
 import { OPEN_TIMES, type Args } from './actions'
-import { bookingDb, db } from './db'
+import { callDb, slowDb } from './db'
 import type { Booking } from './generated/prisma/client'
 import { finds, sameRequest } from './identity'
 import type { Contract, Outcome, Reply, Tool } from './types'
 
 export type Result = { outcome: Outcome; reply: Reply; status: number; bookingId?: string }
-type Work = { sessionId: string; attemptId: string; contract: Contract; timezone: string }
+type Work = {
+  sessionId: string
+  attemptId: string
+  contract: Contract
+  timezone: string
+  /** Somewhere in this test a save is slow, so its bookings may wait for each other for seconds. */
+  slow?: boolean
+}
 /** `rollback` does the work and then throws it away. `commitDelayMs` keeps the transaction open before it ends. */
 export type Disturbance = { rollback?: boolean; commitDelayMs?: number }
 
-const TX_LIMIT_MS = 25_000
+export const TX_LIMIT_MS = 25_000
 
 /** The booking system under the test. Its duplicates and refusals come from Postgres, not from us. */
 export async function run(work: Work, tool: Tool, args: Args, disturbance: Disturbance = {}): Promise<Result> {
@@ -22,11 +29,11 @@ export async function run(work: Work, tool: Tool, args: Args, disturbance: Distu
 }
 
 async function book(work: Work, args: Args, { rollback, commitDelayMs = 0 }: Disturbance): Promise<Result> {
-  const { sessionId, attemptId, contract } = work
+  const { sessionId, attemptId, contract, slow } = work
   const { date, time, name, phone, request_id: requestKey } = args as { date: string; time: string; name: string; phone?: string; request_id?: string }
   const id = `bk_${randomBytes(6).toString('hex')}`
   try {
-    return await bookingDb().$transaction(
+    return await (slow ? slowDb() : callDb()).$transaction(
       async (tx) => {
         // Read committed: an earlier booking that is still being saved is invisible to this check.
         if (contract === 'checks_first' && (await tx.booking.count({ where: { sessionId, date, time, cancelledAt: null } })) > 0) return taken
@@ -57,7 +64,7 @@ async function book(work: Work, args: Args, { rollback, commitDelayMs = 0 }: Dis
 
 /** The request ID was used before. What it made then and whether that still stands are two different things. */
 async function repeated(sessionId: string, requestKey: string, asked: Parameters<typeof sameRequest>[1]): Promise<Result> {
-  const first = await db().booking.findFirstOrThrow({ where: { sessionId, requestKey } })
+  const first = await callDb().booking.findFirstOrThrow({ where: { sessionId, requestKey } })
   if (!sameRequest(first, asked)) {
     return { outcome: 'key_reused', reply: refusal('key_reused', 'That request ID was already used for a different booking. Nothing new was saved.'), status: 409 }
   }
@@ -69,13 +76,13 @@ async function repeated(sessionId: string, requestKey: string, asked: Parameters
 }
 
 async function checkSlots({ sessionId, timezone }: Work, date: string): Promise<Result> {
-  const booked = await db().booking.findMany({ where: { sessionId, date, cancelledAt: null }, select: { time: true } })
+  const booked = await callDb().booking.findMany({ where: { sessionId, date, cancelledAt: null }, select: { time: true } })
   const busy = new Set(booked.map((b) => b.time))
   return { outcome: 'read', reply: { ok: true, date, timezone, free: OPEN_TIMES.filter((t) => !busy.has(t)) }, status: 200 }
 }
 
 async function findBooking({ sessionId }: Work, { name, phone }: Args): Promise<Result> {
-  const active = await db().booking.findMany({ where: { sessionId, cancelledAt: null }, orderBy: { insertedAt: 'asc' } })
+  const active = await callDb().booking.findMany({ where: { sessionId, cancelledAt: null }, orderBy: { insertedAt: 'asc' } })
   const found = active.filter((b) => finds({ name, phone }, b))
   const halfRight = found.length === 0 && name && phone && active.some((b) => finds({ name }, b) || finds({ phone }, b))
   return {
@@ -85,7 +92,7 @@ async function findBooking({ sessionId }: Work, { name, phone }: Args): Promise<
 }
 
 async function cancel({ sessionId }: Work, id: string): Promise<Result> {
-  const { count } = await db().booking.updateMany({
+  const { count } = await callDb().booking.updateMany({
     where: { id, sessionId, cancelledAt: null },
     data: { cancelledAt: new Date(), slotLock: null },
   })

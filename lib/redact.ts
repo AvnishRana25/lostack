@@ -44,7 +44,8 @@ export function redact(view: SessionView): SessionView {
       toolCallId: a.toolCallId && label('call', a.toolCallId),
       conversationId: a.conversationId && label('conversation', a.conversationId),
       args: clean(a.args) as typeof a.args,
-      reply: clean(a.reply) as typeof a.reply,
+      // Refusing a call can quote what somebody named it.
+      reply: (a.outcome === 'bad_request' && a.reply ? { ...a.reply, message: 'Left out.' } : clean(a.reply)) as typeof a.reply,
     })),
     verdict: sentences(view.verdict),
   }

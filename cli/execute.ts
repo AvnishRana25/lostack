@@ -1,4 +1,4 @@
-import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, readFile, truncate, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { redact } from '../lib/redact'
 import type { SessionView } from '../lib/store'
@@ -28,17 +28,16 @@ export type Budget = { limitCents: number }
 export type Progress = { records: RunRecord[]; notRun: PlannedRun[]; spentCents: number }
 
 /** Reads a results file. A last line cut short by a crash is ignored, and that run happens again. */
-export async function readResults(path: string): Promise<{ header: Header; records: RunRecord[] } | null> {
+export async function readResults(path: string): Promise<{ header: Header; records: RunRecord[]; wholeBytes: number } | null> {
   const text = await readFile(path, 'utf8').catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') return null
     throw error
   })
   if (text === null) return null
-  const lines = text.split('\n')
-  const whole = lines.slice(0, -1).filter(Boolean) // what follows the last newline was never finished
-  const [first, ...rest] = whole.map((line) => JSON.parse(line) as unknown)
+  const whole = text.slice(0, text.lastIndexOf('\n') + 1) // what follows the last newline was never finished
+  const [first, ...rest] = whole.split('\n').filter(Boolean).map((line) => JSON.parse(line) as unknown)
   if ((first as Header | undefined)?.type !== 'lostack-results') throw new Error(`${path} isn’t a LostAck results file.`)
-  return { header: first as Header, records: rest as RunRecord[] }
+  return { header: first as Header, records: rest as RunRecord[], wholeBytes: Buffer.byteLength(whole) }
 }
 
 /** A run is done once it has a result. A broken one is tried again when you continue, and both tries stay in the file. */
@@ -49,7 +48,9 @@ export async function execute(spec: Spec, path: string, drive: Drive, budget: Bu
   const runs = plan(spec)
   const earlier = await readResults(path)
   if (earlier && earlier.header.fingerprint !== print) throw new Error(`${path} holds results of a different test file. Move it away, or choose another with --out.`)
-  if (!earlier) {
+  // Cut off a half-written line first, or the next one would be glued to it and ruin both.
+  if (earlier) await truncate(path, earlier.wholeBytes)
+  else {
     await mkdir(dirname(path), { recursive: true })
     const header: Header = { type: 'lostack-results', version: 1, name: spec.name, fingerprint: print, planned: runs.length, startedAt: new Date().toISOString() }
     await writeFile(path, `${JSON.stringify(header)}\n`)

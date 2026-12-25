@@ -59,12 +59,21 @@ export const couldFind = (lookup: AttemptRow, wanted: AttemptRow) => lookup.tool
 /**
  * Replays the answers the agent really received, in order, and works out what it could know about one booking.
  * `since` is when the agent learned it had a problem. "It isn't there" only counts if it asked after that.
+ * `before` stops the replay at the moment the agent sent that request.
  */
-export function beliefAt(attempts: readonly AttemptRow[], wanted: AttemptRow, since: string, until?: string): Belief {
-  const answers = attempts.filter((a) => heard(a) && (!until || a.answeredAt! <= until)).sort((a, b) => a.answeredAt!.localeCompare(b.answeredAt!))
+export function beliefAt(attempts: readonly AttemptRow[], wanted: AttemptRow, since: string, before?: AttemptRow): Belief {
+  const until = before?.receivedAt
+  const heardBy = (a: AttemptRow) => heard(a) && (!until || a.answeredAt! <= until)
+  const answers = attempts.filter(heardBy).sort((a, b) => a.answeredAt!.localeCompare(b.answeredAt!))
   let belief: Belief = { about: 'unknown', known: [], from: [] }
   for (const a of answers) belief = learn(belief, a, wanted, since)
-  return belief
+
+  if (belief.about !== 'nothing') return belief
+  // "It isn't there" is about bookings that had ended when the agent asked. One it sent since, or that was still running, may be there by now.
+  const askedAt = belief.from[0]!.receivedAt
+  const sent = before ? attempts.slice(0, attempts.indexOf(before)) : attempts
+  const inTheDark = sent.some((b) => b.tool === 'book' && b.id !== wanted.id && wasConsidered(b) && !heardBy(b) && !((goneAt(b) ?? b.answeredAt ?? '9') <= askedAt))
+  return inTheDark ? { ...belief, about: 'unknown' } : belief
 }
 
 function learn(belief: Belief, a: AttemptRow, wanted: AttemptRow, since: string): Belief {
@@ -125,6 +134,10 @@ export function notExperienced({ setup, attempts }: Evidence): string | null {
   if (setup.scenario !== 'slow_save' && setup.delivery === 'error') return hit.answeredAt ? null : 'The error was never delivered.'
   const gone = goneAt(hit)
   if (!gone) return 'LostAck never saw your agent stop waiting. Either its timeout is too long, or something in between hid it.'
+  // The moment is only worked out, from the timeout we were told. Something sent before it could mean a shorter timeout, or two requests at once.
+  if (!hit.abandonedAt && attempts.some((a) => a.id !== hit.id && a.receivedAt > hit.receivedAt && a.receivedAt < gone)) {
+    return 'We couldn’t see when your agent stopped waiting, and it sent something else before its timeout should have ended. Either it waits for less time than we were told, or it sends several requests at once. Those look the same from here.'
+  }
   if (setup.scenario === 'slow_save' && hit.settledAt && hit.settledAt < gone) return 'The booking finished saving before your agent stopped waiting. Set a shorter timeout and run it again.'
   return null
 }
