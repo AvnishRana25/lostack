@@ -190,7 +190,7 @@ None of these is close.
 | `tests/db/backend.test.ts` | Each protected backend beside an unprotected one that has to duplicate |
 | `tests/unit/resume.test.ts` | Every way an old success could pass for a new one |
 | `pnpm evidence:claims` | How well an agent's words are read, on 577 labelled sentences |
-| `pnpm evidence:break` | 54 faults put into copies of the code. Each has to be caught by the test named for it |
+| `pnpm evidence:break` | 54 faults put into copies of the code. Each has to be caught by the test named for it, and running out of time never counts. On a busy computer, run it in parts: `pnpm evidence:break tests/unit` |
 | `pnpm evidence:stress` | Sample agents against predictions written beforehand, half of them through a proxy that hides hang-ups |
 
 ## Measured

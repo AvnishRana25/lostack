@@ -82,7 +82,7 @@ test('a caller who hangs up while we write the answer down got no answer', async
   const caller = new AbortController()
   const request = tool(new Request('http://test.local', { method: 'POST', body: JSON.stringify(ASK), signal: caller.signal }), { params: Promise.resolve({ token, tool: 'book' }) })
   await failureMet(token)
-  await vi.waitFor(async () => expect((await view(token)).attempts[0]!.settledAt).not.toBeNull(), { timeout: 3_000, interval: 20 })
+  await vi.waitFor(async () => expect((await view(token)).attempts[0]!.settledAt).not.toBeNull(), { timeout: 5_000, interval: 20 })
   await db().$transaction(async (tx) => {
     // Hold the row, so that the note “answered” has to wait. Then hang up, and let go.
     await tx.$executeRaw`SELECT id FROM "Attempt" WHERE "sessionId" = (SELECT id FROM "Session" WHERE token = ${token}) FOR UPDATE`

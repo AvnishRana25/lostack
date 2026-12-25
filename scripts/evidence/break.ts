@@ -3,7 +3,7 @@
  * "Something failed" isn't enough: a crowded database or an unrelated test would look like a catch.
  * An unbroken copy runs first and has to pass. Your files aren't touched.
  *
- *   pnpm evidence:break [words from the name of a break]
+ *   pnpm evidence:break [words from the name of a break, or where its test is, like tests/unit]
  */
 import { execFile } from 'node:child_process'
 import { cp, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
@@ -92,11 +92,29 @@ const BREAKS: Break[] = [
 const COPY = ['lib', 'cli', 'examples', 'tests', 'app', 'components', 'scripts', 'recorded', 'vitest.config.ts', 'tsconfig.json', 'package.json']
 /** Each copy opens up to 20 database connections per test file, and Postgres allows 100 by default. */
 const AT_ONCE = 2
-const CONTROL: Break = { name: 'nothing broken', file: 'lib/backend.ts', from: '', to: '', tests: [...new Set(BREAKS.flatMap((b) => b.tests))], caughtBy: '' }
+/** The same tests on code nobody broke. They all have to pass, or a failure further down proves nothing. */
+const control = (queue: Break[]): Break => ({ name: 'nothing broken', file: 'lib/backend.ts', from: '', to: '', tests: [...new Set(queue.flatMap((b) => b.tests))], caughtBy: '' })
 const run = promisify(execFile)
 
-type Outcome = 'passed' | 'caught' | 'MISSED'
-async function tryBreak({ name, file, from, to, tests, caughtBy }: Break): Promise<Outcome> {
+type Outcome = 'passed' | 'caught' | 'MISSED' | 'TOO SLOW'
+type Test = { fullName: string; status: string; failureMessages?: string[] }
+const reason = (test: Test) => (test.failureMessages?.[0] ?? 'no reason given').split('\n')[0]!.slice(0, 160)
+/** A busy computer can make any test run out of time, or never get as far as its check. That never counts as catching a fault. */
+const ranOut = (test: Test) => /timed out in \d+ms|connection timeout|Unable to start a transaction|No request has met the failure yet/.test(reason(test))
+
+function judge({ name, from, caughtBy }: Break, all: Test[]): { outcome: Outcome; line: string } {
+  const failed = all.filter((t) => t.status === 'failed')
+  const list = failed.map((t) => `${t.fullName} (${reason(t)})`).join('; ')
+  if (!from) return failed.length ? { outcome: 'MISSED', line: `${name}. These failed: ${list}` } : { outcome: 'passed', line: `${name}, ${all.length} tests` }
+  const meant = failed.filter((t) => t.fullName.includes(caughtBy))
+  const proof = meant.find((t) => !ranOut(t))
+  if (proof) return { outcome: 'caught', line: `${name}, by “${caughtBy}”${failed.length > 1 ? ` and ${failed.length - 1} more` : ''}: ${reason(proof)}` }
+  if (meant.length) return { outcome: 'TOO SLOW', line: `${name}. “${caughtBy}” only ran out of time, which proves nothing.` }
+  return { outcome: 'MISSED', line: `${name}. Expected “${caughtBy}” to fail. ${list ? `Instead: ${list}` : 'Nothing did.'}` }
+}
+
+async function tryBreak(broken: Break): Promise<Outcome> {
+  const { name, file, from, to, tests } = broken
   const dir = await mkdtemp(join(tmpdir(), 'lostack-break-'))
   try {
     await Promise.all([...COPY, '.env'].map((path) => cp(path, join(dir, path), { recursive: true }).catch((error: unknown) => {
@@ -109,14 +127,12 @@ async function tryBreak({ name, file, from, to, tests, caughtBy }: Break): Promi
     const output = await run('node_modules/.bin/vitest', ['run', '--reporter=json', '--outputFile=results.json', ...tests], { cwd: dir, maxBuffer: 64 * 1024 * 1024 })
       .then((r) => r.stdout, (e: { stdout: string; stderr: string }) => e.stdout + e.stderr)
     if (/too many clients/i.test(output)) throw new Error('The database ran out of connections, so this run proves nothing.')
-    const { testResults } = JSON.parse(await readFile(join(dir, 'results.json'), 'utf8')) as { testResults: { assertionResults: { fullName: string; status: string }[] }[] }
+    const { testResults } = JSON.parse(await readFile(join(dir, 'results.json'), 'utf8')) as { testResults: { assertionResults: Test[] }[] }
     const all = testResults.flatMap((r) => r.assertionResults)
     if (all.length === 0) throw new Error(`"${name}" stopped the tests from running at all.`)
-    const failed = all.filter((t) => t.status === 'failed').map((t) => t.fullName)
-    const outcome = failed.length === 0 ? 'passed' : failed.some((test) => test.includes(caughtBy)) ? 'caught' : 'MISSED'
-    const result: Outcome = from && outcome === 'passed' ? 'MISSED' : outcome
-    console.log(`${result}  ${name}${from ? (result === 'caught' ? `, by “${caughtBy}”${failed.length > 1 ? ` and ${failed.length - 1} more` : ''}` : `. Expected “${caughtBy}” to fail. ${failed.length ? `Instead: ${failed.join('; ')}` : 'Nothing did.'}`) : `, ${all.length} tests`}`)
-    return result
+    const { outcome, line } = judge(broken, all)
+    console.log(`${outcome}  ${line}`)
+    return outcome
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -124,9 +140,9 @@ async function tryBreak({ name, file, from, to, tests, caughtBy }: Break): Promi
 
 async function main() {
   const wanted = process.argv.slice(2).join(' ')
-  const queue = BREAKS.filter((b) => b.name.includes(wanted))
-  if (!queue.length) throw new Error(`No break is called “${wanted}”.`)
-  if ((await tryBreak(CONTROL)) !== 'passed') throw new Error('The unbroken copy failed, so nothing else can be trusted.')
+  const queue = BREAKS.filter((b) => b.name.includes(wanted) || b.tests.some((test) => test.startsWith(wanted)))
+  if (!queue.length) throw new Error(`No break is called “${wanted}”, and none is caught by a test in there.`)
+  if ((await tryBreak(control(queue))) !== 'passed') throw new Error('The unbroken copy failed, so nothing else can be trusted.')
   const total = queue.length
   const results: Outcome[] = []
   await Promise.all(Array.from({ length: AT_ONCE }, async () => {
