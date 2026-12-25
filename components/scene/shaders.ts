@@ -11,7 +11,7 @@ export const FIELD_VERTEX = /* glsl */ `
     p.y += cos(uTime * 0.05 + aSeed.y * 6.28) * 0.4;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
     gl_PointSize = floor((1.0 + aSeed.z * aSeed.z * aSeed.z * 5.0) * uDpr + 0.5);
-    vAlpha = 0.1 + 0.42 * aSeed.w * (0.6 + 0.4 * sin(uTime * 0.7 + aSeed.x * 40.0));
+    vAlpha = 0.06 + 0.3 * aSeed.w * (0.6 + 0.4 * sin(uTime * 0.7 + aSeed.x * 40.0));
   }`
 export const FIELD_FRAGMENT = /* glsl */ `
   uniform vec3 uColor;
@@ -36,7 +36,7 @@ export const FLOCK_VERTEX = /* glsl */ `
     vec3 side = normalize(cross(forward, vec3(0.0, 0.0, 1.0)));
     vec3 up = cross(side, forward);
     float angle = aSeed.y * 6.2831 + uTime * (aSeed.z - 0.5) * 1.6;
-    float spread = 0.02 + 0.34 * pow(aSeed.z, 1.8) * (0.25 + 0.75 * sin(3.1416 * t)) * smoothstep(0.0, 0.3, aSeed.x + 0.06);
+    float spread = 0.03 + 0.44 * pow(aSeed.z, 1.7) * (0.25 + 0.75 * sin(3.1416 * t)) * smoothstep(0.0, 0.3, aSeed.x + 0.06);
     p += (side * cos(angle) + up * sin(angle)) * spread;
 
     vec3 away = vec3(cos(aSeed.y * 6.2831), sin(aSeed.x * 17.0 + aSeed.y * 9.0), sin(aSeed.z * 25.0) * 0.8);
@@ -44,7 +44,7 @@ export const FLOCK_VERTEX = /* glsl */ `
     p += uBreak * 0.18 * vec3(sin(uTime * 0.5 + aSeed.x * 20.0), cos(uTime * 0.4 + aSeed.y * 20.0), 0.0);
 
     float shown = step(0.0, s) * step(s, 1.0);
-    vColor = vec4(mix(uColor, uDust, smoothstep(0.15, 0.95, uBreak + aSeed.w * 0.25)), shown * mix(0.95, 0.1 + 0.28 * aSeed.z, smoothstep(0.0, 1.0, uBreak)));
+    vColor = vec4(mix(uColor, uDust, 0.45 * smoothstep(0.15, 0.95, uBreak + aSeed.w * 0.25)), shown * mix(0.95, 0.22 + 0.5 * aSeed.z, smoothstep(0.0, 1.0, uBreak)));
     gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
     gl_PointSize = floor((1.4 + aSeed.w * 3.4) * uSize * uDpr + 0.5);
   }`

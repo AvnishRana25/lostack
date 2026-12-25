@@ -44,7 +44,7 @@ export function Timeline({ run, summary, numbered = false, live = false }: Props
   useEffect(() => {
     // Keeps the current event in view inside its own list. It never moves the page.
     const [box, item] = [list.current, list.current?.children[index] as HTMLElement | undefined]
-    if (box && item && box.scrollHeight > box.clientHeight) box.scrollTo({ top: item.offsetTop - box.clientHeight / 2 })
+    if (box && item && box.scrollHeight > box.clientHeight) box.scrollTo({ top: (box.children[Math.max(0, index - 3)] as HTMLElement).offsetTop })
   }, [index])
 
   const keys = (event: React.KeyboardEvent) => {
@@ -90,7 +90,7 @@ export function Timeline({ run, summary, numbered = false, live = false }: Props
       )}
       <figcaption className={styles.legend}>
         <span><i className={styles.request} />Request</span><span><i className={styles.reply} />Answer</span><span><i className={styles.lost} />Lost answer</span>
-        <span><i className={styles.saving} />Transaction open</span><span><i className={styles.saved} />Saved row</span>
+        <span><i className={styles.saving} />Transaction open</span><span><i className={styles.saved} />Saved row</span><span><i className={styles.extra} />A second one</span>
         <span className={styles.scale}>Order and overlap are exact. Long waits are drawn shorter. The real times are in the {live ? 'table' : 'list'}.</span>
       </figcaption>
     </figure>
@@ -171,6 +171,7 @@ function Tall({ layout: { length, lanes, lines, bands, ticks }, until }: Drawing
           {bands.map((b) => (
             <g key={b.key} className={`${styles.band} ${styles[b.tone]} ${b.lane > 0 && b.tone === 'saved' ? styles.extra : ''} ${later(b.from, until)}`} transform={`translate(${b.track === 'caller' ? -26 : 10 + b.lane * lane} 0)`}>
               <rect y={y(b.from)} x={x(b.track === 'caller' ? 0 : 2)} height={y(b.to - b.from)} width={b.track === 'caller' ? 16 : lane * 0.8} />
+              {b.track === 'caller' && <text x={x(0)} y={y(b.from)} dx="0" dy="1.6em">{b.label}</text>}
             </g>
           ))}
           {lines.map((l) => <Message key={l.key} tall line={l} hidden={later(Math.max(l.from.t, 0) + 0.02, until)} x1={x(l.from.s)} y1={y(l.from.t)} x2={x(l.to.s)} y2={y(l.to.t)} lx={x((l.from.s + l.to.s) / 2)} ly={y((l.from.t + l.to.t) / 2)} />)}

@@ -21,7 +21,7 @@
 .prompts { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5rem; }
 .prompts h3 { margin-bottom: 0.6rem; color: var(--muted); font-weight: 450; }
 .prompts blockquote { font: 300 1.3125rem/1.42 var(--serif); letter-spacing: -0.01em; }
-.advice { box-decoration-break: clone; background: var(--doubt-soft); outline: 0.5rem solid var(--doubt-soft); }
+.prompts .advice { margin-block: -0.6rem; padding: 0.6rem 0.8rem; background: var(--doubt-soft); }
 
 .facts > div { display: grid; grid-template-columns: 9rem minmax(0, 68ch); gap: 0.25rem 1.5rem; padding-block: 0.8rem; border-top: 1px solid var(--line); }
 .facts > div:first-child { padding-top: 0; border-top: 0; }

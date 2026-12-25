@@ -7,7 +7,7 @@ import styles from './Scene.module.css'
 import type { Anchor, Cue, Stage } from './stage'
 
 export type Way = 'retry' | 'check' | 'repeat'
-export type Told = { overall: string; headline: string; rows: number }
+export type Told = { overall: string; headline: string; rows: number; backend: string }
 /** Three recorded runs in which the same thing goes wrong, and the agent handles it in three ways. */
 export type SceneRuns = Record<Way, { events: VisualEvent[]; told: Told }>
 
@@ -18,7 +18,7 @@ const CUE: Partial<Record<VisualType, Cue>> = {
 }
 /** Written on the scene, next to where it happens. */
 const NOTE: Partial<Record<VisualType, [Anchor, string]>> = {
-  booking_committed: ['database', 'Booking saved'], acknowledgement_lost: ['way', 'Ack lost'], retry_started: ['way', 'Retry sent'],
+  booking_committed: ['database', 'Booking saved'], acknowledgement_lost: ['way', 'Ack lost'], timeout_observed: ['way', 'Ack lost'], retry_started: ['way', 'Retry sent'],
   lookup_completed: ['way', 'Lookup complete'], duplicate_committed: ['database', 'Duplicate detected'], booking_recovered: ['agent', 'Recovered'],
 }
 type Phase = 'opening' | 'travelling' | 'lost' | 'acting' | 'over'
@@ -133,13 +133,13 @@ export function Scene({ runs, recordedOn }: { runs: SceneRuns; recordedOn: strin
         <span className={`${styles.name} ${styles.caller}`} aria-hidden="true">Caller</span>
         <span className={`${styles.name} ${styles.agent}`} aria-hidden="true">AI agent</span>
         <span className={`${styles.name} ${styles.database}`} aria-hidden="true">Booking database<b>{rows === 1 ? '1 row' : `${rows} rows`}</b></span>
-        {note && <span key={event.id} className={`${styles.note} ${styles[`at_${note[0]}`]} ${styles[event.type] ?? ''}`} aria-hidden="true">{note[1]}</span>}
+        {note && <span key={note.join()} className={`${styles.note} ${styles[`at_${note[0]}`]} ${styles[event.type] ?? ''}`} aria-hidden="true">{note[1]}</span>}
       </div>
 
       <div className={`wrap ${styles.bar}`}>
         <div className={styles.caption} role="status">
-          {told ? <p className={told.overall === 'pass' ? styles.good : styles.bad}><strong>{told.headline}</strong> {told.rows === 1 ? 'One row is in the database.' : `${told.rows} rows are in the database.`}</p>
-            : phase === 'travelling' ? <p><strong>The booking is saved.</strong> The database is telling the agent so. Stop that message on its way.</p>
+          {told ? <p className={told.overall === 'pass' ? styles.good : styles.bad}><strong>{told.headline}</strong> {told.rows === 1 ? 'One row is in the database.' : 'Two rows are in the database.'} {told.backend}</p>
+            : phase === 'travelling' ? <p><strong>The booking is saved.</strong> The database is sending its reply, the acknowledgement, back to the agent. Stop it on its way.</p>
             : event ? <p><strong>{event.title}.</strong> {event.text}</p>
             : <p>A caller asks an AI agent to book 10:00. Press play, or read on.</p>}
           <p className={styles.source}>Drawn from three recorded runs, {recordedOn}. Scripted agents, real requests, a real Postgres database.</p>
@@ -150,7 +150,7 @@ export function Scene({ runs, recordedOn }: { runs: SceneRuns; recordedOn: strin
                 {WAYS.map(([id, label]) => <button key={id} type="button" className="button plain small" aria-pressed={way === id} onClick={() => void choose(id)}>{label}</button>)}
                 {phase === 'over' && <button type="button" className={styles.again} onClick={() => void open()}>Start over</button>}
               </>
-            : <button type="button" className="button plain small" disabled={phase !== 'travelling'} onClick={() => void drop()}><span className={styles.pixel} aria-hidden="true" />{phase === 'acting' ? 'Playing it out…' : 'Drop the acknowledgement'}</button>}
+            : <button type="button" className="button plain small" disabled={phase !== 'travelling'} onClick={() => void drop()}><span className={styles.pixel} aria-hidden="true" />{phase === 'acting' ? 'Playing it out…' : phase === 'opening' ? 'Sending the booking…' : 'Drop the acknowledgement'}</button>}
         </div>
       </div>
     </div>

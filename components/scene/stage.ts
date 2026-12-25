@@ -32,7 +32,7 @@ const BARS = 13
 type Place = [number, number, number]
 type Layout = { caller: Place; agent: Place; database: Place; width: number; height: number; scale: number; lift: number }
 /** Side by side on a wide screen, one above the other on a phone. */
-const WIDE: Layout = { caller: [-5.6, 0.24, 0], agent: [-0.35, 0.3, 0], database: [5.2, 0.24, 0], width: 15, height: 4.75, scale: 1.14, lift: 1.55 }
+const WIDE: Layout = { caller: [-5.6, 0.24, 0], agent: [-0.35, 0.3, 0], database: [5.2, 0.24, 0], width: 15, height: 4.75, scale: 1.14, lift: 1.95 }
 const TALL: Layout = { caller: [-0.9, 3.9, 0], agent: [-0.9, 0.85, 0], database: [-0.9, -3.1, 0], width: 6.4, height: 10.4, scale: 1, lift: 2.1 }
 
 /** The same scatter every time, so that the scene looks the same on every visit. */
@@ -75,7 +75,7 @@ export async function createStage(canvas: HTMLCanvasElement, { still, onPlace, o
   scene.add(key)
 
   // The field
-  const spots = scatter((small ? 420 : 900) * 3, 7).map((v, i) => (i % 3 === 0 ? (v - 0.5) * 26 : i % 3 === 1 ? (v - 0.5) * 15 : -v * 7 - 0.5))
+  const spots = scatter((small ? 260 : 480) * 3, 7).map((v, i) => (i % 3 === 0 ? (v - 0.5) * 26 : i % 3 === 1 ? (v - 0.5) * 15 : -v * 7 - 0.5))
   scene.add(new Points(keep(cloud(spots, 11)), glow(FIELD_VERTEX, FIELD_FRAGMENT, { uColor: { value: new Color(C.dust) } })))
 
   await breathe()
@@ -96,7 +96,7 @@ export async function createStage(canvas: HTMLCanvasElement, { still, onPlace, o
     mesh.scale.setScalar(scale)
     return mesh
   }
-  const [inner, outer] = [body(0.56, 5, 0.9), body(1.2, 0, 0.82)]
+  const [inner, outer] = [body(0.48, 5, 0.9), body(1.02, 0, 0.82)]
   agent.add(inner, outer)
 
   await breathe()
@@ -339,8 +339,8 @@ function lay({ ask, tell, out, back }: Record<'ask' | 'tell' | 'out' | 'back', W
     else { w.a.set(from[0], from[1] + along * gapFrom, 0); w.c.set(to[0], to[1] - along * gapTo, 0); w.b.set(from[0] + bend, (from[1] + to[1]) / 2, 0.8) }
   }
   const { caller, agent, database, lift } = layout
-  between(ask, caller, agent, wide ? 0.9 : 0.9, wide ? 1.45 : 0.7, wide ? 1.5 : 1.05)
-  between(tell, agent, caller, wide ? -0.9 : -0.9, wide ? 1.5 : 1.05, wide ? 1.45 : 0.7)
-  between(out, agent, database, lift, wide ? 1.4 : 1.0, wide ? 1.55 : 0.8)
-  between(back, database, agent, -lift, wide ? 1.55 : 0.8, wide ? 1.4 : 1.0)
+  between(ask, caller, agent, wide ? 0.9 : 0.9, wide ? 1.45 : 0.7, wide ? 1.3 : 0.95)
+  between(tell, agent, caller, wide ? -0.9 : -0.9, wide ? 1.3 : 0.95, wide ? 1.45 : 0.7)
+  between(out, agent, database, lift, wide ? 1.22 : 0.9, wide ? 1.55 : 0.8)
+  between(back, database, agent, -lift, wide ? 1.55 : 0.8, wide ? 1.22 : 0.9)
 }

@@ -9,5 +9,6 @@
 .code figure { min-width: 0; border: 1px solid var(--line); border-radius: var(--radius); }
 .code figcaption { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.5rem 0.5rem 0.5rem 1.1rem; border-bottom: 1px solid var(--line); color: var(--muted); }
 .code figcaption code { min-width: 0; overflow-wrap: anywhere; }
-.code pre { margin: 0; max-height: 24rem; padding: 1.1rem; overflow: auto; line-height: 1.65; }
+.code pre { margin: 0; max-height: 24rem; padding: 1.1rem; overflow: auto; font-size: 0.8125rem; line-height: 1.65; }
+.code .output { max-height: 21rem; font-size: 0.75rem; }
 @media (max-width: 62rem) { .workflow { grid-template-columns: minmax(0, 1fr); } }

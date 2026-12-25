@@ -13,9 +13,10 @@ export function Matrix({ results, current, onPick }: { results: Results; current
     <section id="results" className="light section" aria-labelledby="results-title">
       <div className={`wrap ${styles.matrix}`}>
         <div className={styles.intro}>
-          <h2 id="results-title">A careful agent can’t rescue a careless backend</h2>
+          <h2 id="results-title">A careful agent can’t always rescue a careless backend</h2>
           <p className="lead">The same two agents, every failure, every backend. Pick a cell to open that run in the demo.</p>
         </div>
+        <p className={styles.sideways}>Slide the table sideways for all four backends.</p>
         <div className={styles.scroll} tabIndex={0} role="region" aria-label="Results for every combination">
           <table>
             <thead><tr><td />{CONTRACTS.map((c) => <th scope="col" key={c}>{CONTRACT[c].name}</th>)}</tr></thead>
@@ -41,6 +42,7 @@ export function Matrix({ results, current, onPick }: { results: Results; current
             </tbody>
           </table>
         </div>
+        <p className="quiet">The hasty agent sends no request ID, so a backend that recognises them can’t help it. The careful one gives every booking an ID, and keeps it when it tries again.</p>
         <dl className={styles.backends}>
           {CONTRACTS.map((c) => <div key={c}><dt>{CONTRACT[c].name}</dt><dd>{CONTRACT[c].does} <span className="quiet">In Postgres: {CONTRACT[c].built}</span></dd></div>)}
         </dl>

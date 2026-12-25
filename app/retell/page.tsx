@@ -87,7 +87,7 @@ export default function RetellStudy() {
 
             <Part title="Why silence is hard">
               <p>When a request times out, one of two things has happened. The calendar saved the booking and the answer got lost, or it saved nothing. From the agent’s side they are identical.</p>
-              <p>So an agent that always assumes “it failed” is wrong half the time, and so is one that always assumes “it worked”. The only way to be right in both cases is to find out. That’s why we ran both, with exactly the same silence.</p>
+              <p>So an agent that always assumes “it failed” is wrong in one of the two cases, and one that always assumes “it worked” is wrong in the other. The only way to be right in both cases is to find out. That’s why we ran both, with exactly the same silence.</p>
             </Part>
 
             <Part id="results" title="Results" note={`${CHATS.length} chats, 10 of each kind.`}>
@@ -159,7 +159,7 @@ export default function RetellStudy() {
                 <li><strong>It isn’t {CHATS.length} independent results.</strong> Within a group the agent acted in only {Math.max(...ROWS.slice(0, 2).concat(ROWS.slice(3, 5)).map(([p, t]) => group(p, t).waysToAct))} different ways at most, and often used the same words. It’s closer to four results, each repeated.</li>
                 <li><strong>One model, one script, one day.</strong> Another model or a more talkative caller may act differently.</li>
                 <li><strong>We wrote the advice for exactly this problem.</strong> It shows that a prompt can fix it, not that yours does.</li>
-                <li><strong>One kind of backend.</strong> The race, where a retry overlaps an unfinished save, was tested only with scripted agents. There, no prompt helps.</li>
+                <li><strong>One kind of backend.</strong> The race, where a retry overlaps an unfinished save, was tested only with scripted agents. There, looking first isn’t enough.</li>
                 <li><strong>Chat, not voice.</strong> Retell’s voice calls, and Vapi, haven’t been tried.</li>
                 <li><strong>We don’t know how often replies get lost</strong> in real use. This shows what happens when one is.</li>
               </ul>

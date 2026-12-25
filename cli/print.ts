@@ -64,7 +64,7 @@ export function summaryText(s: Summary): string {
     ...cells, ...agents, '',
     ...(s.changes.length ? ['Compared with the baseline', ...s.changes.map((c) => `  ${c.code.padEnd(18)} ${c.cell}. ${c.note}`), ''] : []),
     ...s.failedRuns.slice(0, 5).map((r) => `failed run: ${r.id}. ${r.error}`),
-    `These were ${kinds.map((k) => KIND[k]).join(', and ')}. Ranges are for 95% and treat runs as independent. Runs of one agent and one case resemble each other, so the honest ranges are wider.`,
+    `These runs used ${kinds.map((k) => KIND[k]).join(', and ')}. Ranges are for 95% and treat runs as independent. Runs of one agent and one case resemble each other, so the honest ranges are wider.`,
     ...(s.assertions.required_share < 1 ? [`A case passes when ${percent(s.assertions.required_share)} of its runs keep the rules.`] : []),
     '', `${s.verdict}${historical ? ' These are old results. Nothing was tested now.' : ''} Exit code ${s.exit}.`,
   ].join('\n')

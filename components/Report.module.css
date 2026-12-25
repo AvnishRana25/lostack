@@ -34,4 +34,4 @@
   .summary, .causes > div, .facts > div { grid-template-columns: minmax(0, 1fr); }
   .actions, .actions > * { width: 100%; }
 }
-@media print { .top { padding-block: 0 1rem; } .top h1 { font-size: 26pt; } .code { max-height: none; } .raw { display: none; } }
+@media print { .top { padding-block: 0 1rem; } .top h1 { font-size: 26pt; } .code { max-height: none; white-space: pre-wrap; } .raw { display: none; } }

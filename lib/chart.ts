@@ -53,7 +53,7 @@ export function layoutChart({ attempts, bookings, said, intent }: ChartInput, nu
       when[`${a.id}-found`] = leaves + TRAVEL
       lines.push({ key: `${a.id}-reply`, from: { t: leaves, s: CALENDAR! }, to: { t: leaves + TRAVEL, s: AGENT! }, tone: a.status === 200 ? 'reply' : 'refused', label: replyLabel(a) })
     } else if (a.settledAt && gone) {
-      const leaves = x(a.settledAt) + 0.12
+      const leaves = x(a.settledAt) + 0.4
       when[`${a.id}-reply`] = leaves + 0.3
       lines.push({ key: `${a.id}-reply`, from: { t: leaves, s: CALENDAR! }, to: { t: leaves + 0.3, s: 1.45 }, tone: 'lost', label: a.settledAt > gone ? 'too late' : 'no reply' })
     }

@@ -19,4 +19,6 @@
 .backends { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.5rem 2rem; font-size: 0.9375rem; }
 .backends dt { font-weight: 550; }
 @media (max-width: 62rem) { .intro { grid-template-columns: 1fr; } .backends { grid-template-columns: 1fr 1fr; } }
+.sideways { display: none; margin-bottom: -1.5rem; color: var(--muted); font-size: 0.9375rem; }
+@media (max-width: 56rem) { .sideways { display: block; } .matrix table { min-width: 44rem; } }
 @media (max-width: 40rem) { .backends { grid-template-columns: 1fr; } }

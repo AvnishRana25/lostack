@@ -5,9 +5,9 @@ import styles from './Scene.module.css'
  * parts, so every step can still be followed.
  */
 type Place = { x: number; y: number }
-type Plan = { width: number; height: number; caller: Place; agent: Place; database: Place; out: string; back: string; ask: string; scale: number }
-const WIDE: Plan = { width: 1440, height: 460, caller: { x: 200, y: 220 }, agent: { x: 690, y: 212 }, database: { x: 1205, y: 220 }, ask: 'M285 212Q440 130 590 208', out: 'M785 205Q940 60 1085 205', back: 'M1085 240Q940 385 785 235', scale: 1 }
-const TALL: Plan = { width: 390, height: 640, caller: { x: 140, y: 80 }, agent: { x: 140, y: 268 }, database: { x: 140, y: 505 }, ask: 'M140 122Q190 152 140 182', out: 'M150 355Q265 390 150 432', back: 'M130 432Q15 390 130 355', scale: 0.92 }
+type Plan = { width: number; height: number; names: 'under' | 'beside'; caller: Place; agent: Place; database: Place; out: string; back: string; ask: string; scale: number }
+const WIDE: Plan = { width: 1440, height: 400, names: 'under', caller: { x: 205, y: 165 }, agent: { x: 690, y: 165 }, database: { x: 1205, y: 165 }, ask: 'M290 158Q440 80 595 158', out: 'M785 155Q940 10 1080 155', back: 'M1080 190Q940 335 785 185', scale: 1 }
+const TALL: Plan = { width: 390, height: 640, names: 'beside', caller: { x: 140, y: 80 }, agent: { x: 140, y: 268 }, database: { x: 140, y: 505 }, ask: 'M140 122Q190 152 140 182', out: 'M150 355Q265 390 150 432', back: 'M130 432Q15 390 130 355', scale: 0.92 }
 
 const pseudo = (n: number) => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v) }
 const round = (n: number) => Math.round(n * 10) / 10
@@ -21,7 +21,7 @@ export function Poster() {
   )
 }
 
-function Drawing({ plan: { width, height, caller, agent, database, out, back, ask, scale }, className }: { plan: Plan; className?: string }) {
+function Drawing({ plan: { width, height, names, caller, agent, database, out, back, ask, scale }, className }: { plan: Plan; className?: string }) {
   const [, x1, y1, cx, cy, x2, y2] = /M(\S+?) (\S+)Q(\S+) (\S+) (\S+) (\S+)/.exec(back)!.map(Number) as [number, number, number, number, number, number, number]
   const flock = Array.from({ length: 56 }, (_, i) => {
     const t = 0.1 + 0.52 * pseudo(i + 1) ** 0.6
@@ -48,18 +48,32 @@ function Drawing({ plan: { width, height, caller, agent, database, out, back, as
           const y = (2.5 - i) * 25
           return (
             <g key={i}>
-              {i === 1 && <path className={styles.second} d={drawer(y)} fill="#f07768" />}
-              {i === 3 && <path className={styles.first} d={drawer(y)} fill="#79c7a4" />}
+              {i === 1 && <Drawer className={styles.second} y={y} top="#f07768" side="#c95c4e" />}
+              {i === 3 && <Drawer className={styles.first} y={y} top="#79c7a4" side="#5aa684" />}
               <path d={`M-92 ${y}L0 ${y - 34}L92 ${y}L0 ${y + 34}Z`} fill="#383b36" stroke="#6a6f66" />
               <path d={`M-92 ${y}v13L0 ${y + 47}L92 ${y + 13}V${y}L0 ${y + 34}Z`} fill="#2b2d2a" stroke="#6a6f66" />
             </g>
           )
         })}
       </g>
+      <Name at={caller} dy={172} beside={names === 'beside'}>Caller</Name>
+      <Name at={agent} dy={172} beside={names === 'beside'}>AI agent</Name>
+      <Name at={database} dy={172} beside={names === 'beside'}>{names === 'beside' ? 'Database' : 'Booking database'}</Name>
       <g className={styles.flock} fill="#f7d84c">
         {flock.map((p, i) => <rect key={i} x={p.x} y={p.y} width={p.side} height={p.side} style={{ '--dx': `${p.dx}px`, '--dy': `${p.dy}px` } as React.CSSProperties} />)}
       </g>
     </svg>
   )
 }
-const drawer = (y: number) => `M-58 ${y + 26}L34 ${y + 60}L112 ${y + 31}V${y + 42}L34 ${y + 72}L-58 ${y + 38}Z`
+/** A layer like the others, pulled out to the left. */
+function Drawer({ className, y, top, side }: { className?: string; y: number; top: string; side: string }) {
+  return (
+    <g className={className}>
+      <path d={`M-140 ${y + 20}L-48 ${y - 14}L44 ${y + 20}L-48 ${y + 54}Z`} fill={top} />
+      <path d={`M-140 ${y + 20}v11L-48 ${y + 65}L44 ${y + 31}V${y + 20}L-48 ${y + 54}Z`} fill={side} />
+    </g>
+  )
+}
+const Name = ({ at, dy, beside, children }: { at: Place; dy: number; beside: boolean; children: string }) => (
+  <text className={styles.drawn} x={at.x + (beside ? 105 : 0)} y={at.y + (beside ? 4 : dy)} textAnchor={beside ? 'start' : 'middle'}>{children}</text>
+)

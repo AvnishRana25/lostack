@@ -12,10 +12,10 @@ import { StartTest } from '@/components/StartTest'
 import { Truth } from '@/components/Truth'
 import { Workflow } from '@/components/Workflow'
 import type { Sample } from '@/lib/agents'
-import { ADVICE_SENTENCES, CHATS, group, SETUP, type Prompt, type Truth as Which } from '@/lib/experiment'
+import { ADVICE_SENTENCES, CHATS, EXPLORATORY, group, SETUP, type Prompt, type Truth as Which } from '@/lib/experiment'
 import { GUIDE, REPO } from '@/lib/links'
 import { raceOf } from '@/lib/race'
-import { AGENT_TIMEOUT_SECONDS } from '@/lib/scenarios'
+import { AGENT_TIMEOUT_SECONDS, timing } from '@/lib/scenarios'
 import type { SessionView } from '@/lib/store'
 import { eventsOf } from '@/lib/visual'
 import saved from '@/recorded/runs.json'
@@ -28,8 +28,11 @@ const { recordedOn, runs, repeat } = saved as unknown as { recordedOn: string; r
 const FIRST = 'saved_no_reply/no_protection'
 const lost = runs[FIRST]!
 
-const told = (view: SessionView): SceneRuns['retry'] => ({ events: eventsOf(view), told: { overall: view.verdict.overall, headline: view.verdict.headline, rows: view.bookings.length } })
-const scene: SceneRuns = { retry: told(lost.hasty), check: told(lost.careful), repeat: told(repeat) }
+const told = (view: SessionView, backend: string): SceneRuns['retry'] => ({ events: eventsOf(view), told: { overall: view.verdict.overall, headline: view.verdict.headline, rows: view.bookings.length, backend } })
+const scene: SceneRuns = {
+  retry: told(lost.hasty, 'This backend saves whatever it’s sent.'), check: told(lost.careful, 'This backend saves whatever it’s sent, so looking first is what helped.'),
+  repeat: told(repeat, 'This one works only because the backend recognises request IDs. The other two runs used one that doesn’t.'),
+}
 
 const brief = ({ verdict: { overall, outcome, headline } }: SessionView) => ({ overall, outcome, headline })
 const results: Results = Object.fromEntries(Object.entries(runs).map(([key, pair]) => [key, { hasty: brief(pair.hasty), careful: brief(pair.careful) }]))
@@ -47,12 +50,12 @@ const example = (name: string) => readFileSync(`examples/${name}`, 'utf8').trimE
 
 const PLATFORMS: [string, 'yes' | 'partly' | 'no', React.ReactNode][] = [
   ['Any program or web request', 'yes', 'Works. Both sample agents above connect this way.'],
-  ['Command line and CI', 'yes', 'Works. Any program that reads JSON and prints what your agent said.'],
-  ['Retell, by chat', 'yes', <>Works. {CHATS.length + 3} live chats on 25 December 2026. <Link href="/retell">What we found</Link></>],
+  ['Command line and CI', 'partly', 'Any program that reads JSON and prints what your agent said. Used with our own scripted agents only.'],
+  ['Retell, by chat', 'yes', <>Works. {CHATS.length + EXPLORATORY.length} live chats on 25 December 2026, {CHATS.length} of them counted in the study. <Link href="/retell">What we found</Link></>],
   ['Retell, by voice', 'partly', 'The same request format, according to Retell’s docs. Nobody has tried it here.'],
   ['Vapi', 'partly', 'Tested with the example requests from Vapi’s docs. Never run against a live assistant.'],
 ]
-const STATE = { yes: 'Tried for real', partly: 'Not tried live', no: 'Not built' }
+const STATE = { yes: 'Tried for real.', partly: 'Not tried on a real agent.', no: 'Not built.' }
 
 export default function Home() {
   return (
@@ -63,11 +66,11 @@ export default function Home() {
           <div className={`wrap ${styles.opening}`}>
             <h1 id="title"><span>Lose the reply.</span> <span>See if your agent books twice.</span></h1>
             <div className={styles.offer}>
-              <p>Test how your AI agent handles failed responses, slow transactions and duplicate bookings. See what actually happened in the database.</p>
+              <p>Test how your AI agent handles failed responses, slow transactions and duplicate bookings. See what actually happened in the database: LostAck saves the booking, goes quiet, and then reads its own rows.</p>
               <div className={styles.actions}>
                 <RunDemo />
                 <StartTest className="button plain" />
-                <Link href="/retell" className={styles.third}>Explore the Retell study</Link>
+                <p className={styles.third}><Link href="/retell">Explore the Retell study</Link> <span>0 of 10 callers told the truth, then 10 of 10.</span></p>
               </div>
               <p className={styles.facts}>Open source. Real PostgreSQL transactions. No API key needed for the demo.</p>
             </div>
@@ -80,25 +83,23 @@ export default function Home() {
             <div className={styles.claim}>
               <h2 id="result">A real agent told {plain.truthful} of {plain.chats} callers the truth. Then {careful.truthful} of {careful.chats}.</h2>
               <p className="lead">The booking was saved and the reply got lost. A Retell agent with a plain prompt told every caller they weren’t booked. We added {ADVICE_SENTENCES} sentences of advice, and it told all of them the truth.</p>
-              <p className="quiet">{CHATS.length} chats, one model (<code>{SETUP.model}</code>), one script, one day. It shows that this can happen and that a prompt can fix it. It doesn’t show how often it happens. <Link href="/retell">Read the study</Link></p>
+              <p className="quiet">{CHATS.length} chats, one model (<code>{SETUP.model}</code>), one script, one day. The chats resemble each other, so it’s closer to a few results repeated than to {CHATS.length}. Nobody was booked twice here, because this backend looks for a clash first. It shows that this can happen and that a prompt can fix it, not how often it happens. <Link href="/retell">Read the study</Link></p>
             </div>
             <Truth groups={{ saved: groups('saved_no_reply'), unsaved: groups('unsaved_no_reply') }} />
           </div>
         </section>
 
         <Demo recordedOn={recordedOn} first={{ key: FIRST, runs: lost }} results={results}>
-          <Halftone from="var(--paper)" to="var(--charcoal)" />
           <section className="dark section" aria-labelledby="race">
             <div className={`wrap ${styles.race}`}>
               <div className={styles.split}>
-                <h2 id="race">Sometimes no prompt can save you</h2>
-                <p className="lead">The careful agent waits, looks, finds nothing, and books again. Every step is right. The first booking was still being saved, and only the database can stop the second.</p>
+                <h2 id="race">Looking first isn’t always enough</h2>
+                <p className="lead">The careful agent waits, looks, finds nothing, and books again. Every step is right, and the first booking was still being saved. A prompt can make an agent admit that it isn’t sure. Only the backend can make a retry safe.</p>
               </div>
               <Race runs={races} />
-              <p className="quiet">Recorded times, true to scale, from the runs of {recordedOn}. In July 2026 a voice agent’s five simultaneous bookings got past a clinic’s own check for duplicates <a href={INCIDENT}>in the same way</a>. Retell has <a href={RETELL_FIX}>since stopped</a> agents repeating an action within one response. A retry after a timeout can still meet the same gap, as it does here.</p>
+              <p className="quiet">Recorded times, true to scale, from the runs of {recordedOn}. LostAck holds the first save open for {timing('sample_careful').slow / 1000} seconds, to make this happen every time. In July 2026 a voice agent’s five simultaneous bookings got past a clinic’s own check for duplicates <a href={INCIDENT}>in the same way</a>. Retell’s <a href={RETELL_FIX}>changelog</a> of 3 August 2026 says that agents no longer repeat an action within one response. A retry after a timeout can still meet the same gap, as it does here.</p>
             </div>
           </section>
-          <Halftone from="var(--charcoal)" to="var(--paper)" />
         </Demo>
 
         <section id="connect" className="light" aria-labelledby="connect-title">
@@ -120,7 +121,10 @@ export default function Home() {
           </div>
         </section>
 
-        <Workflow file={example('reliability.yaml')} command="pnpm lostack run examples/reliability.yaml" output={example('reliability.out.txt')} />
+        <Workflow
+          file={example('reliability.yaml')} command="pnpm lostack run examples/reliability.yaml"
+          outputs={{ request_key: example('output/request-key.txt'), no_protection: example('output/no-protection.txt') }}
+        />
 
         <section id="limits" className="light section" aria-labelledby="limits-title">
           <div className={`wrap ${styles.limits}`}>

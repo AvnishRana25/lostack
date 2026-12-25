@@ -190,7 +190,7 @@ test('the race: the same steps end differently on each backend', async ({ page }
   await expect(page.getByRole('button', { name: /^Two bookings, and nobody lied/ })).toBeVisible()
   await page.getByRole('radio', { name: 'one booking per slot' }).check()
   await expect(page.getByRole('button', { name: /^One booking/ })).toContainText('The database then refuses the second')
-  await page.getByRole('radio', { name: 'request IDs' }).check()
+  await page.getByRole('radio', { name: 'request IDs', exact: true }).check()
   await page.getByRole('button', { name: /^The agent stops waiting/ }).click()
   await expect(page.getByRole('button', { name: /^The agent stops waiting/ })).toHaveAttribute('aria-current', 'step')
 })

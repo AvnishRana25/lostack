@@ -73,6 +73,7 @@
 .legend .saving, .legend .saved { height: 0.8rem; border: 1px solid var(--saved); border-radius: 2px; }
 .legend .saving { border-style: dashed; }
 .legend .saved { background: var(--saved-soft); }
+.legend .extra { height: 0.8rem; border: 1px solid var(--lost); border-radius: 2px; background: var(--lost-soft); }
 .scale { flex-basis: 100%; }
 
 @media (max-width: 50rem) {
