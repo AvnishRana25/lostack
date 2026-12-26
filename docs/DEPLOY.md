@@ -25,7 +25,15 @@
 - [x] A report made before the update still opens, and still says version 2
 - [x] Change the status at the top of this page
 
-**To go back:** Deployments in Railway, choose the last version 2 one, Rollback. Reports made by version 3 stay readable, because each is stored with its own verdict. A new kind of failure (`misstated_booking`) would show its headline and reason as saved.
+**To go back within a day:** Deployments in Railway, choose `b519422f`, Rollback. Railway keeps a replaced version for only [24 hours on the trial, or 72 on Hobby](https://docs.railway.com/pricing/plans).
+
+**To go back later:** deploy the last version 2 commit again, then return to the branch. Its migration step accepts the updated database.
+
+```bash
+git checkout d892cea && railway up --service lostack; git checkout feat/v1
+```
+
+Reports made by version 3 stay readable, because each is stored with its own verdict. A new kind of failure (`misstated_booking`) would show its headline and reason as saved.
 
 ## Where
 [Railway](https://railway.com), with the app and its Postgres database side by side, on **one** always-on server.
@@ -105,7 +113,7 @@ Never set `RETELL_API_KEY` or `LOSTACK_NO_LIMITS` on the server.
 ## If something goes wrong
 - **The database won't start after a version change:** its files belong to one Postgres version. Put the version in `.railway/railway.ts` back to what it was.
 - **It won't start:** the log says which setting is wrong.
-- **A bad version:** choose the last good one under Deployments, then Rollback. Database changes aren't undone, so keep them backward compatible.
+- **A bad version:** choose the last good one under Deployments, then Rollback. After a day, check out its commit and deploy that. Database changes aren't undone, so keep them backward compatible.
 - **Under attack:** set a lower number in `mayStart` (`lib/limit.ts`), or take the public address away with `railway domain delete`.
 - **Backups:** none are needed. Every test is made up and deleted within a week.
 
