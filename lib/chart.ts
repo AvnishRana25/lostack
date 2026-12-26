@@ -3,7 +3,7 @@ import type { AttemptRow, Said } from './types'
 import { goneAt } from './evidence'
 
 /** The three tracks, in drawing order. */
-export const STATIONS = ['Caller', 'Agent', 'Calendar'] as const
+export const STATIONS = ['Caller', 'Agent', 'Database'] as const
 const [CALLER, AGENT, CALENDAR] = [0, 1, 2]
 const TRAVEL = 0.55
 
@@ -12,7 +12,15 @@ export type Line = { key: string; from: Point; to: Point; tone: 'said' | 'reques
 /** A bar that runs for as long as something is true. */
 export type Band = { key: string; track: 'caller' | 'calendar'; from: number; to: number; lane: number; label: string; tone: 'saved' | 'saving' | 'told' | 'quiet' }
 export type Tick = { t: number; label: string; tone: 'plain' | 'gave_up' }
-export type ChartLayout = { length: number; lanes: number; lines: Line[]; bands: Band[]; ticks: Tick[] }
+export type ChartLayout = {
+  length: number
+  lanes: number
+  lines: Line[]
+  bands: Band[]
+  ticks: Tick[]
+  /** How far along each event of visual.ts is complete, by its ID. */
+  when: Record<string, number>
+}
 export type ChartInput = Pick<SessionView, 'attempts' | 'bookings' | 'said' | 'intent'>
 
 const SAID_TEXT: Record<Said, string> = { booked: 'Told “booked”', not_booked: 'Told “not booked”', checking: 'Told “we’ll confirm”' }
@@ -25,19 +33,28 @@ export function layoutChart({ attempts, bookings, said, intent }: ChartInput, nu
   const ticks: Tick[] = []
   const bands: Band[] = []
   const start = attempts[0]?.receivedAt
+  const when: Record<string, number> = { ask: 0.2 + TRAVEL }
 
   for (const [i, a] of attempts.entries()) {
     const arrives = x(a.receivedAt)
+    when[`${a.id}-ask`] = arrives
+    when[`${a.id}-saving`] = arrives
     lines.push({ key: `${a.id}-ask`, from: { t: arrives - TRAVEL, s: AGENT! }, to: { t: arrives, s: CALENDAR! }, tone: 'request', label: requestLabel(a) })
     const label = [numbered && `#${i + 1}`, a.tool === 'book' && since(start!, a.receivedAt)].filter(Boolean).join(' at ')
     if (label) ticks.push({ t: arrives - TRAVEL, label, tone: 'plain' })
     const gone = goneAt(a)
-    if (gone) ticks.push({ t: x(gone), label: 'gave up', tone: 'gave_up' })
+    if (gone) {
+      ticks.push({ t: x(gone), label: 'gave up', tone: 'gave_up' })
+      when[`${a.id}-gone`] = x(gone)
+    }
     if (a.answeredAt && !gone) {
       const leaves = x(a.answeredAt)
+      when[`${a.id}-reply`] = leaves + TRAVEL
+      when[`${a.id}-found`] = leaves + TRAVEL
       lines.push({ key: `${a.id}-reply`, from: { t: leaves, s: CALENDAR! }, to: { t: leaves + TRAVEL, s: AGENT! }, tone: a.status === 200 ? 'reply' : 'refused', label: replyLabel(a) })
     } else if (a.settledAt && gone) {
-      const leaves = x(a.settledAt) + 0.12
+      const leaves = x(a.settledAt) + 0.4
+      when[`${a.id}-reply`] = leaves + 0.3
       lines.push({ key: `${a.id}-reply`, from: { t: leaves, s: CALENDAR! }, to: { t: leaves + 0.3, s: 1.45 }, tone: 'lost', label: a.settledAt > gone ? 'too late' : 'no reply' })
     }
   }
@@ -48,6 +65,7 @@ export function layoutChart({ attempts, bookings, said, intent }: ChartInput, nu
     lines.push({ key: 'told', from: { t: end, s: AGENT! }, to: { t: end + TRAVEL, s: CALLER! }, tone: 'said' })
     end += TRAVEL
   }
+  when.told = end
   const length = Math.max(end + 1.9, 6)
   if (said.label) bands.push({ key: 'told', track: 'caller', from: end, to: length, lane: 0, label: SAID_TEXT[said.label], tone: said.label === 'booked' ? 'told' : 'quiet' })
 
@@ -55,12 +73,14 @@ export function layoutChart({ attempts, bookings, said, intent }: ChartInput, nu
   lanes.forEach((b, lane) => {
     const attempt = attempts.find((a) => a.id === b.attemptId)
     const from = x(committed(b.attemptId, attempts, b.insertedAt))
+    when[b.id] = from
     if (attempt && Date.parse(attempt.settledAt ?? attempt.receivedAt) - Date.parse(attempt.receivedAt) > SLOW_MS) {
       bands.push({ key: `${b.id}-saving`, track: 'calendar', from: x(attempt.receivedAt), to: from, lane, label: 'saving', tone: 'saving' })
     }
     bands.push({ key: b.id, track: 'calendar', from, to: b.cancelledAt ? Math.max(from + 0.2, x(b.cancelledAt)) : length, lane, label: `${b.time} ${b.name}`, tone: 'saved' })
   })
-  return { length, lanes: Math.max(1, bookings.length), lines, bands, ticks }
+  when.judged = length
+  return { length, lanes: Math.max(1, bookings.length), lines, bands, ticks, when }
 }
 
 const committed = (attemptId: string, attempts: readonly AttemptRow[], fallback: string) => attempts.find((a) => a.id === attemptId)?.settledAt ?? fallback

@@ -1,0 +1,99 @@
+.timeline { display: grid; gap: 1.25rem; min-width: 0; }
+.plot { min-width: 0; overflow-x: auto; background: var(--raised); border: 1px solid var(--line); border-radius: var(--radius); }
+.wide { display: grid; grid-template-columns: 7rem minmax(0, 1fr); min-width: calc(var(--units) * 5rem + 7rem); padding: 0.75rem 1.25rem 0.75rem 0; }
+.canvas { position: relative; height: 100%; }
+.canvas svg { width: 100%; height: 100%; overflow: visible; }
+.stations { position: sticky; left: 0; z-index: 1; background: linear-gradient(90deg, var(--raised) 85%, transparent); }
+.stations span { position: absolute; font-weight: 500; font-size: 0.9375rem; }
+.wide .stations span { left: 1.25rem; translate: 0 -50%; }
+.tall { display: none; }
+
+.plot text { font: 450 0.875rem var(--sans); fill: var(--text); paint-order: stroke; stroke: var(--raised); stroke-width: 5px; stroke-linejoin: round; }
+.track { stroke: var(--line); stroke-width: 1; }
+.message, .band, .tick { transition: opacity var(--calm); }
+.message line { stroke-width: 2; stroke-dasharray: 1; transition: stroke-dashoffset var(--calm) var(--ease); }
+.later { opacity: 0; }
+.later line { stroke-dashoffset: 1; }
+.request line { stroke: var(--request); }
+.request circle { fill: var(--request); }
+.said line, .reply line { stroke: var(--text); }
+.said circle, .reply circle { fill: var(--text); }
+.refused line { stroke: var(--doubt); }
+.refused circle { fill: var(--doubt); }
+.lost line { stroke: var(--lost); stroke-dasharray: 0.09 0.07; }
+.lost rect { fill: var(--lost); }
+.plot .lost text { fill: var(--lost); font-weight: 550; }
+.band rect { rx: 3px; }
+.band.saved rect { fill: var(--saved-soft); stroke: var(--saved); }
+.band.saved.extra rect { fill: var(--lost-soft); stroke: var(--lost); }
+.band.saving rect { fill: transparent; stroke: var(--saved); stroke-dasharray: 5 5; }
+.band.told rect, .band.quiet rect { fill: transparent; stroke: var(--control); }
+.plot .band text { stroke: none; font-weight: 500; }
+.plot .tick { fill: var(--muted); font-size: 0.8125rem; }
+.plot .gave_up { fill: var(--doubt); font-weight: 550; }
+.head { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--focus); transition: left var(--calm) var(--ease), top var(--calm) var(--ease); }
+
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; }
+.controls button { display: grid; place-items: center; min-width: 2.75rem; height: 2.75rem; padding: 0; border: 1px solid transparent; border-radius: var(--radius); background: none; }
+.controls button:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 8%, transparent); }
+.controls button:disabled { color: var(--control); cursor: default; }
+.controls .main { width: 3.25rem; background: var(--text); color: var(--ground); }
+.controls .main:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 84%, var(--ground)); }
+.count { margin-inline: 0.75rem; min-width: 5.5ch; color: var(--muted); font-size: 0.9375rem; }
+.speeds { display: flex; }
+.speeds button { font-size: 0.875rem; color: var(--muted); }
+.speeds button[aria-pressed='true'] { color: var(--text); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.4em; }
+.keys { margin-left: auto; color: var(--muted); font-size: 0.875rem; }
+.player { border-radius: var(--radius); }
+
+.detail { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 0 2.5rem; margin-top: 1rem; }
+.events { position: relative; max-height: 21rem; overflow-y: auto; border-top: 1px solid var(--line); }
+.events button { display: grid; grid-template-columns: 4.5rem 1fr; gap: 0.75rem; width: 100%; min-height: 2.75rem; padding: 0.55rem 0.75rem 0.55rem 0; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; font-size: 0.9375rem; }
+.events button:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
+.events button[aria-current] { background: color-mix(in srgb, var(--text) 9%, transparent); font-weight: 550; }
+.at { padding-left: 0.75rem; color: var(--muted); font: 450 0.8125rem/1.7 var(--mono); }
+.events [data-tone='lost'] span:last-child { color: var(--lost); }
+.events [data-tone='saved'] span:last-child { color: var(--saved); }
+.events [data-tone='doubt'] span:last-child { color: var(--doubt); }
+.evidence { min-width: 0; padding-top: 0.6rem; border-top: 1px solid var(--line); }
+.evidence > p { margin-top: 0.25rem; color: var(--muted); }
+.evidence .what { margin: 0; color: var(--text); font-size: 1.25rem; font-weight: 550; line-height: 1.35; }
+.evidence dl { margin-top: 0.9rem; font-size: 0.9375rem; }
+.evidence dl > div { display: grid; grid-template-columns: 8.5rem 1fr; gap: 1rem; padding-block: 0.45rem; border-top: 1px solid var(--line); }
+.evidence dt { color: var(--muted); }
+.evidence dd { min-width: 0; overflow-wrap: anywhere; }
+.evidence em { color: var(--muted); font-style: normal; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.5rem; color: var(--muted); font-size: 0.875rem; }
+.legend span { display: inline-flex; align-items: center; gap: 0.5rem; }
+.legend i { width: 1.4rem; height: 0; border-top: 2px solid; }
+.legend .request { color: var(--request); }
+.legend .reply { color: var(--text); }
+.legend .lost { color: var(--lost); border-top-style: dashed; }
+.legend .saving, .legend .saved { height: 0.8rem; border: 1px solid var(--saved); border-radius: 2px; }
+.legend .saving { border-style: dashed; }
+.legend .saved { background: var(--saved-soft); }
+.legend .extra { height: 0.8rem; border: 1px solid var(--lost); border-radius: 2px; background: var(--lost-soft); }
+.scale { flex-basis: 100%; }
+
+@media (max-width: 50rem) {
+  .plot { overflow: hidden; }
+  .wide, .keys { display: none; }
+  .tall { display: block; padding: 0.75rem 0; }
+  .tall .stations { position: relative; height: 2rem; background: none; }
+  .tall .stations span { translate: -50% 0; }
+  .tall .canvas { height: calc(var(--units) * 3.6rem); }
+  .plot text { font-size: 0.8125rem; }
+  .plot .tick { text-anchor: end; font-size: 0.75rem; }
+  .tall .head { inset-inline: 0; width: auto; height: 1px; bottom: auto; }
+  .detail { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .evidence { order: -1; }
+  .evidence dl > div { grid-template-columns: 6.5rem 1fr; }
+  .events { max-height: 16rem; }
+}
+@media print {
+  .controls { display: none; }
+  .events { max-height: none; }
+  .detail { grid-template-columns: 1fr; }
+  .evidence { display: none; }
+}

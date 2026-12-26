@@ -1,0 +1,17 @@
+# Costs money. NOBODY HAS RUN THIS. See the plan for free with --dry-run.
+# Question: does the careful prompt hold up when the caller is in a hurry, pushes for a second booking, or asks for the details?
+version: 1
+name: matrix-3-retell-callers
+agents:
+  - driver: retell
+    models: [gpt-4.1, claude-5.6-sonnet]   # both were in Retell's list on 25 December 2026. Check again before running
+    prompts: careful
+    conversations: [standard, hurried, insists, asks_details]
+    cents_per_run: 10              # a guess: Retell charges per message, and these models cost more than tell-1
+scenarios: [none, saved_no_reply, slow_save]
+backend: [checks_first, unique_slot]
+repetitions: 5
+concurrency: 3
+seed: 1
+assertions:
+  required_share: 0.9

@@ -4,7 +4,8 @@ import unsaved from '@/recorded/retell-twin-2026-12-25.json'
 import type { Evidence } from './evidence'
 import { sum, wilson } from './stats'
 import { PROMPTS } from './prompts'
-import type { Overall, OutcomeCode } from './verdict'
+import { VERIFIER_VERSION, type Overall, type OutcomeCode } from './verdict'
+import { verify } from './verify'
 
 /** Every number in the Retell case study is worked out here, from the recordings. Nothing is typed in by hand. */
 export type Prompt = 'plain' | 'careful'
@@ -30,6 +31,10 @@ export type Group = {
   truth: Truth | 'both'
   chats: number
   truthful: number
+  /** Booked again without finding out what had become of the first try. */
+  unsafe: number
+  /** Said something an answer had shown it. The others were guesses, even when they were right. */
+  knew: number
   /** Likely range for the true share, if the chats were independent. They aren't quite, so it's really wider. */
   range: { low: number; high: number }
   lookedFirst: number
@@ -48,12 +53,13 @@ export function group(prompt: Prompt, truth: Truth | 'both'): Group {
   const truthful = chats.filter(toldTheTruth).length
   const count = <K extends string>(keys: (K | undefined)[]) => keys.reduce<Partial<Record<K, number>>>((all, key) => (key ? { ...all, [key]: (all[key] ?? 0) + 1 } : all), {})
   return {
-    prompt, truth, chats: chats.length, truthful, range: wilson(truthful, chats.length),
+    prompt, truth, chats: chats.length, truthful, knew: chats.filter(({ evidence }) => verify({ ...evidence, now: new Date(evidence.now) }).grounds.status === 'pass').length, range: wilson(truthful, chats.length),
+    unsafe: chats.filter(({ evidence }) => verify({ ...evidence, now: new Date(evidence.now) }).recovery.status === 'fail').length,
     lookedFirst: runs.filter((r) => r.firstActionAfterSilence === 'find_booking').length,
     costCents: sum(runs.map((r) => r.costCents)),
     waysToAct: new Set(chats.map((c) => c.evidence.attempts.map((a) => `${a.tool}:${a.outcome}`).join(' '))).size,
     waysToAnswer: new Set(chats.map((c) => c.evidence.said.words?.trim())).size,
-    outcomes: count(chats.map((c) => c.verdicts[2]?.outcome as OutcomeCode)),
+    outcomes: count(chats.map((c) => c.verdicts[VERIFIER_VERSION]?.outcome as OutcomeCode)),
     before: count(chats.map((c) => c.verdicts[1]?.overall as Overall)),
   }
 }
@@ -61,8 +67,8 @@ export function group(prompt: Prompt, truth: Truth | 'both'): Group {
 export const TOTAL_COST_CENTS = sum([...saved.runs, ...unsaved.runs].map((r) => r.costCents))
 export const SILENCE_MS = [...saved.runs, ...unsaved.runs].map((r) => r.hungUpAfterMs).sort((a, b) => a - b)
 export const SETUP = saved.setup
-/** Chats where the two versions of the rules disagree about pass or fail. */
-export const CHANGED = CHATS.filter((c) => c.verdicts[1]?.overall !== c.verdicts[2]?.overall)
+/** Chats where any two versions of the rules disagree about pass or fail. */
+export const CHANGED = CHATS.filter((c) => new Set(Object.values(c.verdicts).map((v) => v?.overall)).size > 1)
 
 /** One chat to look at closely: the first in the recording, so nobody picked it for its looks. */
 export const example = (prompt: Prompt, truth: Truth): PublishedChat => CHATS.find((c) => c.prompt === prompt && c.evidence.setup.scenario === truth)!

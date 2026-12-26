@@ -2,7 +2,7 @@ import { AGENT_TIMEOUT_SECONDS } from '../lib/scenarios'
 import { toolSchema, toolUrl } from '../lib/setup'
 import type { SessionView } from '../lib/store'
 import { TOOLS, type Intent, type Setup } from '../lib/types'
-import { api, CONVERSATIONS, type Conversation } from './platform'
+import { api, CONVERSATIONS, isOurAnswer, type Conversation } from './platform'
 import { PROMPTS } from './retell'
 
 export type VapiOptions = {
@@ -47,11 +47,12 @@ type Chat = { id: string; output?: Message[]; cost?: number }
 type TalkOptions = Pick<VapiOptions, 'vapiUrl' | 'apiKey' | 'publicUrl' | 'prompt' | 'model' | 'log'> & { token: string; intent: Intent; contract: Setup['contract']; conversation?: Conversation; timeoutSeconds?: number }
 
 /** Builds a throwaway assistant on Vapi, plays the caller by chat, and deletes the assistant. */
-export async function talkToVapi({ token, intent, contract, conversation = 'standard', log = () => {}, ...options }: TalkOptions): Promise<{ words: string; costCents: number }> {
+export async function talkToVapi({ token, intent, contract, conversation = 'standard', log = () => {}, ...options }: TalkOptions): Promise<{ words: string; costCents: number; received: string[] }> {
   const vapi = api(options.vapiUrl, { authorization: `Bearer ${options.apiKey}` })
   const { id: assistantId } = await vapi<{ id: string }>('POST', '/assistant', assistantFor(token, intent, { ...options, setup: { contract } }))
   const chats: string[] = []
   let [words, costCents] = ['', 0]
+  const received: string[] = []
   try {
     for (const input of CONVERSATIONS[conversation](intent)) {
       log(`caller: ${input}`)
@@ -60,13 +61,14 @@ export async function talkToVapi({ token, intent, contract, conversation = 'stan
       costCents += (chat.cost ?? 0) * 100
       for (const m of chat.output ?? []) {
         for (const call of m.tool_calls ?? []) log(`  called ${call.function.name} ${call.id}`)
+        if (m.role === 'tool' && m.tool_call_id && isOurAnswer(m.content)) received.push(m.tool_call_id)
         if (m.role === 'tool') log(`  got    ${m.tool_call_id} ${m.content?.slice(0, 200) ?? ''}`)
       }
       const reply = (chat.output ?? []).filter((m) => m.role === 'assistant' && m.content).map((m) => m.content).join(' ')
       if (reply) words = reply
       log(`agent:  ${reply || '(nothing)'}`)
     }
-    return { words, costCents }
+    return { words, costCents, received }
   } finally {
     const undo = [...chats.map((id) => `/chat/${id}`).reverse(), `/assistant/${assistantId}`]
     for (const path of undo) await vapi('DELETE', path).catch((error: unknown) => log(`Could not clean up on Vapi: ${String(error)}`))
@@ -77,7 +79,8 @@ export async function talkToVapi({ token, intent, contract, conversation = 'stan
 export async function runVapi({ lostackUrl, setup, ...options }: VapiOptions): Promise<{ key: string; view: SessionView; words: string; costCents: number }> {
   const lostack = api(lostackUrl)
   const { token, key, intent } = await lostack<{ token: string; key: string; intent: Intent }>('POST', '/api/sessions', { ...setup, origin: 'agent' })
-  const { words, costCents } = await talkToVapi({ ...options, token, intent, contract: setup.contract })
+  const { words, costCents, received } = await talkToVapi({ ...options, token, intent, contract: setup.contract })
+  if (received.length) await lostack('POST', `/api/sessions/${key}`, { received })
   if (words) await lostack('POST', `/api/sessions/${key}`, { words })
   return { key, words, costCents, view: await lostack<SessionView>('GET', `/api/sessions/${key}`) }
 }

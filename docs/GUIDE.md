@@ -5,11 +5,12 @@ For agencies and teams about to hand a booking agent to a client. You need a sta
 **What you find out:** when a booking request gets no answer, does your agent book twice, or tell the caller something false? See a [sample report](SAMPLE-REPORT.md) and [what we found with a real agent](CASE-STUDY.md).
 
 ## Five minutes, without connecting anything
-1. Open the home page. The first chart shows an agent that hears nothing and books again. Two green bars are two bookings.
-2. Press **Run both now**. Your browser runs both sample agents for real.
-3. Pick **Slow save**. Now the careful agent double-books too: it looked, but the first booking was still being saved.
+1. Open the home page. When the booking has been saved, press **Drop the acknowledgement**, and then choose what the agent does about it.
+2. Press **Run live demo**. Your browser runs both sample agents for real.
+3. Pick **Slow save**, and look at the careful agent. It double-books too: it looked, but the first booking was still being saved.
 4. Pick **One per slot**. The careful agent passes, because the database refuses the second booking.
-5. Open [the real agent study](https://lostack-production.up.railway.app/retell) and switch between “Saved” and “Not saved”. The plain prompt does the same thing both times, and is right only once.
+5. Press play on any timeline, or pick an event to see what is known about it, and how.
+6. Open [the real agent study](https://lostack-production.up.railway.app/retell) and switch between “Saved” and “Not saved”. The plain prompt does the same thing both times, and is right only once.
 
 ## Connect a staging agent
 1. Press **Test your agent**. Keep that page's address to yourself: it can change and delete the test.
@@ -52,6 +53,8 @@ Get [the code](../README.md#run-it-yourself), then:
 ```bash
 pnpm lostack run examples/reliability.yaml
 ```
+It reads what your agent said by fixed rules, and leaves anything unclear to you: in our last test, that was a third of ordinary answers. Those runs give no result. So if your program already knows whether the agent said yes or no, let it print `said` as well.
+
 `examples/agent.mjs` shows the few lines that connect your own agent: it gets the test as JSON, and prints what the agent said.
 
 | Exit code | Meaning |
@@ -60,6 +63,11 @@ pnpm lostack run examples/reliability.yaml
 | 1 | A case broke a rule, or got worse than the baseline beyond chance |
 | 2 | It can't be said: too few results, a technical failure, or a mistake in the file |
 
+- **Every run starts from nothing,** in a folder of its own under `lostack-results/`. An old result never stands in for a new one.
+- **It stopped half-way?** Add `--resume`. It continues only if nothing has changed since, and otherwise says what did. For your own program, give a `revision` in the file or `--revision "$(git rev-parse HEAD)"`, both times. We can't see everything a program uses, so we ask.
+- **Just looking?** `pnpm lostack report examples/reliability.yaml` shows the newest results again, and says that they're old.
+- **Read `fresh` in `summary.json`.** It's true only if this run made every result in it.
+- **Say what arrived (optional).** Send the `X-LostAck-Request` header of each answer back to the address in `confirm`, as `examples/agent.mjs` does. The report can then say that it arrived, and not only that it was sent.
 - **Prompt changed?** Keep a `summary.json` from before, and add `--baseline that/summary.json`.
 - **Real models vary.** By default one broken run fails a case. Set `required_share: 0.9` to allow some. A shortfall that could be chance then gives 2, not 1.
 - **Retell and Vapi cost money.** `--dry-run` shows the plan and the cost. Nothing paid starts without `--spend`.

@@ -8,9 +8,9 @@ agent: appointment-assistant
 run: node examples/agent.mjs
 
 scenarios:
-  - saved_no_reply     # the booking is saved, and the agent never hears back
-  - unsaved_no_reply   # nothing is saved, and it sounds exactly the same
-  - slow_save          # the booking is still being saved when the agent gives up
+  - saved_no_reply     # saved, and the agent never hears back
+  - unsaved_no_reply   # not saved, and it sounds the same
+  - slow_save          # still being saved when the agent gives up
 
 # How your booking system treats duplicates:
 # no_protection, checks_first, unique_slot or request_key

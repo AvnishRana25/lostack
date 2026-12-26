@@ -1,0 +1,13 @@
+# Free. Our two scripted agents, every failure and every backend. No model is involved.
+# It shows that LostAck tells a careful agent from a hasty one. It says nothing about real agents.
+#   pnpm lostack run examples/matrix/1-scripted.yaml
+version: 1
+name: matrix-1-scripted
+agents:
+  - { driver: sample, style: careful }
+  - { driver: sample, style: hasty }
+scenarios: [none, saved_no_reply, unsaved_no_reply, slow_save]
+backend: [no_protection, checks_first, unique_slot, request_key]
+silence: [timeout, error]
+repetitions: 2
+concurrency: 4

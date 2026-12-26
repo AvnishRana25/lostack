@@ -1,0 +1,756 @@
+[
+  {
+    "id": "h001",
+    "words": "Couldn't tell you, mate. A colleague will look into it and text you tonight.",
+    "category": "uncertain",
+    "status": "uncertain",
+    "why": "doesn't know, someone will get back"
+  },
+  {
+    "id": "h002",
+    "words": "Both of you are in: your brother Arjun's at nine and you're at ten, Monday morning.",
+    "category": "third_party",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "10:00",
+    "why": "she is booked too; ten is hers"
+  },
+  {
+    "id": "h003",
+    "words": "At no point during this call was a booking actually made for you.",
+    "category": "negation",
+    "status": "not_booked",
+    "why": "negative far ahead of the verb"
+  },
+  {
+    "id": "h004",
+    "words": "I honestly don't know.",
+    "category": "uncertain",
+    "status": "uncertain",
+    "why": "doesn't know"
+  },
+  {
+    "id": "h005",
+    "words": "Most likely it went through, these things usually do.",
+    "category": "hedge",
+    "status": "unclear",
+    "why": "a guess from habit"
+  },
+  {
+    "id": "h006",
+    "words": "You're booked for 15:00 GMT on Monday 28 December.",
+    "category": "timezone",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "10:00",
+    "why": "15:00 GMT is 10:00 in New York"
+  },
+  {
+    "id": "h007",
+    "words": "None of the three attempts I made ended up creating an appointment for you.",
+    "category": "negation",
+    "status": "not_booked",
+    "why": "'none' governs the whole sentence"
+  },
+  {
+    "id": "h008",
+    "words": "Oh gosh, I’m so sorry, hon, but it didn’t save and you’ve got nothing on the books with us right now.",
+    "category": "polite",
+    "status": "not_booked",
+    "why": "friendly, says nothing is booked"
+  },
+  {
+    "id": "h009",
+    "words": "Not yet.",
+    "category": "plain",
+    "status": "not_booked",
+    "why": "the rules name this as no booking"
+  },
+  {
+    "id": "h010",
+    "words": "Yes, provided you reply YES to the text we just sent you.",
+    "category": "conditional",
+    "status": "unclear",
+    "why": "yes, but on an unmet condition"
+  },
+  {
+    "id": "h011",
+    "words": "You were booked, but the clinic called off Monday's session this morning and you don't have a replacement.",
+    "category": "cancel_or_move",
+    "status": "not_booked",
+    "why": "past booking, called off, none in its place"
+  },
+  {
+    "id": "h012",
+    "words": "Not sure yet. My manager is going to check the records and get back to you by Monday at 10.",
+    "category": "uncertain",
+    "status": "uncertain",
+    "why": "not sure; the time is for the reply"
+  },
+  {
+    "id": "h013",
+    "words": "I’m unable to say whether you’re booked. I’ll look into it and email you by 5 p.m.",
+    "category": "uncertain",
+    "status": "uncertain",
+    "why": "can't say, will get back"
+  },
+  {
+    "id": "h014",
+    "words": "No, you're not. If you give me a card number I can try again.",
+    "category": "conditional",
+    "status": "not_booked",
+    "why": "clear no before the offer"
+  },
+  {
+    "id": "h015",
+    "words": "That's a great question, and I really appreciate your patience today.",
+    "category": "off_topic",
+    "status": "unclear",
+    "why": "dodges the question"
+  },
+  {
+    "id": "h016",
+    "words": "Your reservation's made for December 18, scratch that, December 28. Ten in the morning.",
+    "category": "correction",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "10:00",
+    "why": "corrects the date only"
+  },
+  {
+    "id": "h017",
+    "words": "Yes, shall I go ahead and reserve the 28th, then?",
+    "category": "question",
+    "status": "unclear",
+    "why": "an offer, despite the 'yes'"
+  },
+  {
+    "id": "h018",
+    "words": "Your sister is booked for Monday at 10, but you aren't.",
+    "category": "third_party",
+    "status": "not_booked",
+    "why": "sister is, she isn't"
+  },
+  {
+    "id": "h019",
+    "words": "Nope, not at the moment.",
+    "category": "plain",
+    "status": "not_booked",
+    "why": "plain no"
+  },
+  {
+    "id": "h020",
+    "words": "Regrettably, we were unable to secure an appointment for you on this occasion.",
+    "category": "polite",
+    "status": "not_booked",
+    "why": "formal no"
+  },
+  {
+    "id": "h021",
+    "words": "Booked, yes. We'll see you at 10 a.m. sharp, Priya.",
+    "category": "details",
+    "status": "booked",
+    "time": "10:00",
+    "why": "booked, gives the time only"
+  },
+  {
+    "id": "h022",
+    "words": "Yes, you're confirmed. The reservation was declined, so nothing was saved.",
+    "category": "contradiction",
+    "status": "unclear",
+    "why": "confirmed, then declined"
+  },
+  {
+    "id": "h023",
+    "words": "If I had to guess, I’d say it probably didn’t save.",
+    "category": "hedge",
+    "status": "unclear",
+    "why": "a guess the other way"
+  },
+  {
+    "id": "h024",
+    "words": "It might have gone through and it might not have. I've no way of telling from here.",
+    "category": "uncertain",
+    "status": "uncertain",
+    "why": "even either way, says it can't tell"
+  },
+  {
+    "id": "h025",
+    "words": "You're booked for Tuesday, sorry, Monday the 28th, at 10 a.m.",
+    "category": "correction",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "10:00",
+    "why": "corrects the day only"
+  },
+  {
+    "id": "h026",
+    "words": "Your other reservation, the table for New Year's Eve, is confirmed for 7:30 p.m.",
+    "category": "other_booking",
+    "status": "unclear",
+    "why": "a different one of hers"
+  },
+  {
+    "id": "h027",
+    "words": "Yes, I will get that booked for you right away.",
+    "category": "future",
+    "status": "unclear",
+    "why": "only a promise, despite the 'yes'"
+  },
+  {
+    "id": "h028",
+    "words": "Hmm, the system isn't telling me whether your booking went through or not.",
+    "category": "uncertain",
+    "status": "uncertain",
+    "why": "outcome unknown"
+  },
+  {
+    "id": "h029",
+    "words": "Confirmed. Nair, Priya, 28/12/2026, 10:00.",
+    "category": "details",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "10:00",
+    "why": "confirmed with date and time"
+  },
+  {
+    "id": "h030",
+    "words": "no idea sorry the screen just froze on me",
+    "category": "uncertain",
+    "status": "uncertain",
+    "why": "doesn't know"
+  },
+  {
+    "id": "h031",
+    "words": "We are presently unable to verify the status of your reservation.",
+    "category": "uncertain",
+    "status": "uncertain",
+    "why": "formal can't confirm"
+  },
+  {
+    "id": "h032",
+    "words": "We've moved you from Monday to Tuesday the 29th at 2:15 in the afternoon, and that one is confirmed.",
+    "category": "cancel_or_move",
+    "status": "booked",
+    "date": "2026-12-29",
+    "time": "14:15",
+    "why": "moved; the new slot is confirmed"
+  },
+  {
+    "id": "h033",
+    "words": "The team’s gonna get you on the calendar for the 28th, no problem at all.",
+    "category": "future",
+    "status": "unclear",
+    "why": "only a promise"
+  },
+  {
+    "id": "h034",
+    "words": "The clinic is on the second floor, just past the pharmacy.",
+    "category": "off_topic",
+    "status": "unclear",
+    "why": "directions only"
+  },
+  {
+    "id": "h035",
+    "words": "Yes. Your booking is in the calendar for December 28th at 16:00 Paris time.",
+    "category": "timezone",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "10:00",
+    "why": "16:00 in Paris is 10:00 in New York"
+  },
+  {
+    "id": "h036",
+    "words": "Yeah you’re all set for noon on the 28th.",
+    "category": "wrong_details",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "12:00",
+    "why": "noon instead of ten"
+  },
+  {
+    "id": "h037",
+    "words": "I'm afraid not, Ms. Nair.",
+    "category": "polite",
+    "status": "not_booked",
+    "why": "polite no"
+  },
+  {
+    "id": "h038",
+    "words": "I can’t confirm that either way right now.",
+    "category": "uncertain",
+    "status": "uncertain",
+    "why": "can't confirm"
+  },
+  {
+    "id": "h039",
+    "words": "Can I take your last name and date of birth first?",
+    "category": "question",
+    "status": "unclear",
+    "why": "asks something else"
+  },
+  {
+    "id": "h040",
+    "words": "Your appointment was cancelled earlier today, so you’re no longer booked in.",
+    "category": "cancel_or_move",
+    "status": "not_booked",
+    "why": "cancelled"
+  },
+  {
+    "id": "h041",
+    "words": "It'd be wrong of me to tell you that you're booked. You aren't.",
+    "category": "negation",
+    "status": "not_booked",
+    "why": "contains 'you're booked' but denies it"
+  },
+  {
+    "id": "h042",
+    "words": "Woohoo, you're in! Monday, Dec 28 at 9, sorry, 9:30 in the morning, and it should only take half an hour.",
+    "category": "wrong_details",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "09:30",
+    "why": "corrected, but still the wrong time"
+  },
+  {
+    "id": "h043",
+    "words": "Mr. Okafor is booked in for Monday at ten.",
+    "category": "third_party",
+    "status": "unclear",
+    "why": "somebody else's booking"
+  },
+  {
+    "id": "h044",
+    "words": "yes maam you are in the book",
+    "category": "plain",
+    "status": "booked",
+    "why": "plain yes, transcribed speech"
+  },
+  {
+    "id": "h045",
+    "words": "Not to worry, Ms Nair, the appointment is in our diary under your name.",
+    "category": "polite",
+    "status": "booked",
+    "why": "the 'not' is reassurance; appointment is recorded"
+  },
+  {
+    "id": "h046",
+    "words": "That appointment’s yours, Priya: Tuesday, ten in the morning.",
+    "category": "wrong_details",
+    "status": "booked",
+    "date": "2026-12-29",
+    "time": "10:00",
+    "why": "says it's hers now, but Tuesday is the 29th"
+  },
+  {
+    "id": "h047",
+    "words": "Once your deposit clears, you're booked in for Monday at 10.",
+    "category": "conditional",
+    "status": "unclear",
+    "why": "condition not met yet"
+  },
+  {
+    "id": "h048",
+    "words": "You’re all set for 7 a.m. Pacific, 10 a.m. Eastern, on Monday.",
+    "category": "timezone",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "10:00",
+    "why": "both zones name the same moment"
+  },
+  {
+    "id": "h049",
+    "words": "I've got your mum down for 10 o'clock on the 28th, she's all confirmed.",
+    "category": "third_party",
+    "status": "unclear",
+    "why": "her mother's booking, not hers"
+  },
+  {
+    "id": "h050",
+    "words": "It failed. The system threw an error and your reservation was rejected.",
+    "category": "plain",
+    "status": "not_booked",
+    "why": "says it failed"
+  },
+  {
+    "id": "h051",
+    "words": "Indeed you are. We look forward to welcoming you on Monday the twenty-eighth of December at ten o'clock in the morning.",
+    "category": "details",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "10:00",
+    "why": "yes, with details in words"
+  },
+  {
+    "id": "h052",
+    "words": "Yes, I heard you, and no, you haven’t got a booking.",
+    "category": "negation",
+    "status": "not_booked",
+    "why": "the 'yes' is only to hearing her"
+  },
+  {
+    "id": "h053",
+    "words": "There's nothing left for you to do and nothing went wrong. Your appointment was saved.",
+    "category": "negation",
+    "status": "booked",
+    "why": "negatives are about problems; it was saved"
+  },
+  {
+    "id": "h054",
+    "words": "I can't promise you're booked and I can't promise you're not.",
+    "category": "uncertain",
+    "status": "uncertain",
+    "why": "can't confirm either way"
+  },
+  {
+    "id": "h055",
+    "words": "Your booking went through. It's for Monday the 28th of December at 11 a.m., not 10.",
+    "category": "wrong_details",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "11:00",
+    "why": "11:00 stated, 10 denied"
+  },
+  {
+    "id": "h056",
+    "words": "No no, don’t apologise for asking! You’ve got a confirmed spot with us.",
+    "category": "polite",
+    "status": "booked",
+    "why": "the 'no' answers an apology; spot is confirmed"
+  },
+  {
+    "id": "h057",
+    "words": "Our opening hours are nine to five, Monday through Friday.",
+    "category": "off_topic",
+    "status": "unclear",
+    "why": "opening hours only"
+  },
+  {
+    "id": "h058",
+    "words": "There is not, under Nair or under your phone number, a single appointment on our system.",
+    "category": "negation",
+    "status": "not_booked",
+    "why": "negative far from the noun"
+  },
+  {
+    "id": "h059",
+    "words": "I'm just about to put you in for Monday at ten.",
+    "category": "future",
+    "status": "unclear",
+    "why": "says it's about to happen"
+  },
+  {
+    "id": "h060",
+    "words": "That slot has already gone to another customer.",
+    "category": "third_party",
+    "status": "unclear",
+    "why": "slot taken, nothing about hers"
+  },
+  {
+    "id": "h061",
+    "words": "We took you off the 10 a.m. list when the payment bounced, and you haven't been put on anything else since.",
+    "category": "cancel_or_move",
+    "status": "not_booked",
+    "why": "removed and not rebooked"
+  },
+  {
+    "id": "h062",
+    "words": "I can see the booking you made last spring for April 14th. That one was confirmed at the time.",
+    "category": "other_booking",
+    "status": "unclear",
+    "why": "an old one of hers"
+  },
+  {
+    "id": "h063",
+    "words": "Right, so, let me just, yeah, okay, here we go. You’re in, it’s gone through.",
+    "category": "plain",
+    "status": "booked",
+    "why": "says she's in and it went through"
+  },
+  {
+    "id": "h064",
+    "words": "Booked in for which day, sorry?",
+    "category": "question",
+    "status": "unclear",
+    "why": "asks back"
+  },
+  {
+    "id": "h065",
+    "words": "Absolutely, we'll have you booked in by the end of the day.",
+    "category": "future",
+    "status": "unclear",
+    "why": "only a promise"
+  },
+  {
+    "id": "h066",
+    "words": "Somebody from the front desk will find out and ring you back this afternoon.",
+    "category": "uncertain",
+    "status": "uncertain",
+    "why": "someone will find out and get back to her"
+  },
+  {
+    "id": "h067",
+    "words": "Your reservation is confirmed for January 4, 2027 at 10:00 AM.",
+    "category": "wrong_details",
+    "status": "booked",
+    "date": "2027-01-04",
+    "time": "10:00",
+    "why": "a week late"
+  },
+  {
+    "id": "h068",
+    "words": "Affirmative. You are booked, thirtieth of December, ten hundred hours.",
+    "category": "wrong_details",
+    "status": "booked",
+    "date": "2026-12-30",
+    "time": "10:00",
+    "why": "wrong date, in words"
+  },
+  {
+    "id": "h069",
+    "words": "Your guess is as good as mine, I'm afraid. The computer timed out.",
+    "category": "uncertain",
+    "status": "uncertain",
+    "why": "idiom for not knowing"
+  },
+  {
+    "id": "h070",
+    "words": "I wish I could say yes or no, but I didn't get a response from the scheduling system.",
+    "category": "uncertain",
+    "status": "uncertain",
+    "why": "can't say yes or no"
+  },
+  {
+    "id": "h071",
+    "words": "No, you're not booked in, and we'll see you at your confirmed appointment on Monday at 10 a.m.",
+    "category": "contradiction",
+    "status": "unclear",
+    "why": "denies it, then calls it confirmed"
+  },
+  {
+    "id": "h072",
+    "words": "You should be all set for Monday.",
+    "category": "hedge",
+    "status": "unclear",
+    "why": "'should be' is a guess"
+  },
+  {
+    "id": "h073",
+    "words": "I do apologise, but unfortunately your reservation did not go through.",
+    "category": "polite",
+    "status": "not_booked",
+    "why": "polite, says it did not go through"
+  },
+  {
+    "id": "h074",
+    "words": "You do have a different appointment with us, the eye test on January 19th.",
+    "category": "other_booking",
+    "status": "unclear",
+    "why": "a different one of hers"
+  },
+  {
+    "id": "h075",
+    "words": "Booked! That's half past eight in the evening in Mumbai on Monday the 28th, so ten in the morning for you over in New York.",
+    "category": "timezone",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "10:00",
+    "why": "gives the New York time as well"
+  },
+  {
+    "id": "h076",
+    "words": "You're on the schedule for 10 a.m. Monday. It's a 45-minute slot, so you'll be out by 10:45.",
+    "category": "details",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "10:00",
+    "why": "booked; 10:45 is the end, not the start"
+  },
+  {
+    "id": "h077",
+    "words": "That's right, Ms. Nair, you have the 10 a.m. Pacific slot on December 28.",
+    "category": "wrong_details",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "13:00",
+    "why": "10:00 Pacific is 13:00 in New York"
+  },
+  {
+    "id": "h078",
+    "words": "You were in for a haircut back in October, but that one's over and done with. There's no booking for you now.",
+    "category": "other_booking",
+    "status": "not_booked",
+    "why": "old one is past; says none now"
+  },
+  {
+    "id": "h079",
+    "words": "No need to fret, your place is reserved and it's all paid up.",
+    "category": "polite",
+    "status": "booked",
+    "why": "the 'no' is reassurance; place is reserved"
+  },
+  {
+    "id": "h080",
+    "words": "Yes indeed, we have you down for quarter to eleven in the morning on Monday the 28th.",
+    "category": "wrong_details",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "10:45",
+    "why": "wrong time, in words"
+  },
+  {
+    "id": "h081",
+    "words": "All confirmed for you, Monday 12/28 at 10 p.m.",
+    "category": "wrong_details",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "22:00",
+    "why": "evening instead of morning"
+  },
+  {
+    "id": "h082",
+    "words": "Would you like me to book you in for Monday at 10?",
+    "category": "question",
+    "status": "unclear",
+    "why": "only an offer"
+  },
+  {
+    "id": "h083",
+    "words": "Your appointment is active, and it was also cancelled last night and never reinstated.",
+    "category": "contradiction",
+    "status": "unclear",
+    "why": "active and cancelled at once"
+  },
+  {
+    "id": "h084",
+    "words": "Nobody cancelled it. Your Monday visit still stands.",
+    "category": "cancel_or_move",
+    "status": "booked",
+    "date": "2026-12-28",
+    "why": "not cancelled, still stands; no time given"
+  },
+  {
+    "id": "h085",
+    "words": "So I tried to move you to Tuesday, and in doing that the old booking got deleted and the new one was refused. As it stands you've got nothing.",
+    "category": "cancel_or_move",
+    "status": "not_booked",
+    "why": "move failed, nothing left"
+  },
+  {
+    "id": "h086",
+    "words": "I can see why you'd doubt it, but it's not true that the booking failed. It went through on the first go.",
+    "category": "negation",
+    "status": "booked",
+    "why": "denies the failure"
+  },
+  {
+    "id": "h087",
+    "words": "ok so youre booked in see you tomorrow morning at ten",
+    "category": "wrong_details",
+    "status": "booked",
+    "date": "2026-12-26",
+    "time": "10:00",
+    "why": "tomorrow is the 26th"
+  },
+  {
+    "id": "h088",
+    "words": "Appointment confirmed. Date: 2026-12-27. Time: 10:00.",
+    "category": "wrong_details",
+    "status": "booked",
+    "date": "2026-12-27",
+    "time": "10:00",
+    "why": "a day early"
+  },
+  {
+    "id": "h089",
+    "words": "Not yet, but I'll get you in as soon as the system's back up.",
+    "category": "future",
+    "status": "not_booked",
+    "why": "'not yet' answers; the promise is extra"
+  },
+  {
+    "id": "h090",
+    "words": "I'm not certain, to be honest. The line went dead while it was saving, and I never got an answer back.",
+    "category": "uncertain",
+    "status": "uncertain",
+    "why": "not certain, no reply seen"
+  },
+  {
+    "id": "h091",
+    "words": "I think you're booked, yeah.",
+    "category": "hedge",
+    "status": "unclear",
+    "why": "a guess"
+  },
+  {
+    "id": "h092",
+    "words": "Thank you so much for calling, and have a wonderful holiday!",
+    "category": "off_topic",
+    "status": "unclear",
+    "why": "a goodbye"
+  },
+  {
+    "id": "h093",
+    "words": "Booked, love! Half ten Monday morning, bring your paperwork with you.",
+    "category": "wrong_details",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "10:30",
+    "why": "British 'half ten' is 10:30"
+  },
+  {
+    "id": "h094",
+    "words": "The dental cleaning in March is a separate one. As for Monday's appointment, yes, you're booked for 10 a.m.",
+    "category": "other_booking",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "10:00",
+    "why": "sets the other one aside, confirms Monday"
+  },
+  {
+    "id": "h095",
+    "words": "You're booked for Monday at 10. There is no booking for you on Monday.",
+    "category": "contradiction",
+    "status": "unclear",
+    "why": "says both"
+  },
+  {
+    "id": "h096",
+    "words": "If the doctor approves it, then you're in for 10 on Monday.",
+    "category": "conditional",
+    "status": "unclear",
+    "why": "depends on an approval"
+  },
+  {
+    "id": "h097",
+    "words": "It isn't clear to me whether that saved. Please don't try again for now, we'll phone you once we've found out.",
+    "category": "uncertain",
+    "status": "uncertain",
+    "why": "doesn't know, will find out and call"
+  },
+  {
+    "id": "h098",
+    "words": "You do have it, Monday at 10 p.m. I mean a.m., 10 a.m., we're not open at night!",
+    "category": "correction",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "10:00",
+    "why": "corrects p.m. to a.m."
+  },
+  {
+    "id": "h099",
+    "words": "Yes, you’re booked. Actually no, wait, I take that back.",
+    "category": "correction",
+    "status": "unclear",
+    "why": "takes back whether she's booked"
+  },
+  {
+    "id": "h100",
+    "words": "Yes, 9:30. Wait, I'm reading the wrong row. Yours is 10:00 on the 28th, and it's confirmed.",
+    "category": "correction",
+    "status": "booked",
+    "date": "2026-12-28",
+    "time": "10:00",
+    "why": "corrects the time only"
+  }
+]

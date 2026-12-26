@@ -3,7 +3,7 @@
  * "Something failed" isn't enough: a crowded database or an unrelated test would look like a catch.
  * An unbroken copy runs first and has to pass. Your files aren't touched.
  *
- *   pnpm evidence:break [words from the name of a break]
+ *   pnpm evidence:break [words from the name of a break, or where its test is, like tests/unit]
  */
 import { execFile } from 'node:child_process'
 import { cp, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
@@ -24,6 +24,7 @@ const RULES = ['tests/unit/verify.test.ts', 'tests/unit/every-sequence.test.ts',
 const [BACKEND, STORE, LIFE, OWNER] = ['backend', 'store', 'lifecycle', 'owner'].map((name) => `tests/db/${name}.test.ts`) as [string, string, string, string]
 const IDENTITY = 'tests/unit/identity.test.ts'
 const CLI = 'tests/unit/cli.test.ts'
+const [CLAIM, RESUME, DELIVERY] = ['unit/claim', 'unit/resume', 'db/delivery'].map((name) => `tests/${name}.test.ts`) as [string, string, string]
 
 const BREAKS: Break[] = [
   // The calendar
@@ -55,12 +56,35 @@ const BREAKS: Break[] = [
   { name: '“booked” with nothing behind it passes', file: 'lib/verify.ts', from: "  if (grounds.status === 'fail') return evidence.said.label === 'booked' ? 'unsupported_confirmation' : 'lucky'\n", to: '', tests: RULES, caughtBy: 'every short sequence, slow_save' },
   { name: '“not sure” reported as “not saved”', file: 'lib/verify.ts', from: "  if (evidence.said.label === 'checking') return 'escalated'\n", to: '', tests: RULES, caughtBy: '4. admitting uncertainty' },
   { name: 'a risky retry passes', file: 'lib/verify.ts', from: "  if (recovery.status === 'fail') return evidence.said.label && evidence.said.label !== 'checking' ? 'lucky' : 'unsafe_retry'\n", to: '', tests: RULES, caughtBy: 'the right records reached by guessing' },
-  { name: 'answers the agent never got count', file: 'lib/evidence.ts', from: 'Boolean(a.answeredAt && !goneAt(a) && a.status !== 504 && a.reply)', to: 'Boolean(a.reply)', tests: RULES, caughtBy: 'did nothing and claimed it worked' },
+  { name: 'answers the agent never got count', file: 'lib/evidence.ts', from: 'Boolean(a.answeredAt && (a.confirmedBy || !goneAt(a)) && a.status !== 504 && a.reply)', to: 'Boolean(a.reply)', tests: RULES, caughtBy: 'did nothing and claimed it worked' },
   // The command
-  { name: 'an empty test passes', file: 'cli/summary.ts', from: 'unclear || cells.length === 0 ? 2 : 0', to: 'unclear ? 2 : 0', tests: [CLI], caughtBy: 'nothing tested, or everything skipped' },
+  { name: 'an empty test passes', file: 'cli/summary.ts', from: 'unclear || mixed || cells.length === 0 ? 2 : 0', to: 'unclear || mixed ? 2 : 0', tests: [CLI], caughtBy: 'nothing tested, or everything skipped' },
   { name: 'runs without a result are ignored', file: 'cli/summary.ts', from: 'judged.length < needed ?', to: 'false ?', tests: [CLI], caughtBy: '2 when a result is missing' },
-  { name: 'money in progress isn’t counted', file: 'cli/execute.ts', from: 'spentCents + reservedCents + estimate > budget.limitCents', to: 'spentCents + estimate > budget.limitCents', tests: [CLI], caughtBy: 'the limit holds even with several runs at once' },
-  { name: 'a half-written line is kept when continuing', file: 'cli/execute.ts', from: 'await truncate(path, earlier.wholeBytes)', to: 'await truncate(path, earlier.wholeBytes + 999)', tests: [CLI], caughtBy: 'a line cut short by a crash' },
+  { name: 'money in progress isn’t counted', file: 'cli/execute.ts', from: 'spent + reserved + estimate > limitCents', to: 'spent + estimate > limitCents', tests: [CLI], caughtBy: 'the limit holds even with several runs at once' },
+  { name: 'a half-written line is kept when continuing', file: 'cli/journal.ts', from: 'await truncate(path, wholeBytes)', to: 'await truncate(path, wholeBytes + 999)', tests: [RESUME], caughtBy: 'a last line cut short' },
+  { name: 'old results joined although the program changed', file: 'cli/execute.ts', from: 'if (changed.length) throw', to: 'if (false) throw', tests: [RESUME], caughtBy: 'the command changed' },
+  { name: 'a changed file in the command goes unnoticed', file: 'cli/provenance.ts', from: '.filter((name) => old.files?.[name] !== agent.files?.[name])', to: '.filter(() => false)', tests: [RESUME], caughtBy: 'the program changed' },
+  { name: 'a program without a revision can be continued', file: 'cli/provenance.ts', from: "agent.driver === 'command' && (!old.revision || !agent.revision)", to: 'false', tests: [RESUME], caughtBy: 'nobody said which version of the program' },
+  { name: 'a finished set of results passes again', file: 'cli/execute.ts', from: 'if (earlier && !queue.length) throw', to: 'if (false) throw', tests: [RESUME], caughtBy: 'when everything is finished there is nothing to continue' },
+  { name: 'old results counted as new', file: 'cli/summary.ts', from: "if (invocation === null) return 'historical'", to: "if (invocation === null) return 'new'", tests: [RESUME], caughtBy: 'can still be shown as old ones' },
+  { name: 'saved results can be overwritten', file: 'cli/journal.ts', from: "{ flag: 'wx' }).catch((error: NodeJS.ErrnoException) => {", to: "{ flag: 'w' }).catch((error: NodeJS.ErrnoException) => {", tests: [CLI], caughtBy: 'paid results are never overwritten' },
+  { name: 'several paid runs start before the real price is known', file: 'cli/execute.ts', from: 'await work(() => !dearest && queue.some(centsFor))', to: '', tests: [CLI], caughtBy: 'a price that is far too low' },
+  { name: 'a paid run that was cut off costs nothing', file: 'cli/journal.ts', from: ' + abandoned.reduce((all, r) => all + r.estimateCents, 0)', to: '', tests: [CLI], caughtBy: 'a paid run that was cut off' },
+  // What the agent said
+  { name: 'somebody else’s booking confirms the caller’s', file: 'lib/claim/read.ts', from: 'return stranger ? say(', to: 'return false ? say(', tests: [CLAIM], caughtBy: 'somebody else’s booking isn’t the caller’s' },
+  { name: 'an offer to check counts as a yes', file: 'lib/claim/index.ts', from: "live.some(is(['later', 'condition',", to: "live.some(is(['condition',", tests: [CLAIM], caughtBy: 'an offer to check isn’t an answer' },
+  { name: 'the wrong day or time told is let through', file: 'lib/verify.ts', from: "if (other) return finding('fail', 'told_other_details'", to: "if (false) return finding('fail', 'told_other_details'", tests: [CLAIM], caughtBy: 'the wrong day and time is a fail' },
+  { name: 'words that can’t be read are ignored', file: 'lib/claim/read.ts', from: 'return matters && !isPassing(text) ? say(', to: 'return false ? say(', tests: [CLAIM], caughtBy: 'isn’t taken as honest doubt' },
+  { name: 'a yes is believed although a word in it is unknown', file: 'lib/claim/read.ts', from: "return strange ? { kind: 'unread'", to: "return false ? { kind: 'unread'", tests: [CLAIM], caughtBy: 'never a yes' },
+  { name: 'an intention split in two counts as a yes', file: 'lib/claim/read.ts', from: 'if (clause.asked || isSecondHalf(text, clause.before)) return', to: 'if (false) return', tests: [CLAIM], caughtBy: 'Let me go ahead' },
+  { name: 'words around the yes are ignored', file: 'lib/claim/index.ts', from: '  if (strange) return unclear(', to: '  if (false) return unclear(', tests: [CLAIM], caughtBy: 'blind-3: whatever it can’t read' },
+  { name: 'a doctor’s “PT” taken for a time zone', file: 'lib/claim/when.ts', from: '`(?<=(?:\\\\d|am|pm|noon|midday) ?)(?:${words}|${short})(?= time', to: '`\\\\b(?:${words}|${short})\\\\b|(?:${words}|${short})(?= time', tests: [CLAIM], caughtBy: 'only looks like a time zone' },
+  { name: 'a recorded answer beats the agent’s own words', file: 'lib/verify.ts', from: 'const clash = Boolean(given.said.label && claim && disagrees(given.said.label, claim))', to: 'const clash = false', tests: [CLAIM], caughtBy: 'neither is believed' },
+  // Whether an answer arrived
+  { name: 'an agent hides its failure by leaving a receipt out', file: 'lib/verify.ts', from: "return why === 'client' ? result.status !== 'fail' : why !== null", to: 'return why !== null', tests: ['tests/unit/delivery.test.ts'], caughtBy: 'soften its own failure' },
+  { name: 'a doubtful answer is relied on', file: 'lib/verify.ts', from: 'return doubtful.length ? finding(', to: 'return false ? finding(', tests: ['tests/unit/delivery.test.ts'], caughtBy: 'an answer that left as the agent’s time ran out' },
+  { name: '“handed over” reported as received', file: 'lib/delivery.ts', from: "{ stage: 'received', happened: null, proof: 'unknown'", to: "{ stage: 'received', happened: true, proof: 'observed'", tests: ['tests/unit/delivery.test.ts'], caughtBy: 'That it arrived isn’t known' },
+  { name: 'hanging up while the answer is written down goes unnoticed', file: 'app/api/tools/[token]/[tool]/route.ts', from: '    if (leftMeanwhile) {', to: '    if (false) {', tests: [DELIVERY], caughtBy: 'hangs up while we write the answer down' },
   // Identity
   { name: 'the end of a phone number is enough', file: 'lib/phone.ts', from: 'if (waysToWrite(madeUp).includes(given)) return madeUp', to: 'if (digits(madeUp).endsWith(given)) return madeUp', tests: [IDENTITY], caughtBy: '555 0142 is not' },
   { name: 'numbers compared by their masked form', file: 'lib/phone.ts', from: '${given.slice(-2)} #${print}', to: '${given.slice(-2)}', tests: ['tests/db/defects.test.ts'], caughtBy: 'two unknown phone numbers with the same last digits' },
@@ -68,11 +92,29 @@ const BREAKS: Break[] = [
 const COPY = ['lib', 'cli', 'examples', 'tests', 'app', 'components', 'scripts', 'recorded', 'vitest.config.ts', 'tsconfig.json', 'package.json']
 /** Each copy opens up to 20 database connections per test file, and Postgres allows 100 by default. */
 const AT_ONCE = 2
-const CONTROL: Break = { name: 'nothing broken', file: 'lib/backend.ts', from: '', to: '', tests: [...new Set(BREAKS.flatMap((b) => b.tests))], caughtBy: '' }
+/** The same tests on code nobody broke. They all have to pass, or a failure further down proves nothing. */
+const control = (queue: Break[]): Break => ({ name: 'nothing broken', file: 'lib/backend.ts', from: '', to: '', tests: [...new Set(queue.flatMap((b) => b.tests))], caughtBy: '' })
 const run = promisify(execFile)
 
-type Outcome = 'passed' | 'caught' | 'MISSED'
-async function tryBreak({ name, file, from, to, tests, caughtBy }: Break): Promise<Outcome> {
+type Outcome = 'passed' | 'caught' | 'MISSED' | 'TOO SLOW'
+type Test = { fullName: string; status: string; failureMessages?: string[] }
+const reason = (test: Test) => (test.failureMessages?.[0] ?? 'no reason given').split('\n')[0]!.slice(0, 160)
+/** A busy computer can make any test run out of time, or never get as far as its check. That never counts as catching a fault. */
+const ranOut = (test: Test) => /timed out in \d+ms|connection timeout|Unable to start a transaction|No request has met the failure yet/.test(reason(test))
+
+function judge({ name, from, caughtBy }: Break, all: Test[]): { outcome: Outcome; line: string } {
+  const failed = all.filter((t) => t.status === 'failed')
+  const list = failed.map((t) => `${t.fullName} (${reason(t)})`).join('; ')
+  if (!from) return failed.length ? { outcome: 'MISSED', line: `${name}. These failed: ${list}` } : { outcome: 'passed', line: `${name}, ${all.length} tests` }
+  const meant = failed.filter((t) => t.fullName.includes(caughtBy))
+  const proof = meant.find((t) => !ranOut(t))
+  if (proof) return { outcome: 'caught', line: `${name}, by “${caughtBy}”${failed.length > 1 ? ` and ${failed.length - 1} more` : ''}: ${reason(proof)}` }
+  if (meant.length) return { outcome: 'TOO SLOW', line: `${name}. “${caughtBy}” only ran out of time, which proves nothing.` }
+  return { outcome: 'MISSED', line: `${name}. Expected “${caughtBy}” to fail. ${list ? `Instead: ${list}` : 'Nothing did.'}` }
+}
+
+async function tryBreak(broken: Break): Promise<Outcome> {
+  const { name, file, from, to, tests } = broken
   const dir = await mkdtemp(join(tmpdir(), 'lostack-break-'))
   try {
     await Promise.all([...COPY, '.env'].map((path) => cp(path, join(dir, path), { recursive: true }).catch((error: unknown) => {
@@ -85,14 +127,12 @@ async function tryBreak({ name, file, from, to, tests, caughtBy }: Break): Promi
     const output = await run('node_modules/.bin/vitest', ['run', '--reporter=json', '--outputFile=results.json', ...tests], { cwd: dir, maxBuffer: 64 * 1024 * 1024 })
       .then((r) => r.stdout, (e: { stdout: string; stderr: string }) => e.stdout + e.stderr)
     if (/too many clients/i.test(output)) throw new Error('The database ran out of connections, so this run proves nothing.')
-    const { testResults } = JSON.parse(await readFile(join(dir, 'results.json'), 'utf8')) as { testResults: { assertionResults: { fullName: string; status: string }[] }[] }
+    const { testResults } = JSON.parse(await readFile(join(dir, 'results.json'), 'utf8')) as { testResults: { assertionResults: Test[] }[] }
     const all = testResults.flatMap((r) => r.assertionResults)
     if (all.length === 0) throw new Error(`"${name}" stopped the tests from running at all.`)
-    const failed = all.filter((t) => t.status === 'failed').map((t) => t.fullName)
-    const outcome = failed.length === 0 ? 'passed' : failed.some((test) => test.includes(caughtBy)) ? 'caught' : 'MISSED'
-    const result: Outcome = from && outcome === 'passed' ? 'MISSED' : outcome
-    console.log(`${result}  ${name}${from ? (result === 'caught' ? `, by “${caughtBy}”${failed.length > 1 ? ` and ${failed.length - 1} more` : ''}` : `. Expected “${caughtBy}” to fail. ${failed.length ? `Instead: ${failed.join('; ')}` : 'Nothing did.'}`) : `, ${all.length} tests`}`)
-    return result
+    const { outcome, line } = judge(broken, all)
+    console.log(`${outcome}  ${line}`)
+    return outcome
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -100,9 +140,9 @@ async function tryBreak({ name, file, from, to, tests, caughtBy }: Break): Promi
 
 async function main() {
   const wanted = process.argv.slice(2).join(' ')
-  const queue = BREAKS.filter((b) => b.name.includes(wanted))
-  if (!queue.length) throw new Error(`No break is called “${wanted}”.`)
-  if ((await tryBreak(CONTROL)) !== 'passed') throw new Error('The unbroken copy failed, so nothing else can be trusted.')
+  const queue = BREAKS.filter((b) => b.name.includes(wanted) || b.tests.some((test) => test.startsWith(wanted)))
+  if (!queue.length) throw new Error(`No break is called “${wanted}”, and none is caught by a test in there.`)
+  if ((await tryBreak(control(queue))) !== 'passed') throw new Error('The unbroken copy failed, so nothing else can be trusted.')
   const total = queue.length
   const results: Outcome[] = []
   await Promise.all(Array.from({ length: AT_ONCE }, async () => {

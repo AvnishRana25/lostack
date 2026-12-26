@@ -1,8 +1,25 @@
-.header { border-bottom: 1px solid var(--line); background: var(--white); }
-.yellow { border: 0; background: var(--yellow); }
-.row { display: flex; align-items: center; justify-content: space-between; min-height: 4rem; gap: 1.5rem; }
-.mark { display: inline-flex; align-items: center; gap: 0.6rem; font-size: 1.25rem; font-weight: 650; letter-spacing: -0.015em; text-decoration: none; }
-.nav { display: flex; align-items: center; gap: 1.75rem; }
-.nav a { text-decoration: none; font-weight: 500; font-size: 1rem; }
-.nav a:hover { text-decoration: underline; text-decoration-thickness: 2px; }
-@media (max-width: 40rem) { .nav a { display: none; } }
+.header { position: sticky; top: 0; z-index: 20; border-bottom: 1px solid transparent; transition: border-color var(--calm); }
+.row { display: flex; align-items: center; gap: 2rem; min-height: 4.25rem; }
+.mark { display: inline-flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; font-size: 1.125rem; font-weight: 550; letter-spacing: -0.015em; text-decoration: none; }
+.nav { display: flex; gap: 0.35rem; margin-left: auto; }
+.nav a { padding: 0.6rem 0.85rem; color: var(--muted); font-size: 0.9375rem; text-decoration: none; transition: color var(--quick); }
+.nav a:hover { color: var(--text); }
+.toggle { display: none; place-items: center; width: 2.75rem; height: 2.75rem; margin: 0 -0.6rem 0 auto; border: 0; background: none; }
+.toggle path { transform-origin: 12px 12px; transition: transform var(--calm) var(--ease); }
+.header[data-open='true'] .toggle path:first-child { transform: translateY(3.5px) rotate(45deg); }
+.header[data-open='true'] .toggle path:last-child { transform: translateY(-3.5px) rotate(-45deg); }
+.menu nav { display: grid; padding-block: 0.5rem 1.5rem; }
+.menu a { padding: 0.9rem 0; border-top: 1px solid var(--line); font-family: var(--serif); font-size: 1.625rem; font-weight: 300; letter-spacing: -0.02em; text-decoration: none; }
+.menu form { padding-top: 1.25rem; border-top: 1px solid var(--line); }
+.menu form button { width: 100%; }
+
+@supports (animation-timeline: scroll()) {
+  .header { animation: settle linear both; animation-timeline: scroll(); animation-range: 0 5rem; }
+  @keyframes settle { to { border-color: var(--line); } }
+}
+@media (min-width: 50.01rem) { .menu { display: none; } }
+@media (max-width: 50rem) {
+  .nav, .action { display: none; }
+  .toggle { display: grid; }
+  .header[data-open='true'] { border-color: var(--line); }
+}

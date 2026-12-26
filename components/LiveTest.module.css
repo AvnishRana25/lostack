@@ -1,35 +1,40 @@
-.live { background: var(--yellow); padding-block: clamp(1.75rem, 4vw, 3rem) 1.75rem; }
-.live h1 { font-size: clamp(1.625rem, 3vw, 2.375rem); }
-.line { font-size: clamp(1.125rem, 1.8vw, 1.375rem); margin-top: 0.6rem; max-width: 60ch; }
+.live { padding-block: clamp(2rem, 4.5vw, 3.75rem) 0.5rem; }
+.live > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+.live h1 { font-size: clamp(2.125rem, 4.4vw, 3.875rem); }
+.line { max-width: 60ch; color: var(--muted); font-size: clamp(1.125rem, 1.7vw, 1.3125rem); }
 .phone { white-space: nowrap; }
-.status { font-weight: 600; padding-block: 0.6rem 1rem; }
-.scroll { padding-left: max(var(--gutter), calc((100vw - 90rem) / 2 + var(--gutter))); overflow-x: auto; }
+.status { display: flex; align-items: center; gap: 0.65rem; font-weight: 500; }
+.status i { width: 0.6rem; height: 0.6rem; background: var(--control); }
+.status[data-state='waiting'] i, .status[data-state='checking'] i { background: var(--signal); outline: 1px solid var(--doubt); animation: beat 1.2s steps(2, jump-none) infinite; }
+.status[data-state='live'] i { background: var(--saved); }
+.status[data-state='offline'] i { background: var(--lost); }
+@keyframes beat { to { opacity: 0.25; } }
 
-.grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3rem clamp(2rem, 5vw, 5rem); padding-block: clamp(2rem, 4vw, 3.5rem) 6rem; align-items: start; }
-.column { display: grid; gap: 3rem; min-width: 0; }
-.follow { position: sticky; top: 2rem; }
-.column section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; min-width: 0; }
-.column h2 { font-size: 1.5rem; }
-.error { color: var(--red); font-weight: 500; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3.5rem clamp(2.5rem, 6vw, 6rem); align-items: start; padding-block: clamp(2.5rem, 5vw, 4rem) 6rem; }
+.column { display: grid; gap: 3.5rem; min-width: 0; }
+.follow { position: sticky; top: 6rem; }
+.column section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.1rem; min-width: 0; }
+.column h2 { font-size: clamp(1.625rem, 2.3vw, 2.125rem); }
+.error { color: var(--lost); font-weight: 500; }
 
-.options label { display: flex; gap: 0.85rem; padding: 0.7rem 0; border-bottom: 1px solid var(--line); cursor: pointer; }
-.options span { display: grid; color: var(--ink-2); line-height: 1.45; }
-.options strong { color: var(--ink); font-weight: 600; }
-.options label:hover strong { color: var(--blue); }
+.options label { display: flex; gap: 0.9rem; padding: 0.8rem 0; border-top: 1px solid var(--line); cursor: pointer; }
+.options label:last-child { border-bottom: 1px solid var(--line); }
+.options span { display: grid; color: var(--muted); line-height: 1.5; }
+.options strong { color: var(--text); font-weight: 550; }
+.options label:hover strong { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.25em; }
 .options:disabled label { cursor: default; }
 .options:disabled label:not(:has(input:checked)) { display: none; }
-.options input, .claim input { appearance: none; flex: none; width: 1.25rem; height: 1.25rem; margin: 0.15rem 0 0; border: 2px solid var(--control); border-radius: 50%; background: var(--white); cursor: inherit; }
-.options input:checked, .claim input:checked { border: 6px solid var(--blue); }
+.options input, .claim input { appearance: none; flex: none; width: 1.2rem; height: 1.2rem; margin: 0.2rem 0 0; border: 1px solid var(--control); border-radius: 50%; background: var(--raised); cursor: inherit; transition: border-width var(--quick) var(--ease); }
+.options input:checked, .claim input:checked { border: 6px solid var(--text); }
 
-.claim { display: grid; gap: 1rem; justify-items: start; }
-.claim fieldset { display: grid; gap: 0.25rem; justify-self: stretch; }
-.claim label { display: flex; gap: 0.85rem; padding: 0.7rem 0; border-bottom: 1px solid var(--line); cursor: pointer; font-weight: 500; font-size: 1.125rem; }
-.claim .none { border: 0; padding: 0; font-size: 1rem; }
-.claim .none input { appearance: auto; accent-color: var(--blue); border: 0; border-radius: 0; }
-.claim .quote { display: grid; gap: 0.4rem; border: 0; font-size: 1rem; cursor: auto; }
-.claim textarea { font: inherit; width: 100%; padding: 0.6rem 0.75rem; border: 2px solid var(--control); border-radius: var(--radius); resize: vertical; }
-.claim fieldset:disabled { color: #5d6470; }
+.claim { display: grid; justify-items: start; gap: 1.1rem; }
+.claim fieldset { display: grid; justify-self: stretch; }
+.claim label { display: flex; gap: 0.9rem; padding: 0.8rem 0; border-top: 1px solid var(--line); cursor: pointer; font-size: 1.0625rem; }
+.claim .none { padding: 0; border: 0; }
+.claim .none input { appearance: auto; accent-color: var(--text); border: 0; border-radius: 0; }
+.claim .quote { display: grid; gap: 0.5rem; color: var(--muted); font-size: 1rem; cursor: auto; }
+.claim textarea { width: 100%; padding: 0.7rem 0.85rem; border: 1px solid var(--control); border-radius: var(--radius); background: var(--raised); color: var(--text); resize: vertical; }
+.claim fieldset:disabled { color: var(--muted); }
 .claim fieldset:disabled label { cursor: not-allowed; }
 
 @media (max-width: 60rem) { .grid { grid-template-columns: minmax(0, 1fr); } .follow { position: static; } .started .follow { order: -1; } }
-@media (max-width: 52rem) { .scroll { padding-inline: var(--gutter); overflow: visible; } }

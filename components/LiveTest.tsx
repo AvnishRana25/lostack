@@ -7,10 +7,10 @@ import { slotText, zoneText } from '@/lib/describe'
 import { CONTRACT, DELIVERY, SCENARIO } from '@/lib/scenarios'
 import type { SessionView } from '@/lib/store'
 import { CONTRACTS, DELIVERIES, SCENARIOS, type Setup } from '@/lib/types'
-import { Chart } from './Chart'
 import { Connect } from './Connect'
 import styles from './LiveTest.module.css'
 import { Requests } from './Requests'
+import { Timeline } from './Timeline'
 
 const POLL_MS = 1000
 const ANSWERS = [
@@ -78,10 +78,8 @@ export function LiveTest({ owner, initial, setupText }: { owner: string; initial
         <div className="wrap">
           <h1>{started ? 'Keep the conversation going.' : 'Connect your agent, then play the caller.'}</h1>
           <p className={styles.line}>“I’d like to book {slotText(intent)}. I’m {intent.name}, and my number is <span className={styles.phone}>{intent.phone}</span>.”</p>
-          <p className={styles.status} role="status">{status}</p>
-        </div>
-        <div className={styles.scroll} tabIndex={started ? 0 : undefined}>
-          <Chart run={view} summary={started ? `${status} The table below lists each one.` : 'Empty timeline with three tracks: caller, agent and calendar.'} />
+          <p className={styles.status} role="status" data-state={!online ? 'offline' : started ? 'live' : view.probing ? 'checking' : 'waiting'}><i aria-hidden="true" />{status}</p>
+          <Timeline live run={{ ...view, verdict: null }} summary={started ? `${status} The table below lists each one.` : 'Empty timeline with three tracks: caller, agent and database.'} />
         </div>
       </section>
 

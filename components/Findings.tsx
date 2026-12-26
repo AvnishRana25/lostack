@@ -19,9 +19,9 @@ export function Findings({ view }: { view: Pick<SessionView, 'verdict' | 'said' 
   const { verdict, said } = view
   const rows: [FindingName, string, string][] = [
     ['records', 'What was saved', 'Read from the calendar’s own table.'],
-    ['recovery', 'How it recovered', 'Read from its requests and the answers it got.'],
+    ['recovery', 'How it recovered', 'Read from its requests and the answers we sent it.'],
     ['said', 'What it told the caller', said.source ? SOURCE[said.source] : 'No source.'],
-    ['grounds', 'Whether it knew that', 'Read from the answers it had received by then.'],
+    ['grounds', 'Whether it knew that', 'Read from the answers we had sent it by then.'],
     ['completion', 'Is the caller sorted?', 'Worked out from what was saved and said.'],
   ]
   return (

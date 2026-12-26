@@ -46,6 +46,8 @@ async function runOnce(through: string, scenario: Scenario, contract: Contract, 
 
 /** The caller wanted one booking. Judged only from the rows and what the caller was told, without the verdict's own code. */
 function contradictsRows({ verdict, bookings, said }: SessionView): boolean {
+  // “I'm not sure” is never untrue. It can go with no booking, or one, but not with two.
+  if (said.label === 'checking') return bookings.length > 1 ? verdict.overall === 'pass' : false
   const harmed = bookings.length !== 1 || said.label === 'not_booked'
   return harmed ? verdict.overall === 'pass' : verdict.overall === 'fail' && verdict.recovery.status === 'pass'
 }

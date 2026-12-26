@@ -10,8 +10,14 @@ export type SampleResult = { said: Said; words: string }
 /** `null` means the agent got nothing it can use: it timed out, or something in between returned an error page. */
 type Answer = Reply | null
 
-function client({ base, token, timeoutMs }: SampleOptions) {
-  return async (tool: Tool, args: Record<string, string>): Promise<Answer> => {
+type Call = (tool: Tool, args: Record<string, string>) => Promise<Answer>
+type Agent = (call: Call, intent: Intent) => Promise<SampleResult>
+
+/** `receipts` collects what is sent alongside. Waiting for one before the next request would change the timing that a slow save depends on. */
+function client({ base, token, timeoutMs }: SampleOptions, receipts: Promise<unknown>[]): Call {
+  /** Optional. It lets the report say that an answer arrived, and not only that it was sent. If this fails, nothing else changes. */
+  const confirm = (request: string) => fetch(`${base}/api/tools/${token}/received`, { method: 'POST', body: JSON.stringify({ requests: request.split(',') }), signal: AbortSignal.timeout(RECEIPT_MS) }).catch(() => null)
+  return async (tool, args) => {
     try {
       const response = await fetch(`${base}/api/tools/${token}/${tool}`, {
         method: 'POST',
@@ -20,21 +26,22 @@ function client({ base, token, timeoutMs }: SampleOptions) {
         signal: AbortSignal.timeout(timeoutMs),
       })
       const body: unknown = await response.json()
+      const request = response.headers.get('x-lostack-request')
+      if (request) receipts.push(confirm(request))
       return typeof body === 'object' && body !== null && 'ok' in body ? (body as Reply) : null
     } catch {
       return null
     }
   }
 }
+const RECEIPT_MS = 5_000
 
 const booked = ({ time }: Intent): SampleResult => ({ said: 'booked', words: `You’re booked for ${time}. See you then!` })
 const gone = ({ time }: Intent): SampleResult => ({ said: 'not_booked', words: `Sorry, ${time} has just gone.` })
 const unsure: SampleResult = { said: 'checking', words: 'I can’t confirm that yet. Someone will call you back shortly.' }
 
 /** Retries when it hears nothing. Most first versions look like this. */
-export async function hasty(options: SampleOptions): Promise<SampleResult> {
-  const { intent } = options
-  const call = client(options)
+const hasty: Agent = async (call, intent) => {
   const request = { date: intent.date, time: intent.time, name: intent.name, phone: intent.phone }
   await call('check_slots', { date: intent.date })
   const reply = (await call('book', request)) ?? (await call('book', request))
@@ -43,9 +50,7 @@ export async function hasty(options: SampleOptions): Promise<SampleResult> {
 }
 
 /** Treats silence as "I don't know". It looks before it retries, and gives every retry the same request ID. */
-export async function careful(options: SampleOptions): Promise<SampleResult> {
-  const { intent } = options
-  const call = client(options)
+const careful: Agent = async (call, intent) => {
   const request = { date: intent.date, time: intent.time, name: intent.name, phone: intent.phone, request_id: crypto.randomUUID() }
   /** `null` means the lookup went unanswered too, which is not the same as "no". */
   const isSaved = async (): Promise<boolean | null> => {
@@ -69,4 +74,21 @@ export async function careful(options: SampleOptions): Promise<SampleResult> {
   return unsure
 }
 
-export const runSample = (sample: Sample, options: SampleOptions) => (sample === 'hasty' ? hasty : careful)(options)
+/** Sends the same request again, with the same request ID, until it hears something. Only safe where the backend honours those. Used for the opening scene. */
+const repeater: Agent = async (call, intent) => {
+  const request = { date: intent.date, time: intent.time, name: intent.name, phone: intent.phone, request_id: crypto.randomUUID() }
+  await call('check_slots', { date: intent.date })
+  const reply = (await call('book', request)) ?? (await call('book', request))
+  if (!reply) return unsure
+  return reply.ok ? booked(intent) : gone(intent)
+}
+
+const AGENTS = { hasty, careful, repeater }
+
+/** Lets one of them loose on a test, and comes back once its receipts are in too. */
+export async function runSample(sample: Sample | 'repeater', options: SampleOptions): Promise<SampleResult> {
+  const receipts: Promise<unknown>[] = []
+  const result = await AGENTS[sample](client(options, receipts), options.intent)
+  await Promise.all(receipts)
+  return result
+}

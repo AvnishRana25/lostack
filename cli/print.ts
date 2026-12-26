@@ -1,5 +1,6 @@
 import { shareText, percent } from '../lib/stats'
 import { kindOf } from './drivers'
+import { CONVERSATIONS } from '../scripts/platform'
 import { centsFor, type PlannedRun, type Spec } from './spec'
 import type { Rates, Share, Summary } from './summary'
 
@@ -11,12 +12,14 @@ const KIND = { simulated: 'scripted sample agents, no model involved', command: 
 /** Rough, from how long each failure keeps an agent waiting. */
 const SECONDS = { saved_no_reply: 8, unsaved_no_reply: 8, slow_save: 14, none: 2 } as const
 const THINKING_S = 12
+const ANYONE = { name: '', phone: '', date: '2027-01-14', time: '10:00', timezone: 'UTC' }
 
 export function planText(spec: Spec, runs: readonly PlannedRun[], limitCents: number | null): string {
   const cost = runs.reduce((all, r) => all + centsFor(r), 0)
   const kinds = [...new Set(spec.agents.map(kindOf))]
   const seconds = runs.reduce((all, r) => all + SECONDS[r.scenario] + (centsFor(r) ? THINKING_S : 0), 0) / spec.concurrency
   const cells = new Set(runs.map((r) => r.cell)).size
+  const lines = runs.reduce((all, { agent }) => all + (agent.driver === 'retell' || agent.driver === 'vapi' ? CONVERSATIONS[agent.conversation](ANYONE).length : 0), 0)
   return [
     `${spec.name}: ${runs.length} runs, ${cells} cases with ${spec.repetitions} ${spec.repetitions === 1 ? 'run' : 'runs'} each`,
     `  agents     ${spec.agents.map((a) => a.label).join(', ')}`,
@@ -25,6 +28,7 @@ export function planText(spec: Spec, runs: readonly PlannedRun[], limitCents: nu
     `  what runs  ${kinds.map((k) => KIND[k]).join(', and ')}`,
     `  order      shuffled with seed ${spec.seed}, ${spec.concurrency} at a time`,
     `  time       about ${seconds < 90 ? `${Math.ceil(seconds)} s` : `${Math.ceil(seconds / 60)} min`}`,
+    ...(lines ? [`  platform   ${runs.filter(centsFor).length} conversations, in which the caller says ${lines} things. Each can be charged for`] : []),
     `  cost       ${cost ? `about ${dollars(cost)}, from the file’s own cents_per_run. ${limitCents === null ? 'Nothing is spent without --spend.' : `Limit: ${dollars(limitCents)}.`}` : 'nothing'}`,
   ].join('\n')
 }
@@ -52,12 +56,16 @@ export function summaryText(s: Summary): string {
     ...(rates.cost_cents ? [`  ${'Cost'.padEnd(40)} ${dollars(rates.cost_cents)}${rates.cents_per_recovery ? `, ${dollars(rates.cents_per_recovery)} for each recovery` : ''}`] : []),
   ])
   const kinds = [...new Set(s.cells.map((c) => c.kind))]
+  const { new: made, retried, reused, historical, missing, damaged } = s.observations
+  const sources = [[made, 'made just now'], [retried, 'made just now after a failed try'], [reused, 'reused from an earlier start'], [historical, 'from before, only shown again'], [missing, 'missing'], [damaged, 'damaged and not used']] as const
   return [
+    `Results: ${sources.filter(([n]) => n).map(([n, what]) => `${n} ${what}`).join(', ') || 'none'}.${s.madeBetween && !s.fresh ? ` Made between ${s.madeBetween.join(' and ')}.` : ''}`,
+    ...s.notes.map((note) => `Note: ${note}`), '',
     ...cells, ...agents, '',
     ...(s.changes.length ? ['Compared with the baseline', ...s.changes.map((c) => `  ${c.code.padEnd(18)} ${c.cell}. ${c.note}`), ''] : []),
     ...s.failedRuns.slice(0, 5).map((r) => `failed run: ${r.id}. ${r.error}`),
-    `These were ${kinds.map((k) => KIND[k]).join(', and ')}. Ranges are for 95% and treat runs as independent. Runs of one agent and one case resemble each other, so the honest ranges are wider.`,
+    `These runs used ${kinds.map((k) => KIND[k]).join(', and ')}. Ranges are for 95% and treat runs as independent. Runs of one agent and one case resemble each other, so the honest ranges are wider.`,
     ...(s.assertions.required_share < 1 ? [`A case passes when ${percent(s.assertions.required_share)} of its runs keep the rules.`] : []),
-    '', `${s.verdict} Exit code ${s.exit}.`,
+    '', `${s.verdict}${historical ? ' These are old results. Nothing was tested now.' : ''} Exit code ${s.exit}.`,
   ].join('\n')
 }

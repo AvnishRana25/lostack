@@ -26,7 +26,7 @@ function stop(message: string): never {
 }
 if (!SCENARIOS.includes(scenario as Scenario)) stop(`Pick a failure: ${SCENARIOS.join(', ')}`)
 if (!CONTRACTS.includes(contract as Contract)) stop(`Pick a backend: ${CONTRACTS.join(', ')}`)
-if (!(prompt in PROMPTS)) stop('Pick a prompt: plain or careful')
+if (!(prompt in PROMPTS)) stop(`Pick a prompt: ${Object.keys(PROMPTS).join(', ')}`)
 const chosen = { setup: { scenario: scenario as Scenario, contract: contract as Contract, delivery: 'timeout' as const }, prompt: prompt as keyof typeof PROMPTS }
 
 if (args.includes('--dry-run')) {

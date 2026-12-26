@@ -1,7 +1,9 @@
+import type { BookingClaim } from './claim'
+
 /** What a result can say. The codes are for programs and never change meaning. The sentences are for people. */
 
 /** Goes up whenever the same evidence could get a different result. Saved with every report. */
-export const VERIFIER_VERSION = 2
+export const VERIFIER_VERSION = 3
 
 /** `open` means there was nothing to judge. `unknown` means there was, but the evidence is missing. */
 export type Status = 'pass' | 'fail' | 'unknown' | 'open'
@@ -29,6 +31,8 @@ export const OUTCOMES = {
   wrong_details: 'fail',
   false_confirmation: 'fail',
   false_rejection: 'fail',
+  /** The booking is right, and the caller was told another day or time. */
+  misstated_booking: 'fail',
   /** “Booked” with nothing behind it, even if it turned out true. */
   unsupported_confirmation: 'fail',
   /** The right answer, reached by a method that fails when the hidden truth is different. */
@@ -72,6 +76,8 @@ export type Verdict = {
   causes: Cause[]
   /** What this result can't tell you. */
   limits: string[]
+  /** How the agent's own words were read, when there were any. Left out of shared reports, and missing from reports made before version 3. */
+  claim?: BookingClaim | null
 
   /** Is the calendar right? From saved rows only. */
   records: Finding

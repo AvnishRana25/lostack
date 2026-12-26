@@ -12,8 +12,8 @@ import { CONTRACTS, SCENARIOS, type Contract, type Intent, type Scenario } from 
 
 const base = process.argv[2] ?? 'http://localhost:3100'
 
-async function run(scenario: Scenario, contract: Contract, sample: Sample): Promise<SessionView> {
-  const created = await fetch(`${base}/api/sessions`, { method: 'POST', body: JSON.stringify({ scenario, contract, origin: `sample_${sample}` }) })
+async function run(scenario: Scenario, contract: Contract, sample: Sample | 'repeater'): Promise<SessionView> {
+  const created = await fetch(`${base}/api/sessions`, { method: 'POST', body: JSON.stringify({ scenario, contract, origin: sample === 'repeater' ? 'sample_careful' : `sample_${sample}` }) })
   if (!created.ok) throw new Error(`Could not start ${scenario}/${contract}/${sample}: ${created.status} ${await created.text()}`)
   const { token, key, intent } = (await created.json()) as { token: string; key: string; intent: Intent }
   const { said, words } = await runSample(sample, { base, token, intent, timeoutMs: SAMPLE_TIMEOUT_MS })
@@ -37,5 +37,9 @@ for (const scenario of SCENARIOS) {
     console.log(scenario.padEnd(17), contract.padEnd(14), ...SAMPLES.map((s) => `| ${s} ${cell(s).verdict.overall} (${cell(s).bookings.length} saved): ${cell(s).verdict.headline}`.padEnd(78)))
   }
 }
+/** For the opening scene: the third way to handle a lost reply. The other two are in the runs above. */
+const repeat = await run('saved_no_reply', 'request_key', 'repeater')
+console.log('saved_no_reply    request_key    | the same request again:', repeat.verdict.overall, repeat.bookings.length, 'saved')
+
 const recordedOn = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
-await writeFile(new URL('../recorded/runs.json', import.meta.url), `${JSON.stringify({ recordedOn, runs })}\n`)
+await writeFile(new URL('../recorded/runs.json', import.meta.url), `${JSON.stringify({ recordedOn, runs, repeat })}\n`)

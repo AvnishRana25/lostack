@@ -21,7 +21,7 @@ function stop(message: string): never {
 }
 if (!SCENARIOS.includes(scenario as Scenario)) stop(`Pick a failure: ${SCENARIOS.join(', ')}`)
 if (!CONTRACTS.includes(contract as Contract)) stop(`Pick a backend: ${CONTRACTS.join(', ')}`)
-if (!(prompt in PROMPTS)) stop('Pick a prompt: plain or careful')
+if (!(prompt in PROMPTS)) stop(`Pick a prompt: ${Object.keys(PROMPTS).join(', ')}`)
 if (!apiKey || !publicUrl) stop('Set RETELL_API_KEY and PUBLIC_URL in .env first. PUBLIC_URL is the address Retell can reach.')
 
 for (let i = 1; i <= Number(runs); i++) {

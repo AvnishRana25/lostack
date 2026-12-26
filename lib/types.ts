@@ -70,6 +70,11 @@ export type AttemptRow = {
   answeredAt: string | null
   /** When we saw the connection close. */
   abandonedAt: string | null
+  /** When the other side said that the answer arrived, and who did. Missing from evidence recorded before this existed. */
+  confirmedAt?: string | null
+  confirmedBy?: 'client' | 'platform' | null
+  /** We handed the answer over about when the agent was due to stop waiting, so it may have come too late. */
+  late?: boolean
   /** When it must have stopped waiting, worked out from what it did next. Some proxies hide the connection closing. */
   movedOnAt: string | null
   faulted: boolean

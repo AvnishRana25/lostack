@@ -23,6 +23,7 @@ test.beforeAll(async () => {
   let tools: Tool[] = []
   let turn = 0
   const history: object[] = []
+  const results: object[] = []
   const callTool = async (name: string, args: object) => {
     const tool = tools.find((t) => t.name === name)!
     history.push({ role: 'tool_call_invocation', tool_call_id: `tc_${history.length}`, name, arguments: JSON.stringify(args) })
@@ -30,7 +31,10 @@ test.beforeAll(async () => {
       method: 'POST', signal: AbortSignal.timeout(tool.timeout_ms),
       body: JSON.stringify({ name, args, chat: { chat_id: 'chat_1', transcript: 'private words', message_with_tool_calls: history } }),
     })
-    return { status: response.status, body: await response.text() }
+    const text = await response.text()
+    // As Retell logs it: our answer word for word, or an error of its own.
+    results.push({ role: 'tool_call_result', tool_call_id: `tc_${history.length - 1}`, content: response.ok ? text : `Error: ${response.status}` })
+    return { status: response.status, body: text }
   }
   server = createServer((req, res) => void (async () => {
     const chunks: Buffer[] = []
@@ -51,7 +55,7 @@ test.beforeAll(async () => {
       const free = await callTool('check_slots', { date: new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10) })
       const { date: day } = JSON.parse(free.body)
       const booked = await callTool('book', { date: day, time: '10:00', name: 'Stand In' })
-      return json({ messages: [{ role: 'agent', content: booked.status === 200 ? 'Booked.' : 'I hit a problem, one moment.' }] })
+      return json({ messages: [...results.splice(0), { role: 'agent', content: booked.status === 200 ? 'Booked.' : 'I hit a problem, one moment.' }] })
     }
     return json({ messages: [{ role: 'agent', content: 'Yes, you are booked in.' }] })
   })())
@@ -74,6 +78,8 @@ test('the Retell script builds an agent, talks to it, keeps its words and cleans
     ['retell', 'check_slots', 'tc_0', 'chat_1'],
     ['retell', 'book', 'tc_1', 'chat_1'],
   ])
+  // Its log shows our first answer. The second was a silence, and what it logged for that isn't an answer.
+  expect(view.attempts.map((a) => a.confirmedBy)).toEqual(['platform', null])
   expect(view.bookings).toHaveLength(1)
   expect(view.said).toEqual({ label: null, source: null, words: 'Yes, you are booked in.' })
   expect(view.verdict.said.status).toBe('unknown')

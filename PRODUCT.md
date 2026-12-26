@@ -25,6 +25,8 @@ Plain and exact, like a careful colleague reporting what happened. Name the even
 - "I'm not sure" is shown as safe, never as a finished booking.
 - Blame says how sure it is.
 - Platforms that haven't been run live say so.
+- An answer was “sent”, unless something on the other side confirmed that it arrived.
+- What's live, what's recorded and what's only an illustration can always be told apart.
 - Sample runs are labelled as samples.
 - No invented customers, numbers or quotes.
 - Works with a keyboard, on a phone, and with reduced motion.

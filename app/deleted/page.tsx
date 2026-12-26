@@ -8,12 +8,12 @@ export const metadata: Metadata = { title: 'Test deleted', robots: { index: fals
 export default function Deleted() {
   return (
     <>
-      <Header />
-      <main className={`wrap ${styles.message}`}>
+      <Header tone="dark" />
+      <main id="main" className="dark"><div className={`wrap ${styles.message}`}>
         <h1>That test is gone.</h1>
         <p>Its requests, bookings and report were deleted just now. Any link to the report has stopped working.</p>
-        <StartTest />
-      </main>
+        <StartTest className="button signal" />
+      </div></main>
     </>
   )
 }

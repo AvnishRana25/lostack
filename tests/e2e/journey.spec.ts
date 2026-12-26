@@ -12,7 +12,7 @@ const noSidewaysScroll = async (page: Page) =>
 /** Starts a test through the interface and works out what an agent would be told: the address to call, and never the owner's key. */
 async function start(page: Page) {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Test your agent' }).first().click()
+  await page.getByRole('main').getByRole('button', { name: 'Test your agent' }).first().click()
   await page.waitForURL('**/t/**')
   const key = page.url().split('/t/')[1]!
   const address = await page.locator('pre', { hasText: '/api/tools/' }).first().textContent()
@@ -40,22 +40,25 @@ const asStranger = async (page: Page) => {
 test('a visitor sees the problem, runs it for real, and opens the report', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByText(/^Recorded on/)).toBeVisible()
-  await expect(page.getByText('Fail. Booked twice. The caller asked once.')).toBeVisible()
-  await expect(page.getByText('Pass. One booking, and the caller got the truth.')).toBeVisible()
+  const agents = page.getByRole('group', { name: 'Which agent to look at' })
+  await expect(agents.getByRole('button', { name: /^Hasty agent/ })).toContainText('Fail. Booked twice. The caller asked once.')
+  await expect(agents.getByRole('button', { name: /^Careful agent/ })).toContainText('Pass. One booking, and the caller got the truth.')
   await noSidewaysScroll(page)
   await accessible(page)
 
   const calls: string[] = []
   page.on('request', (r) => r.url().includes('/api/tools/') && calls.push(r.url().split('/').pop()!))
-  await page.getByRole('button', { name: 'Run both now' }).click()
+  await page.getByRole('link', { name: 'Run live demo' }).first().click() // the one at the very top goes to the demo and starts it
+  await expect(page.getByRole('button', { name: 'Running…', exact: true })).toBeDisabled()
   await expect(page.getByText(/^That just ran/)).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByRole('heading', { name: 'Lose a reply yourself' })).toBeInViewport()
   expect(calls.filter((c) => c === 'book')).toHaveLength(3) // twice by the hasty agent, once by the careful one
   expect(calls).toContain('find_booking')
 
-  await page.getByRole('link', { name: 'Full report' }).first().click()
+  await page.getByRole('link', { name: 'Open the full report' }).click()
   await page.waitForURL('**/r/**')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Fail. Booked twice. The caller asked once.')
-  await expect(page.locator('td code')).toHaveCount(2)
+  await expect(page.getByRole('table', { name: 'Rows in the calendar’s bookings table' }).locator('td code')).toHaveCount(2)
   await accessible(page)
 })
 
@@ -67,8 +70,8 @@ test('a run LostAck was too slow for is never shown as the agent’s failure', a
     await route.fulfill({ response, json: { ...view, verdict: { ...view.verdict, overall: 'not_tested', headline: 'This run wasn’t a fair test.' } } })
   })
   await page.goto('/')
-  await page.getByRole('button', { name: 'Run both now' }).click()
-  await expect(page.getByText('Not tested. This run wasn’t a fair test.')).toHaveCount(2)
+  await page.getByRole('button', { name: 'Run live demo' }).click()
+  for (const name of [/^Hasty agent/, /^Careful agent/]) await expect(page.getByRole('button', { name })).toContainText('Not tested. This run wasn’t a fair test.', { timeout: 15_000 })
   await page.unrouteAll({ behavior: 'ignoreErrors' }) // the page may still be asking when the test ends
 })
 
@@ -77,7 +80,13 @@ test('the results table shows who is at fault', async ({ page }) => {
   const cell = page.getByRole('row', { name: /Slow save/ }).getByRole('button').nth(1)
   await cell.click()
   await expect(cell).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByText(/this one is mostly down to the backend/)).toBeVisible()
+  await expect(page.getByRole('radio', { name: 'Slow save' })).toBeChecked()
+  await expect(page.getByRole('radio', { name: 'Checks first' })).toBeChecked()
+  const careful = page.getByRole('button', { name: /^Careful agent/ })
+  await expect(careful).toContainText('Fail. Booked twice.')
+  await careful.click()
+  await expect(page.getByRole('button', { name: 'A second booking is saved' })).toBeVisible()
+  await expect(page.getByText(/^What to change\./)).toBeVisible()
 })
 
 test('an outside agent that gives up and books again', async ({ page, request }) => {
@@ -240,7 +249,7 @@ test('nothing spills off a very narrow phone', async ({ page, request }) => {
 
 test('the study of a real agent compares both prompts, from its own recordings', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('link', { name: 'See 40 chats with a real Retell agent' }).click()
+  await page.getByRole('link', { name: 'Explore the Retell study' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('What happens when an AI booking agent loses the reply?')
   await expect(page.getByText('0 of 10 callers told the truth.', { exact: true })).toBeVisible()
   await expect(page.getByText('Not yet. Would you like to book for 9:00 or 11:30 on December 28th?')).toBeVisible()

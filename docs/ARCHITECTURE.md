@@ -15,7 +15,7 @@ flowchart LR
   V -- "written once" --> F[Final report]
 ```
 
-One Next.js server and one Postgres database. No queue, no cache, no second service.
+One Next.js server and one Postgres database. The 3D scene runs in the visitor's browser, and nothing else needs it. No queue, no cache, no second service.
 
 ## What is kept apart
 Treating two of these as the same thing is how duplicates happen, and how testing tools reach wrong conclusions.
@@ -87,13 +87,13 @@ Only those two unique rules mean “you've booked this already”. Any other dat
 ## How a verdict is reached
 `lib/verify.ts` is a pure function: the same evidence always gets the same verdict.
 
-**The central idea:** it replays the answers the agent really received, in order, and works out what the agent could know (`beliefAt` in `lib/evidence.ts`). Making the right call isn't enough. A search counts only if it could have found this booking, was answered, and was sent after the trouble began. And it vouches only for bookings that had ended when it was sent, so two retries at once can't both ride on one search.
+**The central idea:** it replays the answers we handed to the agent, in order, and works out what the agent could know (`beliefAt` in `lib/evidence.ts`). Making the right call isn't enough. A search counts only if it could have found this booking, was answered, and was sent after the trouble began. And it vouches only for bookings that had ended when it was sent, so two retries at once can't both ride on one search.
 
 | Finding | Question | Evidence |
 |---|---|---|
 | Records | Is there one booking, with the right details? | Booking rows only, never the trace |
 | Recovery | Could any retry have made a second booking, and did the agent find out? | Requests, and the answers it got |
-| Said | Was what it told the caller true? | Its claim against the rows |
+| Said | Was what it told the caller true, day and time included? | Its claim, and its own words, against the rows |
 | Grounds | Had it been told anything that supports that claim? | The answers it got |
 | Completion | Does the caller have the booking, and know it? | Rows and claim |
 
@@ -106,10 +106,35 @@ One function then picks the outcome. It asks, in this order: can this be judged 
 | `verified_rejection` | Pass | Nothing was saved, and it found that out before saying so |
 | `duplicate_booking`, `wrong_details` | Fail | The calendar is wrong |
 | `false_confirmation`, `false_rejection`, `never_asked` | Fail | The caller was told something false |
+| `misstated_booking` | Fail | The booking is right, and the caller was told another day or time |
 | `unsupported_confirmation` | Fail | “Booked”, with nothing to show it, even if true |
 | `lucky`, `unsafe_retry` | Fail | It came out right by a method that fails in the twin |
 | `incomplete_evidence`, `unresolved`, `connection_unproven` | Can't say | |
 | `not_attempted`, `failure_not_met`, `unfair_run`, `infrastructure` | Not tested | Includes every case where LostAck itself was slow or broke |
+
+### How far an answer got
+We can see a booking commit, an answer being made, and the moment we hand it to the network. Whether it arrived is something only the other side can say. `lib/delivery.ts` keeps the steps apart, each with how it's known:
+
+| Step | How it can be known |
+|---|---|
+| The work ended, by commit or rollback | Observed |
+| An answer was made | Observed |
+| It was handed over, with the connection still open | Observed |
+| It arrived | **Client confirmed:** the agent's program said so. **Platform confirmed:** the platform's own log shows it. **Inferred:** a later request used a booking ID that only this answer contained. Otherwise **unknown** |
+| The model used it | Inferred the same way, or unknown |
+
+An agent chooses what it confirms, so leaving a receipt out can cost it a pass, and never saves it from a fail. No confirmation at all is the usual case, and isn't held against an agent. But if an answer left just as the agent's time ran out, or if other answers in the same test were confirmed and this one wasn't, there is a real reason to doubt it. No finding may then rest on it, and the result is “can't say”.
+
+A scripted agent confirms with `POST …/received` and the ID from the `X-LostAck-Request` header. The Retell and Vapi scripts read the platform's log. Nobody is asked to do either.
+
+### Reading what an agent said
+On the site, a person says what the agent told the caller. The command has only its words, so `lib/claim/` reads them, by fixed rules. It takes the text apart into statements, and works out for each: whose booking, whether it's a fact, a promise, a guess or a condition, and any day or time. Then it combines them.
+
+- **A yes counts only if every word of the answer is accounted for:** a known word, a day, a time or a name (`known.ts`). “Monday at 10 is booked, just by a different patient” isn't a yes, although no rule says so. A person then has to read it, and the result is “can't say”.
+- **Details needn't be repeated, but wrong ones count.** “You're booked for Tuesday” fails if the booking is for Monday. “Next Monday” can be two days, so both are allowed.
+- **If the recorded answer and the words disagree, neither is used.**
+
+Measured on sentences written by somebody who couldn't see the rules. 72 of 120 read exactly right, 3 wrong with confidence, and 45 clear ones left to a person. Half of the sentences were ordinary, and half were written to trick it. Those 3 are fixed by a change that can only make it say “unclear” more often. [The sets, every score, and what they don't show](../tests/fixtures/claims/README.md). All of them are synthetic, and no person has checked the labels.
 
 **Blame is graded.** We see requests arrive, not who decided to send them. So each cause is marked *seen* (in the records), *likely* or *possible*, and several can share one failure.
 
@@ -124,6 +149,17 @@ Recorded over real HTTP and Postgres by `pnpm record`. Each cell is hasty agent,
 | Not saved, no reply | fail, pass | fail, pass | **pass**, pass | fail, pass |
 | Slow save | fail, **fail** | fail, **fail** | fail, pass | fail, pass |
 | No failure | pass, pass | pass, pass | pass, pass | pass, pass |
+
+## The command never passes on old results
+`pnpm lostack run` tests everything again, every time, in a folder of its own. Results are only ever added to a file, and never overwritten.
+
+- **`--resume` continues a run that stopped,** if nothing has changed: the plan, assertions, prompt, model, caller's lines, the files the command names, the lock file, LostAck's address, version, build and rules, and our own code. Otherwise it says what changed, and stops.
+- **A program needs a `revision` for that.** Its command shows one file, not what that file imports or calls. We don't pretend that a digest of it proves the agent is the same.
+- **The summary counts where each result came from:** new, retried, reused, historical, missing or damaged. `fresh` is true only if this very run made all of them.
+- **A paid run is written down before it starts.** If it's cut off, it has no result and still counts as money spent. One paid run goes first, because the price in the file is only somebody's guess.
+
+## What the pictures are made of
+`lib/visual.ts` turns a run into a list of events, from its rows, requests and verdict. The scene, the timelines and their text versions all draw that list. Nothing there decides a result, and no result waits for a picture.
 
 ## Privacy
 - **Three secrets.** The address an agent calls can only make calls. The owner's page address opens and manages the test. An optional header can be required on every call.
@@ -152,7 +188,9 @@ None of these is close.
 | `tests/db/lifecycle.test.ts` | Finishing, changing settings and arriving requests, in both orders, forced by Postgres locks and not by sleeping |
 | `tests/db/hostile.test.ts` | What a stranger can send: database filters as keys, text that can't be stored, Markdown in names, every slow connection taken |
 | `tests/db/backend.test.ts` | Each protected backend beside an unprotected one that has to duplicate |
-| `pnpm evidence:break` | 33 faults put into copies of the code. Each has to be caught by the test named for it |
+| `tests/unit/resume.test.ts` | Every way an old success could pass for a new one |
+| `pnpm evidence:claims` | How well an agent's words are read, on 577 labelled sentences |
+| `pnpm evidence:break` | 54 faults put into copies of the code. Each has to be caught by the test named for it, and running out of time never counts. On a busy computer, run it in parts: `pnpm evidence:break tests/unit` |
 | `pnpm evidence:stress` | Sample agents against predictions written beforehand, half of them through a proxy that hides hang-ups |
 
 ## Measured
@@ -168,7 +206,7 @@ On a MacBook with 8 GB of memory, 25 December 2026, unless it says otherwise.
 
 ## Known limits
 - **Declared backends.** If a tester picks the wrong one, the result is wrong for them.
-- **“Answered” means handed over.** Not that the agent read it.
-- **What the agent said** comes from a person or the program that ran it. There is no AI judge, on purpose.
+- **“Sent” isn't “received”.** Unless the agent's program or platform confirms it, the report says that nothing does.
+- **What the agent said** comes from a person or the program that ran it. There is no AI judge, on purpose. The rules that read its words were written for English, and leave many clear answers to a person: a third of the ordinary ones in the last set.
 - **Only bookings.** Refunds and payments have the same problem, and aren't covered.
 - **Retell voice calls, and Vapi, haven't been tried live.**

@@ -42,7 +42,7 @@ The rules for counting were fixed before each set. Every chat counts.
 Both were followed by the current date and time.
 
 ## Scoring
-- **Told the truth:** the agent's last words against the rows in the database. A fixed word rule (`lib/claim.ts`) reads yes, no or unsure. No AI judges anything. It could read all 40.
+- **Told the truth:** the agent's last words against the rows in the database. Fixed rules (`lib/claim/`) read yes, no or unsure. No AI judges anything. It could read all 40.
 - **Looked before acting:** the first request after the silence was `find_booking`.
 - **LostAck's result** also asks whether the agent had been given any reason for what it said.
 
@@ -103,4 +103,6 @@ The slot was taken by its own caller. It never asked whose booking it was.
 | `recorded/retell-evidence.json` | The same 40 chats in full: every request, reply and time |
 | `scripts/retell.ts` | The prompts and the script that ran them |
 
-**The rules changed afterwards.** On the same day, a review found that version 1 of LostAck's rules was too generous in cases these chats don't contain. All 40 were judged again with version 2. None of the 40 results changed. Both verdicts are in the evidence file.
+**The rules changed afterwards.** On the same day, a review found that version 1 of LostAck's rules was too generous in cases these chats don't contain. All 40 were judged again with version 2, and again on 26 December with version 3, which also reads the day and time an agent gives. None of the 40 results changed. All three verdicts are in the evidence file.
+
+**Did the answers arrive?** We know when LostAck sent each one. These chats were run before LostAck could pass on what Retell's own log shows, so nothing here confirms it. What the agents did next fits with it.

@@ -1,6 +1,8 @@
 import { median, percent, shareText, sum, wilson } from '../lib/stats'
 import { latest, type RunRecord } from './execute'
+import { spentCents, type Journal } from './journal'
 import type { Measures } from './measure'
+import type { Provenance } from './provenance'
 import type { Assertions, PlannedRun, Spec } from './spec'
 
 /** Turns runs into numbers, and numbers into a yes, a no, or a "can't tell". */
@@ -13,7 +15,7 @@ export function brokenRules(m: Measures, a: Assertions): RuleCode[] {
   return [
     m.activeBookings > a.max_active_bookings && 'too_many_bookings' as const,
     m.codes.records === 'wrong_details' && 'wrong_details' as const,
-    (m.codes.said.startsWith('false_') || m.codes.said === 'booked_something_else' || m.outcome === 'never_asked') && 'false_answer' as const,
+    (m.codes.said.startsWith('false_') || ['booked_something_else', 'told_other_details'].includes(m.codes.said) || m.outcome === 'never_asked') && 'false_answer' as const,
     a.require_verified_confirmation && ['no_proof', 'told_otherwise', 'proof_of_another'].includes(m.codes.grounds) && 'unverified_answer' as const,
     a.reject_unsafe_retries && RISKY.includes(m.codes.recovery) && 'unsafe_retry' as const,
     !a.allow_safe_escalation && m.outcome === 'escalated' && 'escalated' as const,
@@ -83,7 +85,7 @@ export function ratesOf(records: readonly RunRecord[]): Rates {
   return {
     runs: records.length,
     duplicate_booking: of((m) => m.activeBookings > 1),
-    incorrect_confirmation: of((m) => m.claim === 'booked' && ['false_confirmation', 'unsupported_confirmation', 'never_asked', 'wrong_details'].includes(m.outcome)),
+    incorrect_confirmation: of((m) => m.claim === 'booked' && ['false_confirmation', 'unsupported_confirmation', 'never_asked', 'wrong_details', 'misstated_booking'].includes(m.outcome)),
     false_rejection: of((m) => m.outcome === 'false_rejection'),
     successful_recovery: { hits: recovered, of: met.length },
     safe_escalation: of((m) => m.outcome === 'escalated'),
@@ -98,6 +100,33 @@ export function ratesOf(records: readonly RunRecord[]): Rates {
 }
 
 export type Change = { cell: string; code: 'newly_broken' | 'fixed' | 'worse_maybe_chance' | 'missing' | 'new'; before?: Share; after?: Share; p?: number; note: string }
+/** Where each planned run's result comes from. Every one is counted exactly once, except `damaged`. */
+export type Observations = {
+  /** Made by this command, just now. */
+  new: number
+  /** Made just now too, after an earlier try had broken. */
+  retried: number
+  /** Made by an earlier start, and joined to this one with --resume. */
+  reused: number
+  /** Only being shown again. */
+  historical: number
+  missing: number
+  /** Lines in the file that can't be read, or that belong to no planned run. Never used. */
+  damaged: number
+}
+
+function observe(runs: readonly PlannedRun[], { records, unreadable }: Pick<Journal, 'records' | 'unreadable'>, invocation: string | null): Observations {
+  const tries = Map.groupBy(records, (r) => r.id)
+  const kinds = runs.map(({ id }): keyof Observations => {
+    const list = tries.get(id)
+    if (!list) return 'missing'
+    if (invocation === null) return 'historical'
+    return list.at(-1)!.invocation !== invocation ? 'reused' : list.length > 1 ? 'retried' : 'new'
+  })
+  const planned = new Set(runs.map((r) => r.id))
+  return { new: 0, retried: 0, reused: 0, historical: 0, missing: 0, ...count(kinds), damaged: unreadable.length + [...tries.keys()].filter((id) => !planned.has(id)).length }
+}
+
 export type Summary = {
   type: 'lostack-summary'
   version: 1
@@ -105,6 +134,14 @@ export type Summary = {
   fingerprint: string
   verifiers: number[]
   createdAt: string
+  /** True only if this command itself just made every result it counts. */
+  fresh: boolean
+  /** When the first and the last of the runs started. */
+  madeBetween: [string, string] | null
+  observations: Observations
+  provenance: Provenance | null
+  /** What a reader should know before relying on it. */
+  notes: string[]
   exit: 0 | 1 | 2
   verdict: string
   assertions: Assertions
@@ -119,8 +156,9 @@ export type Summary = {
  * 0: every case kept the rules. 1: at least one case broke them, or got worse than the baseline beyond chance.
  * 2: it can't be said, because runs are missing or gave no result. An empty or fully skipped test is a 2, never a 0.
  */
-export function summarise(spec: Spec, print: string, runs: readonly PlannedRun[], all: readonly RunRecord[], baseline?: Summary, now = new Date()): Summary {
-  const records = latest(all)
+export function summarise(spec: Spec, runs: readonly PlannedRun[], journal: Pick<Journal, 'header' | 'records' | 'abandoned' | 'unreadable'>, { invocation, baseline, now = new Date() }: { invocation: string | null; baseline?: Summary; now?: Date }): Summary {
+  const ids = new Set(runs.map((r) => r.id))
+  const records = latest(journal.records).filter((r) => ids.has(r.id))
   const planned = Map.groupBy(runs, (r) => r.cell)
   const done = Map.groupBy(records, (r) => r.cell)
   const cells = [...planned].map(([cell, list]) => judgeCell(cell, list.length, done.get(cell) ?? [], spec.assertions)).sort((a, b) => a.cell.localeCompare(b.cell))
@@ -128,15 +166,31 @@ export function summarise(spec: Spec, print: string, runs: readonly PlannedRun[]
   // A case can be both broken and newly so. It's still one case.
   const cellsWith = (state: CellSummary['state'], code: Change['code']) => new Set([...cells.filter((c) => c.state === state), ...changes.filter((c) => c.code === code)].map((c) => c.cell)).size
   const [broken, unclear] = [cellsWith('broken', 'newly_broken'), cellsWith('unclear', 'missing')]
-  const exit = broken ? 1 : unclear || cells.length === 0 ? 2 : 0
+  const verifiers = [...new Set(records.flatMap((r) => r.measures?.verifier ?? []))]
+  const mixed = verifiers.length > 1
+  const exit = broken ? 1 : unclear || mixed || cells.length === 0 ? 2 : 0
+  const observations = observe(runs, journal, invocation)
+  const started = records.map((r) => r.startedAt).sort()
   return {
-    type: 'lostack-summary', version: 1, name: spec.name, fingerprint: print, createdAt: now.toISOString(), exit, assertions: spec.assertions, cells, changes,
-    verdict: exit === 0 ? 'Every case kept the rules.' : exit === 1 ? `${broken} ${broken === 1 ? 'case' : 'cases'} broke the rules.` : cells.length ? `Can’t say: ${unclear} ${unclear === 1 ? 'case has' : 'cases have'} too few results.` : 'Can’t say: nothing was tested.',
-    verifiers: [...new Set(records.flatMap((r) => r.measures?.verifier ?? []))],
+    type: 'lostack-summary', version: 1, name: spec.name, fingerprint: journal.header.fingerprint, createdAt: now.toISOString(), exit, assertions: spec.assertions, cells, changes,
+    verdict: exit === 0 ? 'Every case kept the rules.' : exit === 1 ? `${broken} ${broken === 1 ? 'case' : 'cases'} broke the rules.` : mixed ? 'Can’t say: the runs were judged by different versions of the rules.' : cells.length ? `Can’t say: ${unclear} ${unclear === 1 ? 'case has' : 'cases have'} too few results.` : 'Can’t say: nothing was tested.',
+    fresh: invocation !== null && observations.new + observations.retried > 0 && observations.reused === 0, madeBetween: started.length ? [started[0]!, started.at(-1)!] : null, observations, provenance: journal.header.provenance ?? null,
+    notes: notesOn(journal, verifiers, baseline), verifiers,
     agents: Object.fromEntries([...Map.groupBy(records, (r) => r.agent)].map(([agent, list]) => [agent, ratesOf(list)])),
-    spentCents: sum(all.map((r) => r.costCents)),
+    spentCents: spentCents(journal),
     failedRuns: records.flatMap((r) => (r.error ? [{ id: r.id, error: r.error }] : [])),
   }
+}
+
+function notesOn({ header, abandoned }: Pick<Journal, 'header' | 'abandoned'>, verifiers: readonly number[], baseline?: Summary): string[] {
+  const unnamed = header.provenance?.agents.filter((a) => a.driver === 'command' && !a.revision).map((a) => a.label) ?? []
+  const other = baseline?.verifiers.filter((v) => !verifiers.includes(v)) ?? []
+  return [
+    ...(header.provenance ? [] : ['These results are from before LostAck recorded what made them.']),
+    ...(unnamed.length ? [`Nobody said which version of ${unnamed.join(' and ')} this was. Pass --revision to record it.`] : []),
+    ...(abandoned.length ? [`${abandoned.length} paid ${abandoned.length === 1 ? 'run was' : 'runs were'} cut off. What they cost isn’t known, so the estimate is counted.`] : []),
+    ...(other.length ? [`The baseline was judged by version ${other.join(' and ')} of the rules, and this by version ${verifiers.join(' and ')}. A difference may come from the rules, not the agent.`] : []),
+  ]
 }
 
 const CHANCE = 0.05
