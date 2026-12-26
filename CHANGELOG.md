@@ -1,6 +1,6 @@
 # Changes
 
-## 0.3.0, not deployed yet
+## 0.3.0, 26 December 2026
 Version 3 of the rules. The same evidence can get another verdict than before, so reports say which version judged them. All 40 published Retell chats were judged again, and none changed.
 
 **Verdicts**

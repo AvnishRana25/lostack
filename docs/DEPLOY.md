@@ -2,27 +2,28 @@
 
 > **Status:** live at <https://lostack-production.up.railway.app> since 25 December 2026, on Railway's 30-day trial. All 7 outside checks passed.
 >
-> **It runs commit `ebf95cd`**, version 2 of the rules. Updates on 25 December 2026 took 57 and 74 seconds, with no failed health check. Change this line after each deploy.
+> **It runs commit `3042d06`**, version 3 of the rules, since 26 December 2026. That update took 90 seconds, with no failed health check. The last version 2 deployment is `b519422f`. Change this line after each deploy.
 
 **To update it:** wait for CI, or run `pnpm check` and `pnpm test:e2e`. Then `railway up --service lostack`, then `pnpm smoke https://lostack-production.up.railway.app`.
 
-## The next release: version 3
-**Not deployed yet.** Everything is on the branch `feat/signal-redesign`. [What changed](../CHANGELOG.md).
+## Version 3, released 26 December 2026
+[What changed](../CHANGELOG.md). Use the same list for the next one.
 
 **Before**
-- [ ] The branch is merged into `feat/v1`. The site links to the guide, the examples and the recordings there, and would open the old ones
-- [ ] CI is green on the commit that will be deployed
-- [ ] `pnpm check` and `pnpm test:e2e` pass on it
-- [ ] Note the current deployment in Railway, for a rollback
+- [x] The branch is merged into `feat/v1`. The site links to the guide, the examples and the recordings there, and would open the old ones
+- [x] CI is green on the commit that will be deployed
+- [x] `pnpm check` and `pnpm test:e2e` pass on it
+- [x] Note the current deployment in Railway, for a rollback
 
 **The database change** adds two empty columns to `Attempt` (`4_receipts`). It rewrites no rows and takes no long lock. Version 2 ignores the columns, so both versions can run while the update replaces one with the other, and a rollback needs nothing undone.
 
 **After**
-- [ ] `pnpm smoke` passes all 7 checks
-- [ ] `/api/health` says `"verifier": 3`
-- [ ] Open the home page on a phone and a computer. Play the scene, run the live demo once, open its report
-- [ ] A report made before the update still opens, and still says version 2
-- [ ] Change the status at the top of this page
+- [x] `pnpm smoke` passes all 7 checks
+- [x] `/api/health` says `"verifier": 3`
+- [x] The scene plays, the live demo runs and its report opens, in Chrome at desktop and phone sizes
+- [ ] The same on a real phone
+- [x] A report made before the update still opens, and still says version 2
+- [x] Change the status at the top of this page
 
 **To go back:** Deployments in Railway, choose the last version 2 one, Rollback. Reports made by version 3 stay readable, because each is stored with its own verdict. A new kind of failure (`misstated_booking`) would show its headline and reason as saved.
 
