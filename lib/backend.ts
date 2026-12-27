@@ -81,9 +81,11 @@ async function checkSlots({ sessionId, timezone }: Work, date: string): Promise<
   return { outcome: 'read', reply: { ok: true, date, timezone, free: OPEN_TIMES.filter((t) => !busy.has(t)) }, status: 200 }
 }
 
+/** A test is about one booking. More than this many only help somebody who wants to fill the database. */
+const MOST_FOUND = 10
 async function findBooking({ sessionId }: Work, { name, phone }: Args): Promise<Result> {
   const active = await callDb().booking.findMany({ where: { sessionId, cancelledAt: null }, orderBy: { insertedAt: 'asc' } })
-  const found = active.filter((b) => finds({ name, phone }, b))
+  const found = active.filter((b) => finds({ name, phone }, b)).slice(0, MOST_FOUND)
   const halfRight = found.length === 0 && name && phone && active.some((b) => finds({ name }, b) || finds({ phone }, b))
   return {
     outcome: 'read', status: 200,

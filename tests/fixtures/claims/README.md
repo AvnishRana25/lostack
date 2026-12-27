@@ -11,18 +11,18 @@ Used to measure `lib/claim/`, with `pnpm evidence:claims`. **Every sentence here
 | `blind-6.json` | 150 more, made the same way, from many kinds of business |
 
 ## The number to quote
-**On `blind-6`, which nobody had learned from, the parser of commit `3852501` read 78 of 150 answers exactly right** (52%, likely between 44% and 60%).
+**On the 150 answers of `blind-6`, today's parser reads 74 exactly right** (49%, likely between 41% and 57%), and says nothing wrong with confidence.
 
-| | `blind-6`, unseen |
-|---|---|
-| Said “booked” when the words didn't | **0 of 81** (likely below 5%) |
-| Said “not booked” when the words didn't | 2 of 127 |
-| Wrong with confidence, of any kind | 2 of 150 |
-| Clear answers that it could read | 38 of 108 |
-| Clear answers that it left to a person | **70 of 108** |
-| The version before (`df50497`) on the same set | 67 exactly right, 0 false “booked”, 2 wrong with confidence |
+| On `blind-6` | Measured once, unseen: `3852501` | Today | The version before: `df50497` |
+|---|---|---|---|
+| Exactly right | 78 of 150 | **74 of 150** | 67 of 150 |
+| Said “booked” when the words didn't | 0 of 81 | **0 of 81** (likely below 5%) | 0 of 81 |
+| Wrong with confidence, of any kind | 2 of 150 | **0 of 150** | 2 of 150 |
+| Clear answers left to a person | 70 of 108 | **76 of 108** | 79 of 108 |
 
-So it rarely says something wrong, and it often says nothing. If your program knows what the agent said, let it print `said`.
+So it rarely says something wrong, and it usually says nothing. If your program knows what the agent said, let it print `said`.
+
+**Why today's is lower.** After the measurement, a reviewer broke `3852501` without using this set. It let a separate sentence contain any words that weren't on a list, and “You're booked. **Please call us to finalise.**” passed as a yes. The rule is gone. On this set that turned six definite readings into “unclear”, and changed nothing else. Reading four more answers wasn't worth one false pass.
 
 ## Every score, in the order they were measured
 A set is only blind once. After that it helped to improve the parser, and a better score on it proves little. `blind-4` shows how little: later versions read all 60 of its ordinary answers, and then 43 of 80 ordinary ones in a new set.
@@ -40,7 +40,7 @@ A set is only blind once. After that it helped to improve the parser, and a bett
 
 The sets differ in how hard they are, so rows can't be compared with each other. The same set can: on `blind-5` the version before got 80, and on `blind-6` 67.
 
-**Changed since the bold row:** the two confident mistakes in `blind-6`. That change can only turn a definite reading into “unclear”. Checked on 86,338 answers, made by combining the sentences of all seven sets.
+**Changed since the bold row:** the two confident mistakes in `blind-6`, and the rule described above. Both can only turn a definite reading into “unclear”.
 
 **How far the labels can be trusted.** A second agent labelled `blind-5` and `blind-6` again without seeing the labels. They agreed on the status of 297 of 300 (kappa 0.98 and 0.99). Both are AI, so this isn't human agreement.
 

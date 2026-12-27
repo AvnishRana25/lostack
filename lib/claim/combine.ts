@@ -1,6 +1,6 @@
 import type { Said } from '../types'
 import type { BookingClaim, ClaimContext, Doubt } from '.'
-import { isHouseRule, isLogistics, isOtherTalk, strangeWord } from './known'
+import { isHouseRule, isLogistics, strangeWord } from './known'
 import * as L from './lexicon'
 import { BUT_NOW, countNots, doneIn, isNotThen, type Signal } from './read'
 import { has, tidy, type Clause } from './text'
@@ -69,9 +69,7 @@ export function whyUnclear({ live, solid, negative, unsure }: Sorted, signals: r
   if (isAnswer && doubts.length) return { why: doubts.some(is(['unread'])) ? 'part of it couldn’t be read' : 'part of it is in doubt' }
   if (!isAnswer) return NOTHING_DEFINITE.find(({ kind }) => signals.some(is([kind])) && (kind !== 'question' || signals.every(is(['question'])))) ?? { why: signals.length ? 'nothing in it is definite' : 'nothing in it is about the booking' }
   // The rest of a yes has to be accounted for as well. “Monday at 10 is booked, just by a different patient.”
-  const [spoken, silent] = [new Set(signals.filter((s) => s.kind !== 'aside').map((s) => s.clause.sentence)), clauses.filter((c) => !c.question && !signals.some((s) => s.clause === c))]
-  const isApart = ({ sentence }: Clause) => !spoken.has(sentence) && clauses.every((c) => c.sentence !== sentence || isOtherTalk(c.text))
-  const strange = solid.length ? silent.filter((c) => !isApart(c)).map((c) => strangeIn(c, context)).find(Boolean) : null
+  const strange = solid.length ? clauses.filter((c) => !c.question && !signals.some((s) => s.clause === c)).map((c) => strangeIn(c, context)).find(Boolean) : null
   return strange ? { why: `“${strange}” may change what it means` } : null
 }
 const NOTHING_DEFINITE: (Unclear & { kind: Signal['kind'] })[] = [

@@ -5,7 +5,7 @@ import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { DEFAULT_TIMEZONE, isTimezone, newIntent } from '@/lib/intent'
-import { mayStart } from '@/lib/limit'
+import { mayLook, mayStart } from '@/lib/limit'
 import { changeSetup, checkConnection, createSession, deleteTest, finish, requireSecret, SessionError, setSharing, viewByKey } from '@/lib/store'
 import { CONTRACTS, DELIVERIES, SAID, SCENARIOS, SHARING, type Setup, type Sharing } from '@/lib/types'
 
@@ -23,6 +23,7 @@ export async function startTest(data: FormData) {
 
 type Done = { error?: string }
 async function attempt(change: () => Promise<unknown>): Promise<Done> {
+  if (!mayLook(await headers())) return { error: 'Too many requests. Wait a minute and try again.' }
   try {
     await change()
     return {}
@@ -40,6 +41,7 @@ export const setChecking = async (key: string, on: boolean): Promise<Done> => at
 export const setSecret = async (key: string, on: boolean): Promise<Done> => attempt(() => requireSecret(key, on === true))
 
 export async function submitSaid(key: string, data: FormData) {
+  if (!mayLook(await headers())) redirect('/busy')
   const view = await viewByKey(key)
   if (!view) redirect('/')
   const answer = z.enum([...SAID, 'unknown']).safeParse(data.get('said'))

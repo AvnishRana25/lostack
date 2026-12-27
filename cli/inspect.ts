@@ -36,7 +36,7 @@ export function rejudge({ records, header }: Pick<Journal, 'records' | 'header'>
   const judged = latest(records).flatMap((r) => (r.evidence ? [{ id: r.id, evidence: r.evidence, at: new Date(Date.parse(r.startedAt) + r.tookMs + 120_000) }] : []))
   const results = judged.map(({ id, evidence, at }) => {
     const after = verify({ setup: evidence.setup, intent: evidence.intent, attempts: evidence.attempts, bookings: evidence.bookings, said: { ...evidence.said, words: null }, now: at })
-    const fromWords = evidence.verdict.said.code === 'words_disagree' || evidence.verdict.said.code === 'words_unclear'
+    const fromWords = ['words_disagree', 'words_unclear', 'told_other_details'].includes(evidence.verdict.said.code)
     return { id, before: evidence.verdict.outcome, after: after.outcome, version: evidence.verdict.version, to: after.version, fromWords }
   })
   const comparable = results.filter((r) => !r.fromWords)

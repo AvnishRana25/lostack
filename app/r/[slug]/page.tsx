@@ -9,8 +9,8 @@ import { mayLook } from '@/lib/limit'
 import { SCENARIO } from '@/lib/scenarios'
 import { viewReport } from '@/lib/store'
 
-/** The title and the page need the same report. It's read once. */
-const reportOf = cache(viewReport)
+/** The title and the page need the same report. It's read once, and counted once. Undefined: too many were asked for. */
+const reportOf = cache(async (slug: string) => (mayLook(await headers()) ? viewReport(slug) : undefined))
 
 type Props = { params: Promise<{ slug: string }> }
 
@@ -24,8 +24,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /** What anybody with the link sees. Names, IDs and words are taken out before it gets here, unless the owner chose otherwise. */
 export default async function ReportPage({ params }: Props) {
   await connection()
-  if (!mayLook(await headers())) redirect('/busy')
   const report = await reportOf((await params).slug)
+  if (report === undefined) redirect('/busy')
   if (!report) notFound()
   return <Report report={report} />
 }

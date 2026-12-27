@@ -25,5 +25,7 @@ describe('the log', { concurrent: false }, () => {
     const line = String(written.mock.calls[0]![0])
     expect(JSON.parse(line)).toMatchObject({ level: 'error', event: 'call.failed', session: 's1', code: '22007', message: 'invalid input syntax for type date: “…”' })
     expect(line).not.toMatch(/Priya|0142/)
+    log.error('x', new Error('couldn\'t find \'Priya\' in Key (name)=(Priya Nair)'))
+    expect(String(written.mock.calls[1]![0])).not.toContain('Priya')
   })
 })

@@ -125,6 +125,16 @@ A third outside review ran the released version against real Postgres, and found
 | Five quick clicks on the demo *(not in the review)* | Would start several runs | One run | `demo.spec` |
 | “You don't need to do a thing before Monday” *(not in the review)* | Read as “not booked” | Unclear | `claim` |
 
+**And from two reviewers of the new version, before anybody used it:**
+
+| What they found | Now |
+|---|---|
+| A new rule let a separate sentence say anything that wasn't on a list. “You're booked. **Please call us to finalise.**” passed | The rule is gone. It had read six more answers of 150 |
+| Any “sorry” made the last day mentioned count. “Sorry for the wait, you're booked for Monday. Have a great Sunday” **failed** a good agent | A correction has to stand between the two days |
+| A child that says goodbye when it's stopped replaced the agent's answer | The answer is read first |
+| `rejudge` called a wrong day right, because the words aren't saved | Set aside, like others that rest on words |
+| Large tests could fill the disk, stalled uploads the memory, and guessed addresses the database's connections | A limit on each |
+
 **Why the tests missed them.** The test for the timeout checked the message, and never the clock. The exhaustive test played one step at a time, so no answer could overtake another. And the limits were tested in one copy of the module, where the built app has two.
 
 ## A mistake of our own, caught by looking

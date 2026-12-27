@@ -8,6 +8,7 @@ import { redact } from './redact'
 import { timing } from './scenarios'
 import { SECRET_HEADER } from './secret'
 import { storable } from './text'
+import { isRealTest } from './limit'
 import { log } from './log'
 import * as metrics from './metrics'
 import type { AttemptRow, BookingRow, Connection, Connections, Contract, Delivery, Intent, Origin, Platform, Reply, Said, SaidSource, Scenario, Setup, Sharing, Tool } from './types'
@@ -73,6 +74,7 @@ export async function createSession(setup: Setup, intent: Intent, origin: Origin
     },
     select: { token: true, slug: true },
   })
+  isRealTest(created.token)
   return { ...created, key }
 }
 
@@ -93,7 +95,11 @@ function stillOpen(session: Session | null): Session {
   if (!session || expired(session.createdAt)) throw new SessionError('not_found', NO_TEST)
   return session
 }
-const openByToken = async (token: string) => stillOpen(await callDb().session.findUnique({ where: { token } }))
+async function openByToken(token: string): Promise<Session> {
+  const session = stillOpen(await callDb().session.findUnique({ where: { token } }))
+  isRealTest(token)
+  return session
+}
 const openByOwner = async (key: unknown) => stillOpen(await db().session.findFirst({ where: owned(key) }))
 
 /** What the caller of our URL should experience once the backend's work is done. */

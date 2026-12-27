@@ -62,6 +62,27 @@ describe('the built app loads this file more than once', { concurrent: false }, 
   })
 })
 
+describe('what somebody could use up', { concurrent: false }, () => {
+  test('guessing addresses of tests stops at a limit, and real tests from the same place go on', async () => {
+    const { isRealTest, looksLikeToken, mayAsk } = await withHeader('x-real-ip')
+    const headers = from({ 'x-real-ip': '203.0.113.60' })
+    const guess = (i: number) => `guess-${String(i).padStart(4, '0')}-${'x'.repeat(20)}`
+    isRealTest('a-real-test-address-of-32-letters')
+    expect(Array.from({ length: 100 }, (_, i) => mayAsk(guess(i), headers)).filter(Boolean)).toHaveLength(60)
+    expect(mayAsk('a-real-test-address-of-32-letters', headers)).toBe(true)
+    expect(looksLikeToken('../../etc')).toBe(false)
+  })
+  test('a whole IPv6 range has a daily limit, and nothing starts while the disk is nearly full', async () => {
+    const { mayStart, storage } = await withHeader('x-real-ip')
+    const started = Array.from({ length: 500 }, (_, i) => mayStart(from({ 'x-real-ip': `2001:db8:77:${(i % 250).toString(16)}::1` }))).filter(Boolean).length
+    expect(started).toBe(400)
+    storage.isFull = true
+    expect(mayStart(from({ 'x-real-ip': '203.0.113.62' }))).toBe(false)
+    storage.isFull = false
+    expect(mayStart(from({ 'x-real-ip': '203.0.113.62' }))).toBe(true)
+  })
+})
+
 test('one test can’t hold more than six calls open at once', () => {
   const leave = enter('t', 5)!
   expect(enter('t', 2)).toBeNull()

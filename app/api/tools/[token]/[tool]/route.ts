@@ -1,5 +1,5 @@
 import { NO_ANSWER, readRequest, writeResponse } from '@/lib/adapters'
-import { CALLS_AT_ONCE, enter, mayCall } from '@/lib/limit'
+import { CALLS_AT_ONCE, enter, looksLikeToken, mayAsk, mayCall } from '@/lib/limit'
 import { readText } from '@/lib/body'
 import { log } from '@/lib/log'
 import { count } from '@/lib/metrics'
@@ -26,10 +26,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   const receivedAt = new Date()
   const { token, tool } = await params
   if (!TOOLS.includes(tool as Tool)) return refuse(404, `Unknown action. Use one of: ${TOOLS.join(', ')}.`)
-  if (!mayCall(token)) return tooBusy('Too many requests. Wait a few seconds.')
+  if (!looksLikeToken(token)) return refuse(404, 'This test link doesn’t exist or has expired.')
+  if (!mayAsk(token, request.headers) || !mayCall(token)) return tooBusy('Too many requests. Wait a few seconds.')
 
   const read = await readText(request, MAX_BODY_BYTES)
-  if ('problem' in read) return read.problem === 'too_large' ? refuse(413, 'That request is too large.') : refuse(408, 'The request took too long to arrive.')
+  if ('problem' in read) return read.problem === 'busy' ? tooBusy('LostAck is busy. Wait a few seconds.') : read.problem === 'too_large' ? refuse(413, 'That request is too large.') : refuse(408, 'The request took too long to arrive.')
   let body: unknown
   try {
     body = JSON.parse(read.text)

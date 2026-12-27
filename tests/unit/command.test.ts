@@ -73,6 +73,12 @@ describe('a program that ends', () => {
     expect(ms).toBeLessThan(5_000) // the child would have kept it open for 30 s
     expect((await pids()).filter(isRunning)).toEqual([])
   })
+  test('and whose child says goodbye when it is stopped: the answer is still the answer', async () => {
+    expect(await run(`sh -c 'trap "echo shutting down; exit" TERM; sleep 5 & wait' & sleep 0.3; echo '{"words":"ok"}'`, 5_000)).toMatchObject({ value: { words: 'ok' } })
+  })
+  test('just in time: waiting for its last output doesn’t make it late', async () => {
+    expect(await run(`sleep 5 & sleep 0.5; echo '{"words":"ok"}'`, 650)).toMatchObject({ value: { words: 'ok' } })
+  })
   test('without ever reading its input, however long that is', async () => {
     expect(await run(`echo '{"words":"x"}'`, 5_000, { caller: 'x'.repeat(3_000_000) })).toMatchObject({ value: { words: 'x' } })
   })

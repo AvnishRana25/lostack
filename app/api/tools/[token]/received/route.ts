@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { badRequest, route, tooMany } from '@/lib/api'
 import { readJson } from '@/lib/body'
-import { mayCall } from '@/lib/limit'
+import { looksLikeToken, mayAsk, mayCall } from '@/lib/limit'
 import { confirmByClient } from '@/lib/store'
 
 const Body = z.object({ requests: z.array(z.uuid()).min(1).max(20) })
@@ -12,9 +12,9 @@ const Body = z.object({ requests: z.array(z.uuid()).min(1).max(20) })
  */
 export const POST = route('receipts', async (request: Request, { params }: { params: Promise<{ token: string }> }) => {
   const { token } = await params
-  if (!mayCall(token)) return tooMany('Too many requests. Wait a few seconds.')
+  if ((looksLikeToken(token) && !mayAsk(token, request.headers)) || !mayCall(token)) return tooMany('Too many requests. Wait a few seconds.')
   const parsed = Body.safeParse(await readJson(request))
   if (!parsed.success) return badRequest('Send requests, a list of the IDs from the X-LostAck-Request headers.')
-  await confirmByClient(token, parsed.data.requests)
+  if (looksLikeToken(token)) await confirmByClient(token, parsed.data.requests)
   return new Response(null, { status: 204 })
 })

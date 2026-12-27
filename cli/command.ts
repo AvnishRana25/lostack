@@ -94,8 +94,10 @@ export async function runCommand(command: string, test: object, deadlineMs: numb
 
   const group = child.pid
   if (group) groups.add(group)
+  let last = ''
   try {
     await ended(child, deadlineMs, interrupted)
+    last = output.lastLine() // before stopping its children, which may say goodbye
   } finally {
     // Whatever is still running in the group goes, however the program itself ended.
     if (group) await stop(group)
@@ -103,7 +105,7 @@ export async function runCommand(command: string, test: object, deadlineMs: numb
     child.stdin.destroy()
   }
   try {
-    return Printed.parse(JSON.parse(output.lastLine()))
+    return Printed.parse(JSON.parse(last))
   } catch {
     throw new ProgramError('output', 'The last line the agent’s program printed isn’t JSON like {"words": "You’re booked."}.')
   }
@@ -125,6 +127,7 @@ function ended(child: ChildProcess, deadlineMs: number, interrupted?: AbortSigna
     interrupted?.addEventListener('abort', onInterrupt, { once: true })
     child.once('error', (error) => settle(new ProgramError('spawn', `The agent’s program couldn’t be started: ${error.message}`)))
     child.once('exit', (code, name) => {
+      clearTimeout(deadline) // it ended in time. What follows only waits for its output
       if (name) return settle(new ProgramError('signal', `The agent’s program was ended by ${name}, and not by LostAck.`))
       if (code === NOT_FOUND) return settle(new ProgramError('exit', 'The agent’s program, or something it runs, wasn’t found (exit code 127). Check the “run” line, and the folder you started this from.'))
       if (code) return settle(new ProgramError('exit', `The agent’s program failed with exit code ${code}.`))

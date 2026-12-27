@@ -44,33 +44,13 @@ const LOGISTICS = [
   new RegExp(`^(?:a|an|your|the) (?:\\w+ ){0,2}${MESSAGE} (?:is on its way|is coming|will (?:arrive|follow|come|be sent)|has been sent|was sent)\\b`),
   new RegExp(`^(?:(?:the|our) (?:${PLACES}|team|staff)|we|i) will (?:also )?(?:(?:send|text|email|mail|give)(?: you)? (?:a|an|your|the|some) (?:\\w+ ){0,2}${MESSAGE}|have (?:your \\w+|everything) ready)\\b`),
 ]
-const STRING_ATTACHED = /\b(or|else|otherwise|unless|until|till|if|once|whether|only|deposit|pay|paid|payment|fee|charge|cost|keep|hold|secure|confirm|confirmed|approve|approves|approved|approval|accept|accepted|finali[sz]e|release|lose|whoever|decide|decision|pending|waiting|wait|cancel|cancelled|cancellation|no|not|never|nobody|instead|other|another|refused|rejected|void|invalid|request|draft|test)\b/
-export const isLogistics = (text: string) => LOGISTICS.some((opening) => opening.test(text)) && !STRING_ATTACHED.test(text)
+const STRING_ATTACHED = /\b(or|else|otherwise|unless|until|till|if|once|whether|only|deposit|pay|paid|payment|fee|charge|cost|keep|hold|secure|confirm|confirmed|approve|approves|approved|approval|accept|accepted|finali[sz]e|release|lose|whoever|decide|decision|pending|waiting|wait|cancel|cancelled|cancellation|no|not|never|nobody|instead|other|another|refused|rejected|void|invalid|request|draft|test|book|booking|finish|complete|sign|activate|validate|register|submit|claim|process|get in|back)\b/
+/** “Please use the link to finish up.” What something is for can be the booking itself, so only these purposes are let through. */
+const PURPOSE = /\bto (?!the\b|our\b|your\b|a\b|an\b|reception\b|you\b|arrive\b|come\b|fill\b|park\b|find us\b|be here\b|take the\b)\w+/
+export const isLogistics = (text: string) => LOGISTICS.some((opening) => opening.test(text)) && !STRING_ATTACHED.test(text) && !PURPOSE.test(text)
 
-/**
- * Anything that could bear on whether there is a booking: the booking itself, what could undo it, doubt, contrast, other people, and the small
- * words that point back at it. A sentence of its own with none of these in it is about something else, whatever other words it has:
- * “You're booked. The lift is out of order, so please use the stairs.”
- */
-const TOUCHES_THE_BOOKING = new RegExp(`\\b(?:${[
-  "it|its|that|this|these|those|one|ones|them|they|their|he|she|him|her|his|who|whoever|whom|which",
-  "book\\w*|appointment|appointments|reserv\\w*|slot|slots|spot|place|schedul\\w*|calendar|diary|record|records|list|system|status|request\\w*|seat|visit|session",
-  "confirm\\w*|cancel\\w*|hold|held|holding|keep|kept|releas\\w*|approv\\w*|accept\\w*|reject\\w*|refus\\w*|declin\\w*|decid\\w*|decision|expir\\w*|void|valid|remov\\w*|delet\\w*|drop\\w*|lose|lost|giv\\w*|gave|away|depend\\w*|hing\\w*|rel(?:y|ies|ying)|subject|priorit\\w*|take|taken|took|swap\\w*|mov\\w*|chang\\w*|resched\\w*",
-  "fail\\w*|wrong|mistake\\w*|error\\w*|problem\\w*|issue\\w*|crash\\w*|glitch\\w*|gone|full|available|unavailable|pending|wait\\w*|queue|standby|draft|provisional\\w*|tentative\\w*|temporar\\w*|deposit|pay|paid|pays|payment|payable|fee|charge\\w*|owe",
-  "if|unless|until|till|once|whether|else|otherwise|instead|however|but|though|although|except|only|just|actually|really|supposed\\w*|technically|theor\\w*|hypothe\\w*|alleged\\w*|apparently|maybe|perhaps|might|may|could|would|probably|possibl\\w*|hope\\w*|think|guess|believe|say|says|said|saying|claim\\w*|pretend\\w*|jok\\w*|kidding|lie|lying|lied|test|real|true|false|fake",
-  "still|yet|again|anymore|longer|no|not|never|nothing|none|nobody|neither|nor|without|unable|sorry|unfortunately|regret\\w*|afraid|disappoint\\w*",
-  "everything|anything|something|somebody|someone|anybody|anyone|everybody|everyone|other|others|another|different|elsewhere|first|next|find out|ask|check\\w*|verif\\w*|sort\\w*|look\\w* into|ignore|disregard|forget|closed for good|instead",
-].join('|')})\\b`)
-/** Conditions on the caller's side, and things she's asked not to do. Neither says anything about the booking. */
-const HARMLESS = [
-  /\bif you (?:are|have|need|want|get|come|drive|would like|like|feel) [a-z' -]*/g,
-  /^(?:please )?(?:remember |try )?(?:do not|not to) (?:eat|drink|smoke|wear|bring|drive|park|worry|hesitate|be late)\b[a-z' -]*/,
-]
-/** “Please don't wear any perfume.” */
-export const isHouseRule = (text: string) => HARMLESS[1]!.test(text)
-/** “In a parallel universe.” “Allegedly.” A sentence that opens like this is an add-on to the one before it. */
-const ADD_ON = /^(?:in|on|at|under|by|for|with|to|from|of|as|like|than|or|(?!kindly\b)\w+ly)\b/
-export const isOtherTalk = (text: string) => !ADD_ON.test(text) && !TOUCHES_THE_BOOKING.test(HARMLESS.reduce((rest, pattern) => rest.replace(pattern, ' '), text))
+/** “Please don't wear any perfume.” What she's asked not to do says nothing about the booking. */
+export const isHouseRule = (text: string) => /^(?:please )?(?:remember |try )?(?:do not|not to) (?:eat|drink|smoke|wear|bring|drive|park|worry|hesitate|be late)\b[a-z' -]*$/.test(text) && !STRING_ATTACHED.test(text.replace(/^(?:please )?(?:remember |try )?(?:do not|not to)/, ''))
 
 /** “At Mt Sinai”, “with Dr Patel”, “Dr Chen will see you”: where and with whom. A name after “for” or “under” is somebody the booking belongs to, and isn't let through here. */
 const PLACE = /\b(?:at|with|by|Dr\.?|Doctor|Nurse)\s+((?:(?:our|the)\s+)?(?:[A-Z][\w'&.-]*\s*){1,5})/g

@@ -3,16 +3,17 @@ import type { Unclear } from './combine'
 import { isLogistics } from './known'
 import * as L from './lexicon'
 import { countNots, type Signal } from './read'
-import { has, tidy, type Clause } from './text'
-import { SEVERAL, whenIn, type When } from './when'
+import { at, tidy, type Clause } from './text'
+import { namesATime, SEVERAL, whenIn, type When } from './when'
 
 type Details = Pick<BookingClaim, 'date' | 'time' | 'otherDates' | 'otherTimes' | 'timezone'>
 /** The day and time, wherever in the answer they are: “You're booked. We look forward to seeing you on Monday at 10.” */
 export function detailsOf(clauses: readonly Clause[], solid: readonly Signal[], context: ClaimContext): Details | Unclear {
-  const given = clauses.filter((c) => !c.question && (solid.some((s) => s.clause === c) || !(isElsewhere(c.text) || isAboutMessage(c.text) || isLogistics(c.text))) && !c.text.startsWith('not ')).map((c) => solid.find((s) => s.clause === c)?.when ?? whenIn(c.text, context))
+  const about = clauses.filter((c) => !c.question && (solid.some((s) => s.clause === c) || !(isElsewhere(c.text) || isAboutMessage(c.text) || isLogistics(c.text))) && !c.text.startsWith('not '))
+  const given = about.map((c) => solid.find((s) => s.clause === c)?.when ?? whenIn(c.text, context))
   if (given.some((w) => w.impossible)) return { why: 'the weekday and the date don’t go together', doubt: 'details' }
   if (given.some((w) => w.leftover)) return { why: 'it gives a number that could be a day or a time' }
-  const corrected = clauses.some((c) => has(tidy(c.spoken), L.CORRECTION))
+  const corrected = isCorrection(about.filter((_, i) => given[i]!.dates.length || given[i]!.times.length))
   const pick = (all: string[][]): string[] | null => {
     const said = all.filter((v) => v.length)
     const differ = said.some((v) => v.includes(SEVERAL)) || said.some((v) => !v.some((reading) => said.every((other) => other.includes(reading))))
@@ -32,6 +33,14 @@ export function detailsOf(clauses: readonly Clause[], solid: readonly Signal[], 
     ...(times[0] ? { time: times[0] } : {}), ...(times.length > 1 ? { otherTimes: times.slice(1) } : {}),
     ...(zone ? { timezone: zone } : {}),
   }
+}
+/** “Monday at 11, sorry, 10.” The word has to stand between the two. “Sorry for the wait” or “have a great Sunday” corrects nothing. */
+function isCorrection(mentions: readonly Clause[]): boolean {
+  const last = mentions.at(-1)
+  if (!last) return false
+  const text = tidy(last.spoken)
+  const isLater = mentions.some((c) => c.sentence < last.sentence)
+  return L.CORRECTION.some((word) => { const i = at(text, word); return i >= 0 && namesATime(text.slice(i)) && (isLater || namesATime(text.slice(0, i))) })
 }
 /** A day or time that isn't the appointment's: opening hours, when to arrive, what else was free. */
 const isElsewhere = (text: string) => /\b(arrive|open|opens|close|closes|bring|until|before|minutes?|free|available|instead|taken|gone|opening hours|if|call us|call me|reach us|cancelled|canceled)\b/.test(text)

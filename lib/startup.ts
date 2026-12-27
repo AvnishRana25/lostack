@@ -1,4 +1,5 @@
-import { countServers, warmUp } from './db'
+import { countServers, databaseSize, warmUp } from './db'
+import { storage } from './limit'
 import { log } from './log'
 import { takeMetrics } from './metrics'
 import { COMMIT } from './revision'
@@ -8,6 +9,8 @@ import { version } from '../package.json'
 
 const HOUR_MS = 3_600_000
 const METRICS_MS = 5 * 60_000
+/** The smallest disk a host gives us is 500 MB. Above this no new test starts, so that the ones running can still be written down. */
+const FULL_MB = 400
 type Settings = Partial<Record<'DATABASE_URL' | 'APP_URL' | 'LOSTACK_NO_LIMITS', string>>
 
 /** APP_URL goes into the setup text people paste into their agents. A wrong one fails later, and quietly. */
@@ -33,9 +36,21 @@ export function startUp() {
   const tidyUp = () => void tidy().then(({ count }) => log.info('tidy.done', { deleted: count }), (error: unknown) => log.error('tidy.failed', error))
   tidyUp()
   setInterval(tidyUp, HOUR_MS).unref()
-  const lookAround = () => void countServers().then((servers) => { if (servers > 1) log.warn('servers.several', { servers }) }, () => undefined) // an unreachable database is reported above
-  setInterval(lookAround, HOUR_MS).unref()
+  void lookAround()
+  setInterval(() => void lookAround(), METRICS_MS).unref()
   setInterval(report, METRICS_MS).unref()
+}
+
+/** What the limits take for granted: one server, and room on the disk. */
+export async function lookAround(): Promise<void> {
+  try {
+    const [servers, mb] = await Promise.all([countServers(), databaseSize()])
+    if (servers > 1) log.warn('servers.several', { servers })
+    if (mb >= FULL_MB !== storage.isFull) log.warn(mb >= FULL_MB ? 'storage.full' : 'storage.free_again', { mb })
+    storage.isFull = mb >= FULL_MB
+  } catch (error) {
+    log.error('look_around.failed', error)
+  }
 }
 
 /** Nothing is written while nothing happens. */

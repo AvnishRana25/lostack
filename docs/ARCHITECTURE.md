@@ -143,7 +143,7 @@ On the site, a person says what the agent told the caller. The command has only 
 
 - **A yes counts only if every word of the answer is accounted for:** a known word, a day, a time or a name (`known.ts`). “Monday at 10 is booked, just by a different patient” isn't a yes, although no rule says so. A person then has to read it, and the result is “can't say”.
 - **Details needn't be repeated, but wrong ones count.** “You're booked for Tuesday” fails if the booking is for Monday. “Next Monday” can be two days, so both are allowed.
-- **A separate sentence may have unknown words,** if nothing in it could touch the booking. “You're booked. The lift is out of order.”
+- **Office talk around a yes may have unknown words:** where the place is, what to bring, what will be sent. Not if it has a string attached, or says what it's for: “Please use the link to finish up.”
 - **What comes after a yes can take it back.** “You're booked. You will be booked in shortly.”
 
 **When somebody has recorded the answer as well** (`lib/claim/reconcile.ts`). It makes no difference whether a person, the agent's program or a sample agent did:
@@ -159,7 +159,7 @@ On the site, a person says what the agent told the caller. The command has only 
 
 What a platform's log confirms is about whether answers arrived. It never says what the agent told the caller.
 
-On 150 answers nobody had tuned it for, it read 78 exactly right, never read a “booked” that wasn't there (0 of 81), was wrong with confidence twice, and left 70 of 108 clear ones to a person. [The sets, every score, and what they don't show](../tests/fixtures/claims/README.md). All of them are synthetic, and no person has checked the labels.
+On 150 answers nobody had tuned it for, it reads 74 exactly right, says nothing wrong with confidence, and leaves 76 of 108 clear ones to a person. [The sets, every score, and what they don't show](../tests/fixtures/claims/README.md). All of them are synthetic, and no person has checked the labels.
 
 **Blame is graded.** We see requests arrive, not who decided to send them. So each cause is marked *seen* (in the records), *likely* or *possible*, and several can share one failure.
 
@@ -220,7 +220,7 @@ None of these is close.
 | `tests/db/backend.test.ts` | Each protected backend beside an unprotected one that has to duplicate |
 | `tests/unit/resume.test.ts` | Every way an old success could pass for a new one |
 | `pnpm evidence:claims` | How well an agent's words are read, on 877 labelled sentences |
-| `pnpm evidence:break` | 54 faults put into copies of the code. Each has to be caught by the test named for it, and running out of time never counts. On a busy computer, run it in parts: `pnpm evidence:break tests/unit` |
+| `pnpm evidence:break` | 72 faults put into copies of the code. Each has to be caught by the test named for it, and running out of time never counts. On a busy computer, run it in parts: `pnpm evidence:break tests/unit` |
 | `pnpm evidence:concurrency` | 1 to 30 at once: rows counted with its own SQL, and compared with every verdict |
 | `pnpm evidence:stress` | Sample agents against predictions written beforehand, half of them through a proxy that hides hang-ups |
 
@@ -238,6 +238,6 @@ On a MacBook with 8 GB of memory, 25 December 2026, unless it says otherwise.
 ## Known limits
 - **Declared backends.** If a tester picks the wrong one, the result is wrong for them.
 - **“Sent” isn't “received”.** Unless the agent's program or platform confirms it, the report says that nothing does.
-- **What the agent said** comes from a person or the program that ran it. There is no AI judge, on purpose. The rules that read its words were written for English, and leave most clear answers to a person: 70 of 108 in the last set.
+- **What the agent said** comes from a person or the program that ran it. There is no AI judge, on purpose. The rules that read its words were written for English, and leave most clear answers to a person: 76 of 108 in the last set.
 - **Only bookings.** Refunds and payments have the same problem, and aren't covered.
 - **Retell voice calls, and Vapi, haven't been tried live.**
