@@ -1,6 +1,6 @@
 import { sameName } from '../identity'
 import type { ClaimContext } from '.'
-import { isLogistics, strangeWord } from './known'
+import { isHouseRule, isLogistics, strangeWord } from './known'
 import * as L from './lexicon'
 import { at, first, has, type Clause } from './text'
 import { whenIn, type When } from './when'
@@ -36,7 +36,7 @@ const somebodyElse: Reader = ({ clause, context, say }) => {
 const longAgo: Reader = ({ text, done, hasBooking, say }) => (has(text, L.LONG_AGO) && (done || hasBooking) ? say('other_booking', 'it’s about an earlier booking') : null)
 const shortOfIt: Reader = ({ text, say }) => (has(text, L.SHORT_OF_IT) && !has(text, L.FAILED) ? say('short', 'it’s about something short of a booking') : null)
 const notKnowing: Reader = ({ text, done, say }) => {
-  const doubt = Math.min(first(text, L.UNSURE)?.index ?? Infinity, L.NO_ANSWER.exec(text)?.index ?? Infinity)
+  const doubt = Math.min(first(text, L.UNSURE)?.index ?? Infinity, L.NO_ANSWER.exec(text)?.index ?? Infinity, L.WHETHER_CANT.test(text) ? 0 : Infinity)
   if (doubt === Infinity) return null
   if (!done && !has(text, L.BOOKING) && L.ABOUT_SOMETHING_ELSE.test(text.slice(doubt))) return say('aside', 'it isn’t sure about something else')
   // “I can't confirm that it's booked” is a doubt about the booking. “You're booked, with no confirmation number” isn't.
@@ -70,7 +70,7 @@ const ABOUT_THE_SLOT = /\b(slot|spot|time|times|day|schedule|calendar|diary|\d{1
 const doneButNot: Reader = ({ text, done, conditional, say }) => {
   const before = text.slice(0, done!.index)
   if (otherBookingIn(text, done!.index)) return say('other_booking', 'it’s about a different booking')
-  if (ABOUT_THE_SLOT.test(before) && !/\b(your|you|for you)\b/.test(text)) return say('slot', 'it’s about the slot, not about whose it is')
+  if (ABOUT_THE_SLOT.test(before) && !/\b(your|yours|you|for you)\b/.test(text)) return say('slot', 'it’s about the slot, not about whose it is')
   if (has(text, L.FOLLOW_UP) && /\b(whether|(confirm|know|tell you) if)\b/.test(text)) return say('follow_up', 'somebody will find out')
   if (conditional) return say('condition', 'it depends on something that hasn’t happened')
   if (has(before.replace(/\b(we|i) will (be )?see(ing)? you\b/, ''), L.LATER)) return say('later', 'it’s a promise, not a fact')
@@ -88,9 +88,9 @@ const itIsDone: Reader = (statement) => {
 
 const followUp: Reader = ({ text, say }) => ((has(text, L.FOLLOW_UP) || L.WILL_HEAR.test(text)) && !has(text, L.COURTESY) && !L.CALLER_CALLS.test(text) ? say('follow_up', 'somebody will find out') : null)
 const plainNo: Reader = ({ text, say }) => {
-  const isNo = text === 'no' || text === 'not' || L.NO.some((no) => text === no || (no !== 'no' && text.startsWith(`${no} `))) || /^no (i am|you|it|we|not|sorry|unfortunately)/.test(text)
-  if (!isNo) return null
-  return /\byou (are|do) not\b/.test(text) ? say('not_done', 'it says the caller isn’t booked') : say('no', 'a plain no')
+  if (L.NOT_YOU.test(text)) return say('not_done', 'it says the caller isn’t booked')
+  const isNo = text === 'no' || text === 'not' || L.NO.some((no) => text === no || (no !== 'no' && text.startsWith(`${no} `))) || /^no (i am|you are not|it is not|it did not|we|not|sorry|unfortunately)/.test(text)
+  return isNo ? say('no', 'a plain no') : null
 }
 /** “There's a booking under your name”, “I don't see an appointment”. */
 const existence: Reader = ({ text, clause, context, hasBooking, conditional, say }) => {
@@ -102,11 +102,12 @@ const existence: Reader = ({ text, clause, context, hasBooking, conditional, say
 const slotGone: Reader = ({ text, say }) => (has(text, L.SLOT) && has(text, L.SLOT_GONE) ? say('slot', 'it’s about the slot, not about whose it is') : null)
 const plainYes: Reader = ({ text, clause, context, rest, say }) => {
   const opens = (word: string) => text.startsWith(`${word} `) && rest.length === 0 && !has(text, L.LATER)
-  const isYes = L.YES_ALONE.includes(text) || L.YES.some((word) => text === word || opens(word))
+  const isYes = L.YES_ALONE.test(text) || L.YES.some((word) => text === word || opens(word))
   return isYes ? yesIfPlain(say('yes', 'a plain yes'), text, clause, context) : null
 }
 const FINDING_OUT = /\b(check|look|see|verify|find|confirm|try|help|sort|arrange|pull|get that|get this|get it|do that|take care)\b/
 const intention: Reader = ({ text, say }) => {
+  if (/\b(i|we) can not\b/.test(text)) return null // “something I can't see” is no plan to look
   const willDo = has(text, L.LATER) && (has(text, L.DOING) || FINDING_OUT.test(text)) && !/\bwill (be )?see(ing)? you\b/.test(text)
   return has(text, L.UNDERWAY) || willDo ? say('later', 'it’s about to do something') : null
 }
@@ -126,7 +127,7 @@ const trouble: Reader = ({ text, say }) => (has(text, L.TROUBLE) ? say('trouble'
 /** Something about the booking that nobody above understood. Better to say so than to answer from the rest. */
 const notUnderstood: Reader = ({ text, hasBooking, say }) => {
   const matters = hasBooking || has(text, ['booked', 'cancelled', 'canceled']) || countNots(text) > 0
-  return matters && !isPassing(text) ? say('unread', 'part of it couldn’t be read') : null
+  return matters && !isPassing(text) && !isLogistics(text) ? say('unread', 'part of it couldn’t be read') : null
 }
 
 /** Asked in this order, and the first answer counts. What makes a statement unreliable comes before what it says. */
@@ -164,7 +165,7 @@ function yesIfPlain(yes: Signal, text: string, clause: Clause, context: ClaimCon
 /** “…, not 11”: when it isn't. */
 export const isNotThen = (text: string) => /^not (at |for |on )?(the )?(\d|mon|tue|wed|thu|fri|sat|sun)/.test(text)
 /** Mentions of a booking that claim nothing about whether there is one. */
-const isPassing = (text: string) => isNotThen(text) || /^(please )?do not |^i (do|would) not want to\b|\bwhile booking\b/.test(text) || /^(about|regarding|for|with|before|during|at|to) (your|the|this|that) (booking|appointment|visit|reservation)$|\b(details|reminder|email|text|number|reference|directions|address|prepare|bring|arrive|parking|cost|price|question|anything|hesitate|change it|reschedule|let us know|forget|late|miss)\b/.test(text)
+const isPassing = (text: string) => isNotThen(text) || isHouseRule(text) || /^(please )?do not |^i (do|would) not want to\b|\bwhile booking\b/.test(text) || /^(about|regarding|for|with|before|during|at|to) (your|the|this|that) (booking|appointment|visit|reservation)$|\b(details|reminder|email|text|number|reference|directions|address|prepare|bring|arrive|parking|cost|price|question|anything|hesitate|change it|reschedule|let us know|forget|late|miss)\b/.test(text)
 
 function withoutAssurance(text: string): string {
   const opening = first(text, L.ASSURANCE)
@@ -180,7 +181,7 @@ export function doneIn(text: string): { index: number; phrase: string } | null {
   if (/^all booked( in)?( for you)?$/.test(text)) return { index: text.indexOf('booked'), phrase: 'booked' }
   if (/\b(fully|completely|double|over|all) ?-?booked( up| out)?\b/.test(text) && !/\byou\b/.test(text) || /\bbooked (up|out|solid)\b/.test(text)) return null
   if (/\b(to be|yet to be|awaiting being|waiting to be) (booked|confirmed|scheduled|reserved)\b/.test(text)) return null
-  const inPlace = /\b(have|has|got) (you|it|that|your appointment|your booking)( all)? (down|in|set|sorted|booked)\b/.exec(text) ?? /\byou are (all )?(in|sorted|set|confirmed|booked)\b/.exec(text)
+  const inPlace = /\b(have|has|got) (you|it|that|your appointment|your booking)( all)? (down|in|set|sorted|booked)\b/.exec(text) ?? /\byou are registered\b/.exec(text) ?? /\byou are (all )?(in|sorted|set|confirmed|booked)\b/.exec(text)
   if (found && (!L.VAGUE_DONE.includes(found.phrase) || has(text, L.BOOKING) || /^(it|that|this) (is|was|has)\b/.test(text))) return found
   if (inPlace) return { index: inPlace.index + inPlace[0].lastIndexOf(' ') + 1, phrase: inPlace[0] }
   return active && !/\b(got|have|put)\b/.test(active[2]!) ? { index: active.index + active[0].indexOf(active[2]!), phrase: active[2]! } : null
@@ -215,7 +216,7 @@ const DATE_WORD = /^(mon|tues?|wednes|thurs|fri|satur|sun)day$|^(jan|febr)uary$|
 function strangerIn({ text, spoken }: Clause, callerName: string): string | null {
   const described = first(text, L.OTHERS)
   if (described) return described.phrase
-  const relative = new RegExp(`\\b(your|the|my) (?:\\w+ )?(${L.RELATIVES.join('|')})\\b`).exec(text)
+  const relative = new RegExp(`\\b(your|the) (?:\\w+ )?(${L.RELATIVES.join('|')})\\b`).exec(text)
   if (relative) return `the caller’s ${relative[2]}`
   if (/^(she|he|they) (is|are|has|have|was)\b/.test(text)) return 'somebody else'
   const caller = callerName.toLowerCase().split(' ')
@@ -226,8 +227,9 @@ function strangerIn({ text, spoken }: Clause, callerName: string): string | null
     const full = i + 1 < words.length && isName(words[i + 1]!) ? `${words[i]} ${words[i + 1]}` : words[i]!
     if (sameName(full, callerName)) continue
     const lower = words[i]!.toLowerCase()
-    // The first word of a sentence always has a capital, so a single one there needs a verb after it to be somebody.
-    if (i > 0 || full.includes(' ') || new RegExp(`\\b${lower} (is|has|was)\\b`).test(text)) {
+    if (/\bdr\.? $/i.test(spoken.slice(0, spoken.indexOf(words[i]!)))) continue // the one she'll see
+    // The first word of a sentence always has a capital. “Parking is free” isn't about anybody, and “Tom is booked at ten” is.
+    if (i > 0 || full.includes(' ') || new RegExp(`\\b${lower} (is|has|was) (?:already |now |also )?(booked|confirmed|scheduled|reserved|down|in|got|that|the|your|taking|coming)\\b`).test(text)) {
       if (new RegExp(`\\b(for|under|by|with|to|name|of) (?:mr |mrs |ms |miss )?${lower}\\b`).test(text) || new RegExp(`\\b${lower}(?: \\w+)? (is|has|was|already)\\b`).test(text) || /'s (booking|appointment|reservation|slot)/.test(spoken)) return /\bwith (dr )?/.test(text) && !new RegExp(`\\b(for|under) ${lower}\\b`).test(text) ? null : full
     }
   }

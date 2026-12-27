@@ -18,12 +18,13 @@ export type Clause = {
 }
 
 const APOSTROPHE_LESS: Record<string, string> = {
-  youre: 'you are', dont: 'do not', cant: 'can not', wont: 'will not', wasnt: 'was not', isnt: 'is not', arent: 'are not', didnt: 'did not', doesnt: 'does not', couldnt: 'could not', havent: 'have not', hasnt: 'has not', im: 'i am', ive: 'i have', weve: 'we have', thats: 'that is', theres: 'there is', cannot: 'can not',
+  youre: 'you are', dont: 'do not', cant: 'can not', wont: 'will not', wasnt: 'was not', isnt: 'is not', arent: 'are not', didnt: 'did not', doesnt: 'does not', couldnt: 'could not', wouldnt: 'would not', youve: 'you have', havent: 'have not', hasnt: 'has not', im: 'i am', ive: 'i have', weve: 'we have', thats: 'that is', theres: 'there is', cannot: 'can not',
 }
 
 const SHORT = 'mon|tues?|wed|thurs?|fri|sat|sun|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec|mr|mrs|ms|dr'
 /** Straight quotes, and no dots except the ones that end a sentence. “10 a.m. Monday” is one sentence. “At 10 a.m. See you!” is two. */
 const undot = (words: string) => words.normalize('NFKC').replace(/[‘’ʼ`]/g, "'")
+  .replace(/\bno, (?=thank you|thanks)/gi, '').replace(/(?<=\d:\d\d) hours\b/g, '') // “No, thank you for waiting!” isn't an answer. “10:00 hours” is a time
   .replace(/\b([AP]) M\b/g, '$1M').replace(/(?<=\d )([ap]) m\b/g, '$1m') // speech-to-text spells it out: “ten A M”
   .replace(/\b([ap])\.\s?m\.(?=\s+(?!(?:Eastern|Central|Mountain|Pacific|New York|London|(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day|January|February|March|April|May|June|July|August|September|October|November|December)\b)[A-Z][a-z']+\b|\s*$)/g, '$1m.').replace(/\b([ap])\.\s?m\b\.?/gi, (_, half: string, offset: number, all: string) => `${half}m${all.slice(offset).match(/^[ap]m\./i) ? '.' : ''}`)
   .replace(/(\d)\.(\d\d)\b(?!\.\d)/g, '$1:$2').replace(new RegExp(`\\b(${SHORT})\\.`, 'gi'), '$1')
@@ -34,6 +35,7 @@ export function tidy(words: string): string {
     .replace(/\bcan't\b/g, 'can not').replace(/\bwon't\b/g, 'will not').replace(/\bain't\b/g, 'is not').replace(/n't\b/g, ' not')
     .replace(/'re\b/g, ' are').replace(/'m\b/g, ' am').replace(/'ve\b/g, ' have').replace(/'ll\b/g, ' will').replace(/\blet's\b/g, 'let us')
     .replace(/\b(it|that|there|everything|he|she|what|who|here|appointment|booking|reservation|slot|name|all)'s\b/g, '$1 is').replace(/'d\b/g, ' would')
+    .replace(/\bin (the|our) book\b(?!s)/g, 'in $1 books').replace(/\brebooked\b/g, 'moved').replace(/\buh huh\b/g, 'yes')
     .replace(/\bgonna\b/g, 'going to').replace(/\bgotta\b/g, 'have to').replace(/\bwanna\b/g, 'want to')
     .replace(/\b[a-z]+\b/g, (word) => APOSTROPHE_LESS[word] ?? word)
 }
@@ -71,13 +73,17 @@ const joined = (text: string, callerName: string) => text
 /** Politeness with a verb in it: “no need to apologise”, “don't panic”. */
 const POLITE_VERBS = /\b(?:there is )?no need to \w+\b|\b(?:please )?do not (?:worry|apologi[sz]e|panic|stress|fret|hesitate|be sorry)\b/g
 
+/** Speech-to-text leaves out the full stops. In a long stretch without any pause, these begin a new statement. */
+const LONG_STRETCH = 14
+const withPauses = (text: string) => (/[,.;!?](?=\s)/.test(text) || text.split(' ').length < LONG_STRETCH ? text : text.replace(/ (?=(?:we will|please|thanks|thank you|see you) )/g, ' , '))
+
 const SMALL_TAG = /^(okay|ok|alright|all right)$/
 
 /** Sentences, then the statements inside them. A comma or a “but” starts a new one. */
 export function clausesOf(words: string, callerName: string): Clause[] {
   const spoken = undot(words).split(/(?<=[.!?;])\s+(?=\S)|\n+/)
   return spoken.flatMap((said, sentence) => {
-    let text = joined(tidy(said).trim(), callerName).replace(POLITE_VERBS, ' , ')
+    let text = withPauses(joined(tidy(said).trim(), callerName)).replace(POLITE_VERBS, ' , ')
     const asks = /\?\W*$/.test(text)
     for (const polite of POLITE) for (let i = at(text, polite); i >= 0; i = at(text, polite)) text = `${text.slice(0, i)} , ${text.slice(i + polite.length)}`
     const parts = text.replace(/[.!?;]+\s*$/, '').split(/,|\.\s|!|\s-\s|\b(?:but|however|although|though|because|so|and)\b/).map((p) => p.replace(/["“”()]/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean)

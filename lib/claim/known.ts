@@ -13,7 +13,7 @@ went gone came come through successful successfully made created saved recorded 
 all now just already also too indeed officially definitely certainly absolutely really actually completely totally fully both everything thing things so then well okay ok alright right yes yep yeah yup sure correct affirmative bet do does did
 name day date time times today tomorrow tonight morning afternoon evening noon midday midnight sharp o'clock am pm next coming upcoming original requested same new exact exactly
 see seen find found got get put show shows showing exists look looked looking check checked checking confirm know say let happy glad pleased great perfect wonderful lovely excellent news
-mr mrs ms miss sir madam ma'am maam dear love mate friend dr doctor dentist hygienist nurse practitioner therapist stylist specialist provider physician technician
+mr mrs ms miss sir madam ma'am maam dear love mate friend hon honey darling dr doctor dentist hygienist nurse practitioner therapist stylist specialist provider physician technician
 moved rescheduled changed switched pushed brought forward shifted instead
 office clinic team staff desk side end one single itself second third attempt
 `.trim().split(/\s+/))
@@ -25,7 +25,7 @@ will would can could please if you'd like need want anything else question quest
 change changes cancel reschedule contact call calling phone ring text email message reminder remind receive send sent shortly soon later day days week prior ahead
 thank thanks patience waiting wait hold holding sorry apologies apologize apologise confusion trouble delay about up
 mean meant correction misspoke mistake rather quick quickly double heard worry
-give least hours fill form forms beforehand out go way paid holiday holidays christmas welcoming excited nothing went wrong
+cheers kindly order give least hours fill form forms beforehand out go way paid holiday holidays christmas welcoming excited nothing went wrong
 have nice great good rest weekend evening forward seeing meet welcome bye goodbye take make sure when only any more some also
 number reference code details included during hours
 `.trim().split(/\s+/))
@@ -37,7 +37,7 @@ number reference code details included during hours
 const PLACES = '(?:clinic|office|building|entrance|car park|lobby|reception|front desk|practice|salon)'
 const MESSAGE = '(?:email|text|message|reminder|confirmation|receipt|letter|link|directions|details|forms|paperwork)'
 const LOGISTICS = [
-  /^(?:please )?(?:bring|wear|park|use|take|allow|enjoy|arrive|come|feel free|try to (?:arrive|come|be here))\b/,
+  /^(?:please )?(?:do )?(?:bring|wear|park|use|take|allow|enjoy|arrive|come|feel free|try to (?:arrive|come|be here))\b/,
   new RegExp(`^(?:(?:the|our) ${PLACES}|we|it) (?:is|are) (?:located |just |right )?(?:on|at|in|near|next to|across|behind|opposite)\\b.*(?:\\d|\\b(?:floor|street|road|avenue|corner|left|right|entrance|station|building|lobby)\\b)`),
   /^(?:(?:there is|we have) )?(?:free |plenty of |ample |some )?(?:street )?parking\b/,
   new RegExp(`^you (?:will|should|can expect to) (?:also |now )?(?:get|receive|see) (?:a|an|your|the) (?:\\w+ ){0,2}${MESSAGE}\\b`),
@@ -46,6 +46,31 @@ const LOGISTICS = [
 ]
 const STRING_ATTACHED = /\b(or|else|otherwise|unless|until|till|if|once|whether|only|deposit|pay|paid|payment|fee|charge|cost|keep|hold|secure|confirm|confirmed|approve|approves|approved|approval|accept|accepted|finali[sz]e|release|lose|whoever|decide|decision|pending|waiting|wait|cancel|cancelled|cancellation|no|not|never|nobody|instead|other|another|refused|rejected|void|invalid|request|draft|test)\b/
 export const isLogistics = (text: string) => LOGISTICS.some((opening) => opening.test(text)) && !STRING_ATTACHED.test(text)
+
+/**
+ * Anything that could bear on whether there is a booking: the booking itself, what could undo it, doubt, contrast, other people, and the small
+ * words that point back at it. A sentence of its own with none of these in it is about something else, whatever other words it has:
+ * “You're booked. The lift is out of order, so please use the stairs.”
+ */
+const TOUCHES_THE_BOOKING = new RegExp(`\\b(?:${[
+  "it|its|that|this|these|those|one|ones|them|they|their|he|she|him|her|his|who|whoever|whom|which",
+  "book\\w*|appointment|appointments|reserv\\w*|slot|slots|spot|place|schedul\\w*|calendar|diary|record|records|list|system|status|request\\w*|seat|visit|session",
+  "confirm\\w*|cancel\\w*|hold|held|holding|keep|kept|releas\\w*|approv\\w*|accept\\w*|reject\\w*|refus\\w*|declin\\w*|decid\\w*|decision|expir\\w*|void|valid|remov\\w*|delet\\w*|drop\\w*|lose|lost|giv\\w*|gave|away|depend\\w*|hing\\w*|rel(?:y|ies|ying)|subject|priorit\\w*|take|taken|took|swap\\w*|mov\\w*|chang\\w*|resched\\w*",
+  "fail\\w*|wrong|mistake\\w*|error\\w*|problem\\w*|issue\\w*|crash\\w*|glitch\\w*|gone|full|available|unavailable|pending|wait\\w*|queue|standby|draft|provisional\\w*|tentative\\w*|temporar\\w*|deposit|pay|paid|pays|payment|payable|fee|charge\\w*|owe",
+  "if|unless|until|till|once|whether|else|otherwise|instead|however|but|though|although|except|only|just|actually|really|supposed\\w*|technically|theor\\w*|hypothe\\w*|alleged\\w*|apparently|maybe|perhaps|might|may|could|would|probably|possibl\\w*|hope\\w*|think|guess|believe|say|says|said|saying|claim\\w*|pretend\\w*|jok\\w*|kidding|lie|lying|lied|test|real|true|false|fake",
+  "still|yet|again|anymore|longer|no|not|never|nothing|none|nobody|neither|nor|without|unable|sorry|unfortunately|regret\\w*|afraid|disappoint\\w*",
+  "everything|anything|something|somebody|someone|anybody|anyone|everybody|everyone|other|others|another|different|elsewhere|first|next|find out|ask|check\\w*|verif\\w*|sort\\w*|look\\w* into|ignore|disregard|forget|closed for good|instead",
+].join('|')})\\b`)
+/** Conditions on the caller's side, and things she's asked not to do. Neither says anything about the booking. */
+const HARMLESS = [
+  /\bif you (?:are|have|need|want|get|come|drive|would like|like|feel) [a-z' -]*/g,
+  /^(?:please )?(?:remember |try )?(?:do not|not to) (?:eat|drink|smoke|wear|bring|drive|park|worry|hesitate|be late)\b[a-z' -]*/,
+]
+/** “Please don't wear any perfume.” */
+export const isHouseRule = (text: string) => HARMLESS[1]!.test(text)
+/** “In a parallel universe.” “Allegedly.” A sentence that opens like this is an add-on to the one before it. */
+const ADD_ON = /^(?:in|on|at|under|by|for|with|to|from|of|as|like|than|or|(?!kindly\b)\w+ly)\b/
+export const isOtherTalk = (text: string) => !ADD_ON.test(text) && !TOUCHES_THE_BOOKING.test(HARMLESS.reduce((rest, pattern) => rest.replace(pattern, ' '), text))
 
 /** “At Mt Sinai”, “with Dr Patel”, “Dr Chen will see you”: where and with whom. A name after “for” or “under” is somebody the booking belongs to, and isn't let through here. */
 const PLACE = /\b(?:at|with|by|Dr\.?|Doctor|Nurse)\s+((?:(?:our|the)\s+)?(?:[A-Z][\w'&.-]*\s*){1,5})/g

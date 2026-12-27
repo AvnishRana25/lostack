@@ -67,12 +67,15 @@ function clock(word: string, minutes: number): string | null {
   return minutes < 0 ? `${hour === 1 ? 12 : hour - 1}:${60 + minutes}` : `${hour}:${pad(minutes)}`
 }
 
+/** “At 10:30 rather than 10”: the other time is when it isn't. */
+const RATHER_THAN = new RegExp(`\\b(?:rather than|instead of) (?:at |on |for )?(?:the )?(?:${DAYS.join('|')}|\\d{1,2}(?::\\d\\d)?(?: ?[ap]m)?(?:st|nd|rd|th)?)\\b`, 'g')
+
 export function whenIn(clause: string, { today, timezone }: Moment): When {
-  const text = digits(clause)
+  const text = digits(clause).replace(RATHER_THAN, ' ')
   const { dates, impossible, rest } = datesIn(text, today)
   const local = timesIn(rest)
   const found = zoneIn(text)
-  const left = without(rest.replace(CLOCKS, ' '), found && found !== 'unknown' ? found[0] : '')
+  const left = without(rest.replace(CLOCKS, ' ').replace(/^\s*\d{1,2}(?= sharp| on the dot|\s*(?:on)?\s*(?:with\b|$))/, ' '), found && found !== 'unknown' ? found[0] : '')
   // A time on a clock we don't know can't be compared with anything.
   if (found === 'unknown') return { dates, times: [SEVERAL], impossible, leftover: false, rest: left }
   const times = found && local.length ? local.flatMap((time) => found[1].map((from) => convert(dates[0] ?? today, time, from, timezone))) : local
@@ -177,11 +180,15 @@ function timesIn(text: string): string[] {
     const times = m[1] ? read(m[1], m[2], m[3], tail) : m[4] ? read(m[4], undefined, m[5], tail) : read(m[6]!, undefined, undefined, tail)
     if (times.length) found.push(times)
   }
+  const alone = /^\s*(\d{1,2})(?: sharp| on the dot)?\s*(?:on)?\s*(?:with\b.*)?$/.exec(text)
+  if (!found.length && alone) found.push(read(alone[1]!, undefined, undefined, ''))
   if (/\b(noon|midday)\b/.test(text)) found.push(['12:00'])
   if (/\bmidnight\b/.test(text)) found.push(['00:00'])
   // “From 10 to 10:30” starts at 10. Anything else with two times is for the caller of this to notice.
   if (found.length === 2 && /\b(from|between)\b/.test(text)) return found[0]!
   return found.length > 1 && new Set(found.map((f) => f[0])).size > 1 ? found.flat().concat(SEVERAL) : found[0] ?? []
 }
+/** Does it name any day or time at all? */
+export const namesATime = (text: string) => new RegExp(`\\d|\\b(?:${DAYS.join('|')}|noon|midday|today|tomorrow)\\b`).test(digits(text))
 /** Marks that more than one time was given. Never a real time. */
 export const SEVERAL = 'several'

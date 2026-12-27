@@ -90,6 +90,8 @@ const BREAKS: Break[] = [
   { name: 'words around the yes are ignored', file: 'lib/claim/combine.ts', from: 'return strange ? { why:', to: 'return false ? { why:', tests: [CLAIM], caughtBy: 'blind-3: whatever it can’t read' },
   { name: 'what follows the yes can’t take it back', file: 'lib/claim/combine.ts', from: 'i > last && takesBack(s)', to: 'false', tests: [CLAIM], caughtBy: 'string attached: You’re booked. You will be booked in shortly.' },
   { name: 'office talk is let through with a string attached', file: 'lib/claim/known.ts', from: ' && !STRING_ATTACHED.test(text)', to: '', tests: [CLAIM], caughtBy: 'string attached: You’re booked. Please bring a $50 deposit' },
+  { name: 'any sentence of its own is let through', file: 'lib/claim/known.ts', from: '!TOUCHES_THE_BOOKING.test(', to: '!/(?!)/.test(', tests: [CLAIM], caughtBy: 'string attached: You’re booked. The doctor only sees people who pay first.' },
+  { name: 'any “you’re not …” is a no', file: 'lib/claim/read.ts', from: 'if (L.NOT_YOU.test(text))', to: 'if (L.NOT_YOU.test(text) || /^(you|it|i) (are|do|is) not\\b/.test(text))', tests: [CLAIM], caughtBy: 'but not every “not” is a no' },
   { name: 'a doctor’s “PT” taken for a time zone', file: 'lib/claim/when.ts', from: '`(?<=(?:\\\\d|am|pm|noon|midday) ?)(?:${words}|${short})(?= time', to: '`\\\\b(?:${words}|${short})\\\\b|(?:${words}|${short})(?= time', tests: [CLAIM], caughtBy: 'only looks like a time zone' },
   { name: 'a recorded answer beats the agent’s own words', file: 'lib/verify.ts', from: "const clash = wordsCheck === 'disagree'", to: 'const clash = false', tests: [CLAIM], caughtBy: 'neither is believed' },
   // As it was in version 3, when “booked” with the words “No.” passed.

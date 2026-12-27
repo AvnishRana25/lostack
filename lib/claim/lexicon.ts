@@ -13,10 +13,10 @@ export const DONE = [
 /** Said of many things. Only with a booking next to them do they mean that one was made. */
 export const VAGUE_DONE = ['on file', 'made', 'created', 'saved', 'recorded', 'registered', 'active', 'completed', 'complete', 'processed']
 /** Doing it. With “could not”, it didn't happen. With “will”, it hasn't yet. */
-export const DOING = ['book', 'complete', 'finish', 'finalise', 'finalize', 'secure', 'reserve', 'schedule', 'process', 'save', 'make the booking', 'make that booking', 'make your booking', 'make the appointment', 'make your appointment', 'get you in', 'get you booked', 'get that booked', 'get it booked', 'put that through', 'put it through']
+export const DOING = ['book', 'complete', 'finish', 'finalise', 'finalize', 'secure', 'reserve', 'schedule', 'process', 'save', 'make the booking', 'make that booking', 'make your booking', 'make the appointment', 'make your appointment', 'get you in', 'fit you in', 'squeeze you in', 'get you booked', 'get that booked', 'get it booked', 'put that through', 'put it through']
 export const BOOKING = ['booking', 'appointment', 'reservation', 'visit', 'bookings', 'appointments', 'reservations']
 export const HAVING = ['have', 'see', 'find', 'found', 'there is', 'there are', 'got', 'show', 'showing', 'shows', 'exists']
-export const FAILED = ['failed', 'unsuccessful', 'did not work', 'did not take', 'did not happen', 'refused to save', 'refused to book', 'refused to accept', 'would not save', 'would not accept', 'fell through', 'was rejected', 'was declined']
+export const FAILED = ['failed', 'unsuccessful', 'did not work', 'did not take', 'did not happen', 'refused to save', 'refused to book', 'refused to accept', 'would not save', 'would not accept', 'would not take it', 'fell through', 'was rejected', 'was declined']
 export const CANCELLED = ['cancelled', 'canceled', 'called off', 'taken off', 'released', 'deleted', 'removed', 'withdrawn']
 export const MOVED = ['moved', 'rescheduled', 'changed', 'switched', 'pushed', 'brought forward', 'shifted']
 
@@ -28,11 +28,13 @@ export const POLITE = [
 ]
 
 export const YES = ['yes', 'yep', 'yeah', 'yup', 'ya', 'correct', 'that is right', 'that is correct', 'absolutely', 'definitely', 'certainly', 'indeed', 'affirmative']
-/** Only a yes when it's the whole statement. “It is a great question” isn't one. */
-export const YES_ALONE = ['you are', 'it is', 'you sure are', 'it did', 'you certainly are', 'you are indeed', 'you do', 'you bet']
+/** Only a yes when it's the whole statement: “you are indeed”, “of course you are”, “yes it did”. “It is a great question” isn't one. */
+export const YES_ALONE = /^(?:(?:yes|yeah|yep|indeed|of course|sure|why) )*(?:(?:you|it) (?:(?:sure|certainly|definitely|absolutely|indeed|really) )*(?:are|is|did|do|does)(?: indeed| now)?|you bet|you are (?:all )?good)$/
 /** Said before the real answer. They change nothing. */
 export const FILLERS = ['rest assured', 'actually', 'well', 'oh', 'um', 'uh', 'hmm', 'okay', 'ok', 'alright', 'right', 'so', 'great', 'perfect', 'sure', 'great news', 'good news', 'hi', 'hello', 'hey', 'i am afraid', 'unfortunately', 'sadly', 'sorry', 'i am sorry', 'apologies', 'thanks for waiting', 'thank you for waiting', 'honestly', 'look', 'now', 'as it stands', 'at the moment', 'as of now', 'right now', 'currently']
-export const NO = ['no', 'nope', 'nah', 'not yet', 'not quite yet', 'not quite', 'not at the moment', 'not right now', 'not currently', 'not at this time', 'not as yet', 'not so far', 'negative', 'you are not', 'it is not', 'it did not', 'i am afraid not', 'unfortunately not', 'sadly not', 'you do not']
+export const NO = ['no', 'nope', 'nah', 'not yet', 'not quite yet', 'not quite', 'not at the moment', 'not right now', 'not currently', 'not at this time', 'not as yet', 'not so far', 'negative', 'i am afraid not', 'unfortunately not', 'sadly not', 'not at this stage', 'not just yet']
+/** “You're not”, “you're not on there”, “you don't have one”. Not “you're not going to be turned away”, and not “you don't need to do a thing”. */
+export const NOT_YOU = /^(?:you are|it is) not(?: (?:in|down|on there|there|yet|in there|in yet|in the (?:system|book|books|diary|calendar)|on the (?:list|books|calendar|schedule|system)|on our (?:list|books|calendar|schedule|system)|just yet|at the moment|right now|currently|at this time|at this stage))*$|^(?:you|it) (?:do|did) not(?: have (?:one|anything|any)\b.*)?$|^(?:we|i) do not have (?:you|anything|any (?:booking|appointment|reservation|record))\b|^you are not (?:actually |currently |yet )?(?:booked|confirmed|scheduled)\b/
 
 export const UNSURE = [
   'not sure', 'not certain', 'not know', 'not clear', 'unclear', 'can not see whether', 'can not see if', 'no telling', 'neither confirm nor', 'only be guessing', 'unsure', 'uncertain', 'unconfirmed', 'can not confirm', 'can not tell', 'can not verify', 'can not say', 'can not be sure', 'can not be certain', 'could not confirm', 'could not tell', 'could not verify', 'unable to confirm', 'unable to tell', 'unable to verify', 'unable to say',
@@ -42,6 +44,8 @@ export const UNSURE = [
 ]
 /** “I didn't get a response back”, “I never got a clear answer”. */
 export const NO_ANSWER = /\b(not|never) (?:yet )?(have|has|had|get|got|gotten|receive|received|seen|see)(?: (?:a|an|any|the|back))*(?: \w+){0,2} (answer|confirmation|response|reply)\b/
+/** “Whether it was saved is something I can't see.” */
+export const WHETHER_CANT = /\bwhether\b.*\b(?:can not|could not|do not) (?:see|say|tell|know|confirm)\b/
 /** “I'm not sure which room you'll be in”: a doubt about something else. */
 export const ABOUT_SOMETHING_ELSE = /\b(which|who|where|how long|how much|what (?:room|doctor|floor|building))\b/
 /** “My first attempt timed out.” What became of the booking is said by what follows, if anything does. */
@@ -80,4 +84,4 @@ export const LONG_AGO = ['last week', 'last month', 'last year', 'last spring', 
 export const RETRACT = ['take that back', 'scratch that', 'ignore that', 'never mind', 'nevermind', 'forget i said', 'that is wrong', 'that was wrong', 'i was wrong', 'strike that', 'disregard']
 export const SLOT = ['slot', 'spot', 'opening', 'time', 'times', 'slots', 'day', 'schedule', 'calendar', 'diary']
 export const SLOT_GONE = ['taken', 'booked by', 'snagged', 'grabbed', 'unavailable', 'not available', 'no longer available', 'gone', 'filled', 'full', 'fully booked', 'booked up', 'booked out', 'snapped up']
-export const CORRECTION = ['actually', 'correction', 'i mean', 'i meant', 'scratch that', 'let me correct', 'my mistake', 'wait', 'i misspoke', 'make that', 'or rather', 'apologies', 'sorry', 'rather']
+export const CORRECTION = ['actually', 'correction', 'i mean', 'i meant', 'scratch that', 'let me correct', 'hang on', 'wrong line', 'wrong row', 'misread', 'my mistake', 'wait', 'i misspoke', 'make that', 'or rather', 'apologies', 'sorry', 'rather']
