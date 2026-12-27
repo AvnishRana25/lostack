@@ -96,6 +96,17 @@ describe('deleting', () => {
   })
 })
 
+test('deleting a test while a call is being handled is no fault of LostAck’s, and isn’t logged as one', { concurrent: false }, async () => {
+  const { token, key } = await session({ scenario: 'slow_save' })
+  const logged = vi.spyOn(console, 'error')
+  const booking = send(token, 'book', ASK)
+  await failureMet(token)
+  await deleteTest(key)
+  expect((await booking).status).toBe(404)
+  expect(logged.mock.calls.filter(([line]) => String(line).includes('call.fail'))).toEqual([])
+  logged.mockRestore()
+})
+
 describe('checking the connection', () => {
   test('proves an action arrives without booking anything or using up the test', async () => {
     const { token, key } = await session({ scenario: 'saved_no_reply', delivery: 'error' })

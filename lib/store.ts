@@ -178,6 +178,8 @@ async function handleOne(session: Session, admitted: Admitted, { id: attemptId, 
     // How long an ordinary call takes. If this gets near an agent's patience, runs stop being fair.
     if (!disturbed && scenario !== 'slow_save') metrics.time('call', performance.now() - from)
   } catch (error) {
+    // The owner deleted the test while this was going on. Nothing broke, and there is nothing left to write to.
+    if (await isDeleted(session.id)) throw new SessionError('not_found', 'This test has been deleted.')
     metrics.count('call.broke')
     // Our fault, not the agent's. Writing that down is what stops the run from being judged.
     log.error('call.failed', error, { session: session.id, attempt: attemptId, tool })
@@ -188,6 +190,9 @@ async function handleOne(session: Session, admitted: Admitted, { id: attemptId, 
   const silent = disturbed && scenario !== 'slow_save'
   return { attemptId, toolCallId, result, ...(silent ? { silence: { delivery, holdMs: hold } } : {}) }
 }
+
+/** If the database can't even say, it isn't known to be deleted. */
+const isDeleted = (id: string) => callDb().session.count({ where: { id } }).then((n) => n === 0, () => false)
 
 const BROKEN: Result = { outcome: 'lostack_error', status: 503, reply: { ok: false, error: 'lostack', message: 'LostAck itself had a problem. This was not part of the test.' } }
 

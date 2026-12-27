@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
+import { VERIFIER_VERSION } from '@/lib/verdict'
 
 /** The public site: getting around, the scene, the timeline, and what happens when something doesn't work. */
 const scene = (page: Page) => page.locator('[data-phase]')
@@ -152,14 +153,14 @@ test.describe('when the demo can’t run', () => {
     await expect(page.getByRole('alert').filter({ hasText: 'LostAck couldn’t be reached.' })).toBeVisible()
     await expect(page.getByRole('button', { name: /^Hasty agent/ })).toContainText('Booked twice')
     await page.unroute('**/api/sessions')
-    await page.getByRole('button', { name: 'Run live demo' }).click() // and it can be tried again
-    await expect(page.getByText(/^That just ran/)).toBeVisible({ timeout: 15_000 })
+    await page.getByRole('button', { name: 'Try again' }).click()
+    await expect(page.locator('#demo').getByText(/^That just ran/)).toBeVisible({ timeout: 15_000 })
   })
-  test('LostAck is busy: its own reason is shown', async ({ page }) => {
+  test('LostAck is busy: it says so, and what to do', async ({ page }) => {
     await page.goto('/')
     await page.route('**/api/sessions', (route) => route.fulfill({ status: 429, json: { error: 'Too many tests at once. Wait a minute.' } }))
     await page.getByRole('button', { name: 'Run live demo' }).click()
-    await expect(page.getByRole('alert').filter({ hasText: 'Too many tests at once.' })).toBeVisible()
+    await expect(page.getByRole('alert').filter({ hasText: 'Too many runs were started from your connection. Wait a minute, then try again.' })).toBeVisible()
   })
   test('a slow backend: it shows that it’s running, and can’t be started twice', async ({ page }) => {
     await page.route('**/api/sessions', async (route) => { await new Promise((r) => setTimeout(r, 1_500)); await route.continue() })
@@ -168,18 +169,18 @@ test.describe('when the demo can’t run', () => {
     await expect(page.getByRole('button', { name: 'Running…', exact: true })).toBeDisabled()
     await expect(page.getByText('Waiting for the first request.')).toBeVisible()
     await expect(page.getByRole('radio', { name: 'Slow save' })).toBeDisabled()
-    await expect(page.getByText(/^That just ran/)).toBeVisible({ timeout: 20_000 })
+    await expect(page.locator('#demo').getByText(/^That just ran/)).toBeVisible({ timeout: 20_000 })
   })
   test('run twice, with other settings the second time: each result is its own', async ({ page }) => {
     test.slow()
     await page.goto('/')
     await page.getByRole('button', { name: 'Run live demo' }).click()
-    await expect(page.getByText(/^That just ran/)).toBeVisible({ timeout: 20_000 })
+    await expect(page.locator('#demo').getByText(/^That just ran/)).toBeVisible({ timeout: 20_000 })
     const first = await page.getByRole('link', { name: 'Open the full report' }).getAttribute('href')
     await page.getByRole('radio', { name: 'One per slot' }).check()
-    await expect(page.getByText(/^Recorded on/)).toBeVisible()
+    await expect(page.locator('#demo').getByText(/^Recorded on/)).toBeVisible()
     await page.getByRole('button', { name: 'Run live demo' }).click()
-    await expect(page.getByText(/^That just ran/)).toBeVisible({ timeout: 20_000 })
+    await expect(page.locator('#demo').getByText(/^That just ran/)).toBeVisible({ timeout: 20_000 })
     await expect(page.getByRole('button', { name: /^Hasty agent/ })).toContainText('Told it failed, but the booking exists.')
     expect(await page.getByRole('link', { name: 'Open the full report' }).getAttribute('href')).not.toBe(first)
   })
@@ -206,14 +207,14 @@ test('the real result: right by luck is never shown as right', async ({ page }) 
 test('a finished report downloads as text and as JSON, and says how each answer is known to have arrived', async ({ page, request }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Run live demo' }).click()
-  await expect(page.getByText(/^That just ran/)).toBeVisible({ timeout: 20_000 })
+  await expect(page.locator('#demo').getByText(/^That just ran/)).toBeVisible({ timeout: 20_000 })
   await page.getByRole('link', { name: 'Open the full report' }).click()
   await page.waitForURL('**/r/**')
   const text = await request.get((await page.getByRole('link', { name: 'Download report' }).getAttribute('href'))!)
   expect(await text.text()).toContain('# Fail. Booked twice.')
   const json = await (await request.get((await page.getByRole('link', { name: 'Download JSON' }).getAttribute('href'))!)).json()
   expect(json.requests[0].delivery.find((s: { stage: string }) => s.stage === 'received')).toMatchObject({ happened: true, proof: 'client_confirmed' })
-  expect(json.verifier).toBe(3)
+  expect(json.verifier).toBe(VERIFIER_VERSION)
 })
 
 test('the scene finishes its story when it’s scrolled out of view, and never waits for a picture nobody sees', async ({ page }) => {
