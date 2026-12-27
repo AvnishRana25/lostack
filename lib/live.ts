@@ -22,12 +22,12 @@ export class LiveError extends Error {
   }
 }
 
-/** `answerMs`: for one request. `runMs`: for all of it. The longest run, a slow save, takes about 5 s, and more from far away. */
-const LIMITS = { answerMs: 10_000, runMs: 45_000, pollMs: 250, waitMs: 400 }
+/** `answerMs`: for one request. `outageMs`: how long looks may go on failing. `runMs`: for all of it. The longest run, a slow save, takes about 5 s, and more from far away. */
+const LIMITS = { answerMs: 10_000, outageMs: 8_000, runMs: 45_000, pollMs: 250, waitMs: 400 }
 type Limits = typeof LIMITS
-/** Looks that may fail in a row before the run is given up. */
-const MISSES = 4
 const TRIES = 3
+/** Looks get slower while they fail, up to this many times the first wait. */
+const SLOWEST = 4
 
 type Options = { signal: AbortSignal; onChange: (view: SessionView) => void; base?: string; limits?: Limits }
 
@@ -64,16 +64,19 @@ export async function runLive(sample: Sample, setup: { scenario: Scenario; contr
 }
 
 /** Looks again and again, one look at a time, until the report is final. Slower while looks are failing. */
-async function watch(look: () => Promise<SessionView>, onChange: (view: SessionView) => void, signal: AbortSignal, { pollMs, waitMs }: Limits): Promise<SessionView> {
+async function watch(look: () => Promise<SessionView>, onChange: (view: SessionView) => void, signal: AbortSignal, { pollMs, waitMs, outageMs }: Limits): Promise<SessionView> {
+  let answered = performance.now()
   for (let misses = 0; ; ) {
     try {
       const view = await look()
       signal.throwIfAborted()
       misses = 0
+      answered = performance.now()
       onChange(view)
       if (view.finalisedAt) return view
     } catch (error) {
-      if (signal.aborted || !(error instanceof LiveError) || error.kind === 'gone' || ++misses >= MISSES) throw error
+      if (signal.aborted || !(error instanceof LiveError) || error.kind === 'gone' || performance.now() - answered > outageMs) throw error
+      misses = Math.min(misses + 1, SLOWEST)
     }
     await pause(misses ? waitMs * misses : pollMs, signal)
   }

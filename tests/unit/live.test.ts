@@ -34,7 +34,7 @@ async function site(script: Script = {}) {
   await new Promise<void>((resolve) => server.listen(0, resolve))
   return { base: `http://localhost:${(server.address() as AddressInfo).port}`, seen, close: () => { server.closeAllConnections(); server.close() } }
 }
-const FAST = { answerMs: 300, runMs: 2_500, pollMs: 15, waitMs: 20 }
+const FAST = { answerMs: 300, outageMs: 250, runMs: 2_500, pollMs: 15, waitMs: 20 }
 
 async function go(script: Script, { signal = new AbortController().signal, limits = FAST }: { signal?: AbortSignal; limits?: typeof FAST } = {}) {
   const { base, seen, close } = await site(script)
@@ -88,6 +88,10 @@ describe('finishing', () => {
 })
 
 describe('watching', () => {
+  test('many failed looks in a row don’t matter either, as long as it isn’t for long', async () => {
+    const { final } = await go({ look: (n, { finishes }) => (n > 2 && n < 9 ? [503, {}] : [200, view(finishes > 0)]) }, { limits: { ...FAST, outageMs: 1_500 } })
+    expect(final).not.toBeNull()
+  })
   test('a few failed looks don’t matter', async () => {
     const { final } = await go({ look: (n, { finishes }) => (n % 3 === 0 ? [503, {}] : [200, view(finishes > 0)]) })
     expect(final).not.toBeNull()
