@@ -102,7 +102,7 @@ export async function newest(root: string): Promise<string | null> {
 
 /**
  * Only one command at a time may add to a set of results, or both could pay for the same run.
- * ponytail: taking over the lock of a program that died isn't atomic. It would take two people continuing the same crashed run in the same millisecond.
+ * Taking over the lock of a program that died isn't atomic. It would take two people continuing the same crashed run in the same millisecond.
  */
 export async function lock(folder: string): Promise<() => void> {
   await mkdir(folder, { recursive: true })

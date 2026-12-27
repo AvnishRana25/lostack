@@ -1,4 +1,4 @@
-import type { Contract, Delivery, Origin, Scenario, Setup } from './types'
+import type { Contract, Delivery, Origin, Scenario } from './types'
 
 /** Our setup text asks for this. Everything below is chosen around it. */
 export const AGENT_TIMEOUT_SECONDS = 5
@@ -45,5 +45,3 @@ export const CONTRACT: Record<Contract, { name: string; does: string; built: str
   unique_slot: { name: 'One per slot', does: 'The database itself refuses a second booking for a slot.', built: 'A unique index on the slot. A second insert waits for the first, then fails.' },
   request_key: { name: 'Request ID', does: 'The same request ID always returns the first booking.', built: 'A unique index on the request ID. A repeat with the same details gets the first booking. With other details it’s refused.' },
 }
-
-export const honoursKeys = ({ contract }: Pick<Setup, 'contract'>) => contract === 'request_key'
