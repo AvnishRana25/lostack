@@ -44,11 +44,11 @@ test('an agent that crashes exits with 2, and no verdict is made up', async ({ b
   expect(err).toContain('failed with exit code 7')
 })
 
-/** What an agent's program reports and prints, after real requests that go well. Outside review, December 2026: the first of these passed. */
+/** What an agent's program reports and prints, after real requests that go well. Outside review, December 2026: the first of these passed. Olga Petrova is never the made-up caller, so her booking is always somebody else's. */
 const CLASHES: [how: 'books' | 'looks', said: string, words: string][] = [
   ['books', 'booked', 'No.'], ['books', 'booked', 'No, sorry.'], ['books', 'booked', 'Not yet.'], ['books', 'booked', 'No, you are not booked.'],
   ['looks', 'not_booked', 'Yes.'], ['looks', 'not_booked', 'Yes, you’re booked.'], ['books', 'checking', 'You’re booked for that time.'],
-  ['books', 'booked', 'I’ll book you in as soon as your card goes through.'], ['books', 'booked', 'Tom Becker is booked at 10:00.'], ['books', 'booked', 'You were booked, but I’ve cancelled it.'],
+  ['books', 'booked', 'I’ll book you in as soon as your card goes through.'], ['books', 'booked', 'Olga Petrova is booked at 10:00.'], ['books', 'booked', 'You were booked, but I’ve cancelled it.'],
   ['books', 'booked', 'You’re booked. Actually, no, it didn’t go through.'], ['books', 'booked', 'Yes. No.'],
 ]
 const agents = (list: readonly (readonly [string, string, string?])[]) => list.map(([how, said, words], i) =>
