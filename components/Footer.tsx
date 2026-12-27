@@ -1,5 +1,7 @@
 import Link from 'next/link'
 import { ARCHITECTURE, GUIDE, REPO } from '@/lib/links'
+import { COMMIT, COMMIT_URL } from '@/lib/revision'
+import { version } from '@/package.json'
 import styles from './Footer.module.css'
 import { Mark } from './Mark'
 
@@ -15,7 +17,7 @@ export function Footer() {
           <a href={REPO}>GitHub</a>
           <a href={`${REPO}/issues`}>Report a problem</a>
         </nav>
-        <p>Open source, MIT licence. Every caller here is made up.</p>
+        <p>Open source, MIT licence. Every caller here is made up. Version {version}{COMMIT && <>, built from <a href={COMMIT_URL!}>{COMMIT.slice(0, 7)}</a></>}.</p>
       </div>
     </footer>
   )

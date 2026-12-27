@@ -1,16 +1,19 @@
 import { isIPv6 } from 'node:net'
+import { shared } from './shared'
 
-/** Counts live in memory, which is right while LostAck runs as one server. ponytail: two servers would each allow the full amount, so move the counts to Postgres then. */
+/** Counts live in memory, which is right while LostAck runs as one server. Two would each allow the full amount. `/api/health` says how many there are. */
 const MAX_KEYS = 10_000
 const MINUTE = 60_000
 const DAY = 24 * 60 * MINUTE
 
-/** Set only by tests, which start more sessions a minute than a person would. */
+/** Set only by tests, which start more sessions a minute than a person would. A public server refuses to start with it, in startup.ts. */
 const off = process.env.LOSTACK_NO_LIMITS === '1'
 
+type Windows = Map<string, { until: number; used: number }>
+const countedOnce = (name: string) => shared(`limit: ${name}`, (): Windows => new Map())
+
 /** Each limit has its own memory, so filling one up can't touch another. */
-export function limiter(limit: number, windowMs: number) {
-  const windows = new Map<string, { until: number; used: number }>()
+export function limiter(limit: number, windowMs: number, windows: Windows = new Map()) {
   return (key: string, now = Date.now()): boolean => {
     if (off) return true
     const current = windows.get(key)
@@ -47,11 +50,11 @@ function connectionOf(address: string): string {
   return [...head, ...gap, ...tail].slice(0, 4).map((group) => parseInt(group, 16).toString(16)).join(':')
 }
 
-const perMinute = limiter(40, MINUTE)
+const perMinute = limiter(40, MINUTE, countedOnce('starts per minute'))
 /** A test can keep about 30 KB for a week, so without these one person could fill the database. */
-const perDay = limiter(150, DAY)
+const perDay = limiter(150, DAY, countedOnce('starts per day'))
 /** A week of this still fits in a 500 MB database. */
-const everyonePerDay = limiter(2_000, DAY)
+const everyonePerDay = limiter(2_000, DAY, countedOnce('starts by everyone'))
 
 export function mayStart(headers: Headers): boolean {
   const caller = callerOf(headers)
@@ -59,15 +62,15 @@ export function mayStart(headers: Headers): boolean {
 }
 
 /** Looking at tests and reports. The demo asks ten times a second for a few seconds, so this is generous. */
-const looks = limiter(1_500, MINUTE)
+const looks = limiter(1_500, MINUTE, countedOnce('looks'))
 export const mayLook = (headers: Headers) => looks(callerOf(headers))
 
 /** Per test, not per address: a platform calls on behalf of all its customers from a few addresses. */
-export const mayCall = limiter(60, 10_000)
+export const mayCall = limiter(60, 10_000, countedOnce('calls'))
 
 /** Slow saves hold a database connection each, so one test may only have a few calls open. Returns null when that's too many. */
 export const CALLS_AT_ONCE = 6
-const open = new Map<string, number>()
+const open = shared('open calls', () => new Map<string, number>())
 export function enter(token: string, calls: number): (() => void) | null {
   const total = (open.get(token) ?? 0) + calls
   if (total > CALLS_AT_ONCE) return null

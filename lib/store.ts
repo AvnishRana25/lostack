@@ -9,6 +9,7 @@ import { timing } from './scenarios'
 import { SECRET_HEADER } from './secret'
 import { storable } from './text'
 import { log } from './log'
+import * as metrics from './metrics'
 import type { AttemptRow, BookingRow, Connection, Connections, Contract, Delivery, Intent, Origin, Platform, Reply, Said, SaidSource, Scenario, Setup, Sharing, Tool } from './types'
 import { noticeMovingOn, type Evidence } from './evidence'
 import type { Verdict } from './verdict'
@@ -164,6 +165,7 @@ async function handleOne(session: Session, admitted: Admitted, { id: attemptId, 
   const disturbed = admitted.faultedBy === attemptId
   const { hold, slow } = timing(session.origin as Origin)
   const { scenario, delivery, contract } = admitted
+  const from = performance.now()
   let result: Result
   try {
     result = parsed.ok
@@ -173,7 +175,10 @@ async function handleOne(session: Session, admitted: Admitted, { id: attemptId, 
         )
       : { outcome: parsed.outcome, reply: { ok: false, error: parsed.outcome === 'bad_request' ? 'bad_arguments' : parsed.outcome, message: parsed.message }, status: 422 }
     await settle(attemptId, result)
+    // How long an ordinary call takes. If this gets near an agent's patience, runs stop being fair.
+    if (!disturbed && scenario !== 'slow_save') metrics.time('call', performance.now() - from)
   } catch (error) {
+    metrics.count('call.broke')
     // Our fault, not the agent's. Writing that down is what stops the run from being judged.
     log.error('call.failed', error, { session: session.id, attempt: attemptId, tool })
     result = BROKEN
@@ -292,6 +297,7 @@ async function read(where: Where): Promise<SessionView | null> {
   const report: Report = { evidence: { ...evidence, now: evidence.now.toISOString() }, verdict }
   const { count } = await db().session.updateMany({ where: { id: row.id, finalisedAt: null }, data: { finalisedAt, report: report as unknown as Prisma.InputJsonObject } })
   if (count) {
+    metrics.count(`final.${verdict.overall}`)
     log.info('session.finalised', { session: row.id, outcome: verdict.outcome, attempts: row.attempts.length, bookings: row.bookings.length, verifier: verdict.version })
     return toView(row, evidence, verdict, finalisedAt)
   }

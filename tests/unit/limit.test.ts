@@ -49,6 +49,19 @@ describe('who is calling', { concurrent: false }, () => {
   })
 })
 
+describe('the built app loads this file more than once', { concurrent: false }, () => {
+  test('and still counts each caller only once, whether they use the API, a form or a page', async () => {
+    const [api, form] = [await withHeader('x-real-ip'), await withHeader('x-real-ip')]
+    expect(api.mayStart).not.toBe(form.mayStart)
+    const visitor = from({ 'x-real-ip': '203.0.113.99' })
+    const tries = Array.from({ length: 60 }, (_, i) => (i % 2 ? api : form).mayStart(visitor))
+    expect(tries.filter(Boolean)).toHaveLength(40)
+    const leave = api.enter('shared', 6)!
+    expect(form.enter('shared', 1)).toBeNull()
+    leave()
+  })
+})
+
 test('one test can’t hold more than six calls open at once', () => {
   const leave = enter('t', 5)!
   expect(enter('t', 2)).toBeNull()
