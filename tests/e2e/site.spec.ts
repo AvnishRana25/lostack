@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
 import { VERIFIER_VERSION } from '@/lib/verdict'
+import { expect, test } from '../browser'
 
 /** The public site: getting around, the scene, the timeline, and what happens when something doesn't work. */
 const scene = (page: Page) => page.locator('[data-phase]')

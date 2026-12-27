@@ -1,4 +1,5 @@
-import { expect, test, type Page, type Route } from '@playwright/test'
+import type { Page, Route } from '@playwright/test'
+import { expect, test } from '../browser'
 
 /** The live demo when things go wrong. Whatever breaks, it says so, offers a way on, and never shows a recording or half a run as a result. */
 const SESSION = /\/api\/sessions\/[^/]+$/

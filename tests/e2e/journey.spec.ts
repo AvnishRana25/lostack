@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import type { APIRequestContext, Page } from '@playwright/test'
+import { expect, test } from '../browser'
 
 const accessible = async (page: Page) => {
   await expect(page).toHaveTitle(/./) // Next.js swaps the title in just after the page itself
