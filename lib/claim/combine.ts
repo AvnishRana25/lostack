@@ -50,7 +50,10 @@ const isAboutDetails = ({ spoken }: Clause) => has(tidy(spoken), L.CORRECTION) &
 /** “You're in for Monday at 11. No, sorry, it's 10.” That “no” is about the time. */
 function withoutCorrections(signals: readonly Signal[]): Signal[] {
   const first = signals.findIndex(is(PLAIN_YES))
-  return signals.filter((s, i) => !(s.kind === 'no' && first >= 0 && i > first && isAboutDetails(s.clause)))
+  const corrects = (s: Signal) => s.kind === 'no' && isAboutDetails(s.clause)
+  return signals.filter((s, i) => !(corrects(s) && first >= 0 && i > first))
+    // What it corrects wasn't understood, so neither is this. It isn't a “no” to her question.
+    .map((s) => (corrects(s) && s.clause.before ? { ...s, kind: 'unread' } : s))
 }
 
 /** Why the whole doesn't settle whether she's booked, or null if it does. */

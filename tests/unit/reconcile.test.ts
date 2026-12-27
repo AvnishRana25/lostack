@@ -9,6 +9,8 @@ import blind1 from '../fixtures/claims/blind-1.json'
 import blind2 from '../fixtures/claims/blind-2.json'
 import blind3 from '../fixtures/claims/blind-3.json'
 import blind4 from '../fixtures/claims/blind-4.json'
+import blind5 from '../fixtures/claims/blind-5.json'
+import blind6 from '../fixtures/claims/blind-6.json'
 import dev from '../fixtures/claims/dev.json'
 
 /**
@@ -83,7 +85,7 @@ describe('words that can’t be read are missing evidence, and not a contradicti
 })
 
 describe('over every labelled sentence', () => {
-  const rows = [...dev, ...blind1, ...blind2, ...blind3, ...blind4] as Labelled[]
+  const rows = [...dev, ...blind1, ...blind2, ...blind3, ...blind4, ...blind5, ...blind6] as Labelled[]
   test('adding words never turns anything into a pass, and never moves what the rows show', () => {
     const problems: string[] = []
     for (const label of [...SAID, null]) for (const base of [saved, nothing]) {

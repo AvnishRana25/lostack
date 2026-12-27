@@ -201,6 +201,7 @@ function conditionIn(text: string, done: number): boolean {
 /** “Could not book it”, “was unable to complete the booking”. */
 function cannotDo(text: string): boolean {
   const doing = first(text, L.DOING)
+  if (doing && /\b(the|our|your|my|this) $/.test(text.slice(0, doing.index))) return false // “I can't see the schedule” names a thing
   return Boolean(doing) && /\b(could not|can not|did not|was not able to|were not able to|not been able to|am not able to|are not able to|unable to|failed to|have not|has not|not managed to|never|before i could|before we could|before it could)\b/.test(text.slice(0, doing!.index)) && !has(text, L.IF)
 }
 

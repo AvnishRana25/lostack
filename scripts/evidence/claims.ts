@@ -9,7 +9,7 @@ import { readFile } from 'node:fs/promises'
 import { measureClaims, type Labelled } from '../../lib/claim/measure'
 import { shareText } from '../../lib/stats'
 
-const SETS = ['dev', 'blind-1', 'blind-2', 'blind-3', 'blind-4', 'blind-5']
+const SETS = ['dev', 'blind-1', 'blind-2', 'blind-3', 'blind-4', 'blind-5', 'blind-6']
 type Row = Labelled & { difficulty?: string }
 const load = async (name: string): Promise<Row[] | null> => {
   const text = await readFile(new URL(`../../tests/fixtures/claims/${name}.json`, import.meta.url), 'utf8').catch(() => null)
