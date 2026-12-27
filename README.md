@@ -17,17 +17,17 @@ The usual advice is: if you hear nothing, look before you book again. This agent
 sequenceDiagram
   participant A as Careful agent
   participant D as Calendar
-  A->>D: RACE_0 book 10:00
+  A->>D: 0.00 s book 10:00
   Note over D: transaction open
   Note over A: hears nothing, gives up
-  A->>D: RACE_1 is there a booking for me?
+  A->>D: 1.51 s is there a booking for me?
   D->>A: no
-  A->>D: RACE_2 book 10:00
-  Note over D: RACE_3 first booking saved
+  A->>D: 1.56 s book 10:00
+  Note over D: 2.31 s first booking saved
   Note over D: two bookings
 ```
 
-The search was right: the first booking wasn't committed yet, so nobody could see it. **No prompt can fix this.** The same agent, the same failure and the same timing, on two backends:
+The search was right: the first booking wasn't committed yet, so nobody could see it. A prompt can make an agent admit that it isn't sure. **Only the backend can make a second try safe.** The same agent, the same failure and the same timing, on two backends:
 
 | The backend | Rows in the database | Result |
 |---|---|---|
