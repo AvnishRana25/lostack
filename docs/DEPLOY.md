@@ -1,8 +1,8 @@
 # Hosting LostAck
 
-> **Status:** live at <https://lostack-production.up.railway.app> since 25 December 2026, on Railway's 30-day trial. All 7 outside checks passed.
+> **Status:** live at <https://lostack-production.up.railway.app> since 25 December 2026, on Railway's 30-day trial. All 9 outside checks passed.
 >
-> **It runs commit `3042d06`**, version 3 of the rules, since 26 December 2026. That update took 90 seconds, with no failed health check. The last version 2 deployment is `b519422f`. Change this line after each deploy.
+> **It runs commit `16fc785`**, version 4 of the rules, since 27 December 2026. That update took 86 seconds, with no failed health check. The last version 3 deployment is `7cd353bb`. Change this line after each deploy.
 
 **To update it:** wait for CI, or run `pnpm check` and `pnpm test:e2e`. Then say which commit it is, deploy, and check from outside that this commit is the one that answers:
 ```bash
@@ -13,13 +13,14 @@ pnpm smoke https://lostack-production.up.railway.app --commit "$(git rev-parse H
 ```
 `railway up` sends the files without their history, so the build can't find out by itself. If you forget the first half, the second command says so. It makes six tests and deletes them again. `--limits` also checks the rate limit from outside.
 
-## Version 4 of the rules (0.4.0): ready, not deployed
-[What changed](../CHANGELOG.md).
+## Version 4 of the rules (0.4.0), released 27 December 2026
+[What changed](../CHANGELOG.md). Use the same list for the next one.
 
 **Before**
-- [ ] Merged, with green CI on the commit that will be deployed
-- [ ] `pnpm check` and `pnpm test:e2e` pass on it
-- [ ] Note the current deployment in Railway, for a rollback
+- [x] Merged, with green CI on the same files
+- [x] `pnpm check` and `pnpm test:e2e` pass on them
+- [x] Note the current deployment in Railway, for a rollback
+- [x] Make a few reports, to open again afterwards
 
 **The database doesn't change.** There is no new migration, so going back is only a matter of code. Reports stored by versions 1 to 3 keep the verdict they were given, which `tests/db/migrations.test.ts` checks on a database from the first version.
 
@@ -29,14 +30,20 @@ pnpm smoke https://lostack-production.up.railway.app --commit "$(git rev-parse H
 - Every five minutes, a `metrics` line in the log: how many answers and how fast, what was refused, what broke, and memory. `servers.several` warns if two servers share the database for long.
 
 **After**
-- [ ] `pnpm smoke … --commit` passes, and `/api/health` says `"verifier": 4` and `"servers": 1`
-- [ ] The scene plays, the live demo and “Run both live” run, and a report opens
+- [x] `pnpm smoke … --commit` passes, and `/api/health` says `"verifier": 4` and `"servers": 1`
+- [x] The scene plays, the live demo and “Run both live” run, and a report opens, in Chrome at desktop and phone sizes
 - [ ] The same on a real phone
-- [ ] A report made before the update still opens, and still says version 3
-- [ ] Change the status at the top of this page
+- [x] A report made before the update still opens, and still says version 3
+- [x] Change the status at the top of this page
+
+**To go back within a day:** Deployments in Railway, choose `7cd353bb`, Rollback. After that, deploy the last version 3 commit again:
+
+```bash
+git checkout 3042d06 && railway up --service lostack; git checkout feat/v1
+```
 
 ## Version 3, released 26 December 2026
-[What changed](../CHANGELOG.md). Use the same list for the next one.
+[What changed](../CHANGELOG.md).
 
 **Before**
 - [x] The branch is merged into `feat/v1`. The site links to the guide, the examples and the recordings there, and would open the old ones
@@ -124,7 +131,7 @@ This is how it was done. You don't need it for updates.
    pnpm smoke https://YOUR-ADDRESS.up.railway.app
    ```
 
-All 7 checks must pass before you share the link. Two of them can only be answered on the real host:
+All checks must pass before you share the link, also with `--limits`. Two of them can only be answered on the real host:
 - **"The host passes on hang-ups"**, or hides them. Railway passes them on.
 - **"Made-up addresses don't get around the limit"** proves that `CLIENT_IP_HEADER` is right. It is.
 

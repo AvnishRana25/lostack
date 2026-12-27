@@ -1,6 +1,6 @@
 # Changes
 
-## 0.4.0, not released yet
+## 0.4.0, 27 December 2026
 Version 4 of the rules. The same evidence can get another verdict than before, so reports say which version judged them. All 43 published Retell chats were judged again, and none changed. Stored reports keep the verdict they were given.
 
 **Verdicts**
