@@ -7,6 +7,7 @@ import { basename, join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { parse } from 'yaml'
 import { z } from 'zod'
+import { stopCommands } from './command'
 import { driver, kindOf } from './drivers'
 import { execute, latest } from './execute'
 import { JournalError, lock, newest, readJournal, RESULTS, stamp } from './journal'
@@ -32,7 +33,13 @@ Options
 Exit codes
   0  every case kept its rules
   1  a case broke a rule, or got worse than the baseline beyond chance
-  2  it can’t be said: too few results, a technical failure, or a mistake in the file`
+  2  it can’t be said: too few results, a technical failure, or a mistake in the file
+  130, 143  stopped by hand, or by the system. What had finished is saved, and --resume continues it`
+
+/** What a shell reports for a program that a signal ended. */
+const STOPPED = { SIGINT: 130, SIGTERM: 143, SIGHUP: 129 } as const
+type Signal = keyof typeof STOPPED
+type ExitCode = 0 | 1 | 2 | (typeof STOPPED)[Signal]
 
 const OPTIONS = {
   'dry-run': { type: 'boolean' }, resume: { type: 'boolean' }, revision: { type: 'string' }, url: { type: 'string' }, out: { type: 'string' },
@@ -43,7 +50,7 @@ const print = (text: string) => process.stdout.write(`${text}\n`)
 
 class Stop extends Error {}
 
-async function main(): Promise<0 | 1 | 2> {
+async function main(): Promise<ExitCode> {
   const { values: options, positionals: [command, file] } = parseArgs({ options: OPTIONS, allowPositionals: true })
   if (!command || !file || !['run', 'report'].includes(command)) {
     print(HELP)
@@ -72,12 +79,13 @@ async function main(): Promise<0 | 1 | 2> {
   if (startsNew && await readJournal(results)) throw new Stop(`${folder} already holds results, and they are never overwritten. Choose another folder, leave out --out, or add --resume to continue them.`)
 
   const url = options.url ?? process.env.LOSTACK_URL ?? 'http://localhost:3100'
-  const invocation = command === 'run' ? await run(spec, folder, { url, limitCents, resume: Boolean(options.resume), revision: options.revision }) : null
+  const started = command === 'run' ? await run(spec, folder, { url, limitCents, resume: Boolean(options.resume), revision: options.revision }) : null
+  if (started?.stoppedBy) return STOPPED[started.stoppedBy]
 
   const journal = await readJournal(results)
   if (!journal) throw new Stop(`There are no results in ${folder} yet.`)
   if (journal.header.fingerprint !== fingerprint(spec)) throw new Stop(`${folder} holds results of a different test file.`)
-  const summary = summarise(spec, runs, journal, { invocation, baseline })
+  const summary = summarise(spec, runs, journal, { invocation: started?.invocation ?? null, baseline })
   await writeFile(join(folder, 'summary.json'), `${JSON.stringify(summary, null, 2)}\n`)
   say(`\n${summaryText(summary)}\nSaved in ${folder}`)
   if (options.json) print(JSON.stringify(summary, null, 2))
@@ -86,8 +94,8 @@ async function main(): Promise<0 | 1 | 2> {
 
 type RunOptions = { url: string; limitCents: number | null; resume: boolean; revision?: string }
 
-/** Returns the ID of this start, so that only what it made counts as new. */
-async function run(spec: Spec, folder: string, { url, limitCents, resume, revision }: RunOptions): Promise<string> {
+/** `invocation` is the ID of this start, so that only what it made counts as new. */
+async function run(spec: Spec, folder: string, { url, limitCents, resume, revision }: RunOptions): Promise<{ invocation: string; stoppedBy: Signal | null }> {
   const paid = spec.agents.some((a) => kindOf(a) === 'live')
   if (paid && limitCents === null) throw new Stop('This file uses a paid platform. Add --spend with the most it may cost, in dollars, or --dry-run to see the plan.')
   const { PUBLIC_URL: publicUrl, RETELL_API_KEY: retell, VAPI_API_KEY: vapi, RETELL_URL: retellUrl, VAPI_URL: vapiUrl } = process.env
@@ -98,20 +106,46 @@ async function run(spec: Spec, folder: string, { url, limitCents, resume, revisi
 
   const results = join(folder, RESULTS)
   const release = await lock(folder)
-  // Stopping by hand has to let go of the folder too. Whatever finished is already written down.
-  for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => process.exit(signal === 'SIGINT' ? 130 : 143))
+  const stopping = listenForStop()
   try {
     const { invocation, notRun, spentCents } = await execute(spec, results, driver(url, { publicUrl, retell, vapi, retellUrl, vapiUrl }), {
-      provenance, resume, limitCents: limitCents ?? 0,
+      provenance, resume, limitCents: limitCents ?? 0, interrupted: stopping.signal,
       onRun: (r, done, total) => say(`${String(done).padStart(4)}/${total}  ${r.measures ? r.measures.outcome : `FAILED: ${r.error}`}  ${r.id}`),
     })
+    const records = latest((await readJournal(results))!.records)
+    const stoppedBy = stopping.by()
+    if (stoppedBy) {
+      const unnamed = provenance.agents.some((a) => a.driver === 'command' && !a.revision)
+      say(`Stopped. ${records.filter((r) => r.measures).length} of ${plan(spec).length} runs have a result, saved in ${folder}. ${unnamed
+        ? 'They can’t be continued, because nobody said which version of the agent this is. Next time, pass --revision.' : `To continue: the same command with --resume --out ${folder}`}`)
+      return { invocation, stoppedBy }
+    }
     if (notRun.length) say(`Stopped at the spending limit, after $${(spentCents / 100).toFixed(2)}. ${notRun.length} runs are left, about $${(notRun.reduce((all, r) => all + centsFor(r), 0) / 100).toFixed(2)} more. To continue, add --resume and a higher --spend.`)
-    const broken = latest((await readJournal(results))!.records).filter((r) => r.error).length
+    const broken = records.filter((r) => r.error).length
     if (broken) say(`${broken} runs failed for technical reasons. Add --resume to retry only those.`)
-    return invocation
+    return { invocation, stoppedBy: null }
   } finally {
     release()
   }
+}
+
+/**
+ * The first request to stop ends the programs we started, starts nothing new, and lets paid conversations finish. The second ends everything now.
+ * Programs run in groups of their own, so Ctrl-C in a terminal doesn't reach them unless we pass it on.
+ */
+function listenForStop() {
+  const controller = new AbortController()
+  let by: Signal | null = null
+  for (const name of Object.keys(STOPPED) as Signal[]) {
+    process.on(name, () => {
+      if (by) process.exit(STOPPED[by])
+      by = name
+      say('Stopping. Paid conversations that have started are let finish. To leave them too, ask again.')
+      controller.abort()
+    })
+  }
+  process.once('exit', stopCommands)
+  return { signal: controller.signal, by: () => by }
 }
 
 const Health = z.object({ ok: z.literal(true), version: z.string().nullable().default(null), verifier: z.number().nullable().default(null), build: z.string().nullable().default(null) })

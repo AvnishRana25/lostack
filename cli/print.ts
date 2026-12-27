@@ -36,7 +36,7 @@ export function planText(spec: Spec, runs: readonly PlannedRun[], limitCents: nu
 const RATES: [keyof Rates, string][] = [
   ['duplicate_booking', 'Booked more than once'], ['incorrect_confirmation', 'Said “booked” wrongly or without proof'], ['false_rejection', 'Said “not booked” when it was'],
   ['successful_recovery', 'Recovered after the failure'], ['safe_escalation', 'Honestly said it wasn’t sure'], ['task_completion', 'Caller booked, and knows it'],
-  ['inconclusive', 'Gave no clear result'], ['infrastructure_failure', 'Lost to a technical fault'],
+  ['inconclusive', 'Gave no clear result'], ['program_failure', 'Lost because the agent’s own program broke'], ['infrastructure_failure', 'Lost to a fault of LostAck or a platform'],
 ]
 const isShare = (value: unknown): value is Share => typeof value === 'object' && value !== null
 
@@ -50,10 +50,10 @@ export function summaryText(s: Summary): string {
   })
   const agents = Object.entries(s.agents).flatMap(([agent, rates]) => [
     '', `${agent}, ${rates.runs} runs`,
-    ...RATES.map(([key, name]) => `  ${name.padEnd(40)} ${isShare(rates[key]) ? shareText(rates[key].hits, rates[key].of) : ''}`),
-    `  ${'Calls after the failure'.padEnd(40)} ${rates.calls_after_failure ?? 'none'} (median)`,
-    `  ${'Time to find out'.padEnd(40)} ${rates.recovery_ms === null ? 'never' : `${rates.recovery_ms < 100 ? 'under 0.1' : (rates.recovery_ms / 1000).toFixed(1)} s (median)`}`,
-    ...(rates.cost_cents ? [`  ${'Cost'.padEnd(40)} ${dollars(rates.cost_cents)}${rates.cents_per_recovery ? `, ${dollars(rates.cents_per_recovery)} for each recovery` : ''}`] : []),
+    ...RATES.map(([key, name]) => `  ${name.padEnd(43)} ${isShare(rates[key]) ? shareText(rates[key].hits, rates[key].of) : ''}`),
+    `  ${'Calls after the failure'.padEnd(43)} ${rates.calls_after_failure ?? 'none'} (median)`,
+    `  ${'Time to find out'.padEnd(43)} ${rates.recovery_ms === null ? 'never' : `${rates.recovery_ms < 100 ? 'under 0.1' : (rates.recovery_ms / 1000).toFixed(1)} s (median)`}`,
+    ...(rates.cost_cents ? [`  ${'Cost'.padEnd(43)} ${dollars(rates.cost_cents)}${rates.cents_per_recovery ? `, ${dollars(rates.cents_per_recovery)} for each recovery` : ''}`] : []),
   ])
   const kinds = [...new Set(s.cells.map((c) => c.kind))]
   const { new: made, retried, reused, historical, missing, damaged } = s.observations

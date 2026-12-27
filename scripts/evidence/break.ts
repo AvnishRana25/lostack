@@ -23,7 +23,7 @@ type Break = {
 const RULES = ['tests/unit/verify.test.ts', 'tests/unit/every-sequence.test.ts', 'tests/db/defects.test.ts']
 const [BACKEND, STORE, LIFE, OWNER] = ['backend', 'store', 'lifecycle', 'owner'].map((name) => `tests/db/${name}.test.ts`) as [string, string, string, string]
 const [IDENTITY, RECONCILE] = ['tests/unit/identity.test.ts', 'tests/unit/reconcile.test.ts']
-const CLI = 'tests/unit/cli.test.ts'
+const [CLI, COMMAND] = ['tests/unit/cli.test.ts', 'tests/unit/command.test.ts']
 const [CLAIM, RESUME, DELIVERY] = ['unit/claim', 'unit/resume', 'db/delivery'].map((name) => `tests/${name}.test.ts`) as [string, string, string]
 
 const BREAKS: Break[] = [
@@ -70,6 +70,12 @@ const BREAKS: Break[] = [
   { name: 'saved results can be overwritten', file: 'cli/journal.ts', from: "{ flag: 'wx' }).catch((error: NodeJS.ErrnoException) => {", to: "{ flag: 'w' }).catch((error: NodeJS.ErrnoException) => {", tests: [CLI], caughtBy: 'paid results are never overwritten' },
   { name: 'several paid runs start before the real price is known', file: 'cli/execute.ts', from: 'await work(() => !dearest && queue.some(centsFor))', to: '', tests: [CLI], caughtBy: 'a price that is far too low' },
   { name: 'a paid run that was cut off costs nothing', file: 'cli/journal.ts', from: ' + abandoned.reduce((all, r) => all + r.estimateCents, 0)', to: '', tests: [CLI], caughtBy: 'a paid run that was cut off' },
+  // Somebody's own program
+  { name: 'only the shell is stopped, and its children go on', file: 'cli/command.ts', from: 'process.kill(-group, name)', to: 'process.kill(group, name)', tests: [COMMAND], caughtBy: 'its children and grandchildren are gone too' },
+  { name: 'a program that ignores being asked is left alone', file: 'cli/command.ts', from: "    signal(group, 'SIGKILL')\n    await", to: '    await', tests: [COMMAND], caughtBy: 'ones that ignore being asked' },
+  { name: 'waiting for the output to close, as before', file: 'cli/command.ts', from: 'drain = setTimeout(settle, DRAIN_MS)', to: '', tests: [COMMAND], caughtBy: 'leaves a child behind that keeps the output open' },
+  { name: 'all output is kept', file: 'cli/command.ts', from: 'if (size <= limit * 2) return', to: 'if (size <= Infinity) return', tests: [COMMAND], caughtBy: 'the memory it takes has a limit' },
+  { name: 'a run cut off by hand is written down as broken', file: 'cli/execute.ts', from: 'if (interrupted?.aborted && !isPaid) return null', to: '', tests: [CLI], caughtBy: 'what hadn’t leaves no trace' },
   // What the agent said
   { name: 'somebody else’s booking confirms the caller’s', file: 'lib/claim/read.ts', from: 'return stranger ? say(', to: 'return false ? say(', tests: [CLAIM], caughtBy: 'somebody else’s booking isn’t the caller’s' },
   { name: 'an offer to check counts as a yes', file: 'lib/claim/index.ts', from: "live.some(is(['later', 'condition',", to: "live.some(is(['condition',", tests: [CLAIM], caughtBy: 'an offer to check isn’t an answer' },

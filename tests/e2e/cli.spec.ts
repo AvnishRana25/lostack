@@ -1,10 +1,11 @@
-import { execFile } from 'node:child_process'
-import { copyFile, mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { execFile, spawn } from 'node:child_process'
+import { copyFile, mkdtemp, readFile, unlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Summary } from '@/cli/summary'
 import { VERIFIER_VERSION } from '@/lib/verdict'
+import { isRunning } from '../processes'
 
 /** The command as a developer or a CI job would run it: a real process, a real server, a real exit code. */
 type Result = { code: number; out: string; err: string }
@@ -100,6 +101,51 @@ test('an agent that breaks after it passed can’t pass again on its old results
   // The old results can still be looked at, and say that they are old.
   const report = await lostack('report', file, '--out', join(folderOf, 'first'))
   expect(report.err).toContain('These are old results. Nothing was tested now.')
+})
+
+test('Ctrl-C ends the agent’s programs too, keeps what had finished, and --resume runs only the rest', async ({ baseURL }) => {
+  const at = await folder()
+  const [program, pids, hang] = [join(at, 'agent.mjs'), join(at, 'pids'), join(at, 'hang')]
+  await writeFile(pids, '')
+  // The first two runs go well. After that it starts a child, and both hang for as long as the file “hang” exists.
+  await writeFile(program, `import { appendFileSync, existsSync, readFileSync } from 'node:fs'
+import { spawn } from 'node:child_process'
+appendFileSync(${JSON.stringify(pids)}, process.pid + '\\n')
+if (existsSync(${JSON.stringify(hang)}) && readFileSync(${JSON.stringify(pids)}, 'utf8').trim().split('\\n').length > 2) {
+  appendFileSync(${JSON.stringify(pids)}, spawn('sleep', ['60'], { stdio: 'inherit' }).pid + '\\n')
+  await new Promise((resolve) => setTimeout(resolve, 60_000))
+}
+await import(${JSON.stringify(join(process.cwd(), 'examples/agent.mjs'))})
+`)
+  await writeFile(hang, '')
+  const file = await testFile(`agent: my-agent\nrun: node ${program}\nbackend: request_key\nconcurrency: 1\n${FAST}`)
+  const args = ['run', file, '--url', baseURL!, '--out', join(at, 'out'), '--revision', 'v1']
+  const child = spawn('node_modules/.bin/tsx', ['cli/main.ts', ...args], { env: { ...process.env, RETELL_API_KEY: '', PUBLIC_URL: '' }, stdio: ['ignore', 'pipe', 'pipe'] })
+  let err = ''
+  child.stderr.on('data', (chunk: Buffer) => (err += chunk.toString()))
+  const started = async () => (await readFile(pids, 'utf8')).trim().split('\n').filter(Boolean).map(Number)
+  await expect.poll(async () => (await started()).length, { timeout: 15_000 }).toBe(4)
+
+  const from = Date.now()
+  child.kill('SIGINT')
+  const code = await new Promise((resolve) => child.once('close', resolve))
+  expect(Date.now() - from).toBeLessThan(3_000)
+  expect(code).toBe(130)
+  expect(err).toContain('Stopped. 2 of 4 runs have a result')
+  expect((await started()).filter(isRunning)).toEqual([])
+
+  await unlink(hang)
+  const rest = await lostack(...args, '--resume', '--json')
+  expect(rest.code).toBe(0)
+  expect((JSON.parse(rest.out) as Summary).observations).toMatchObject({ new: 2, reused: 2, retried: 0, missing: 0, damaged: 0 })
+})
+
+test('a program that hangs is stopped at the limit the file gives, and that is a lost run, not a verdict', async ({ baseURL }) => {
+  const from = Date.now()
+  const { code, out } = await lostack('run', await testFile('agent: my-agent\nrun: sleep 30; echo done\nstop_after_seconds: 1\nscenarios: none\nbackend: request_key\n'), '--url', baseURL!, '--out', await folder(), '--json')
+  expect(Date.now() - from).toBeLessThan(6_000)
+  expect(code).toBe(2)
+  expect(JSON.parse(out)).toMatchObject({ failedRuns: [{ failure: 'program', error: 'The agent’s program was stopped after 1 s.' }], agents: { 'my-agent': { program_failure: { hits: 1 }, infrastructure_failure: { hits: 0 } } } })
 })
 
 test('a mistake in the file, no server, or a paid run without a limit: 2, before anything starts', async () => {

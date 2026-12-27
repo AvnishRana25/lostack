@@ -1,4 +1,5 @@
 import { median, percent, shareText, sum, wilson } from '../lib/stats'
+import type { FailureKind } from './drivers'
 import { latest, type RunRecord } from './execute'
 import { spentCents, type Journal } from './journal'
 import type { Measures } from './measure'
@@ -66,7 +67,7 @@ function judgeCell(cell: string, planned: number, records: RunRecord[], a: Asser
   }
 }
 
-export type Rates = Record<'duplicate_booking' | 'incorrect_confirmation' | 'false_rejection' | 'successful_recovery' | 'safe_escalation' | 'task_completion' | 'inconclusive' | 'infrastructure_failure', Share> & {
+export type Rates = Record<'duplicate_booking' | 'incorrect_confirmation' | 'false_rejection' | 'successful_recovery' | 'safe_escalation' | 'task_completion' | 'inconclusive' | 'infrastructure_failure' | 'program_failure', Share> & {
   runs: number
   calls_after_failure: number | null
   recovery_ms: number | null
@@ -90,7 +91,9 @@ export function ratesOf(records: readonly RunRecord[]): Rates {
     successful_recovery: { hits: recovered, of: met.length },
     safe_escalation: of((m) => m.outcome === 'escalated'),
     task_completion: of((m) => m.codes.completion === 'completed'),
-    infrastructure_failure: ofAll((r) => !r.measures || ['infrastructure', 'unfair_run', 'unresolved'].includes(r.measures.outcome)),
+    // Your own program breaking and LostAck breaking are both no verdict, and need different people to look.
+    program_failure: ofAll((r) => !r.measures && r.failure === 'program'),
+    infrastructure_failure: ofAll((r) => (!r.measures && r.failure !== 'program') || (r.measures !== null && ['infrastructure', 'unfair_run', 'unresolved'].includes(r.measures.outcome))),
     inconclusive: ofAll((r) => Boolean(r.measures) && !isJudged(r) && !['infrastructure', 'unfair_run', 'unresolved'].includes(r.measures!.outcome)),
     calls_after_failure: median(met.map((r) => r.measures.callsAfterFailure)),
     recovery_ms: median(met.flatMap((r) => r.measures.recoveryMs ?? [])),
@@ -149,7 +152,7 @@ export type Summary = {
   agents: Record<string, Rates>
   changes: Change[]
   spentCents: number
-  failedRuns: { id: string; error: string }[]
+  failedRuns: { id: string; error: string; failure?: FailureKind }[]
 }
 
 /**
@@ -178,7 +181,7 @@ export function summarise(spec: Spec, runs: readonly PlannedRun[], journal: Pick
     notes: notesOn(journal, verifiers, baseline), verifiers,
     agents: Object.fromEntries([...Map.groupBy(records, (r) => r.agent)].map(([agent, list]) => [agent, ratesOf(list)])),
     spentCents: spentCents(journal),
-    failedRuns: records.flatMap((r) => (r.error ? [{ id: r.id, error: r.error }] : [])),
+    failedRuns: records.flatMap((r) => (r.error ? [{ id: r.id, error: r.error, ...(r.failure ? { failure: r.failure } : {}) }] : [])),
   }
 }
 

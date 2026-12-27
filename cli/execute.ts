@@ -1,6 +1,6 @@
 import { redact } from '../lib/redact'
 import type { SessionView } from '../lib/store'
-import { kindOf, type Drive } from './drivers'
+import { kindOf, kindOfFailure, type Drive, type FailureKind } from './drivers'
 import { append, createJournal, JournalError, readJournal, setAsideFragment, spentCents, stamp, type Invocation, type Journal } from './journal'
 import { measure, type Measures } from './measure'
 import { differences, type Provenance } from './provenance'
@@ -22,11 +22,16 @@ export type RunRecord = {
   /** Null when the run broke before there was a result. Those are counted, never dropped. */
   measures: Measures | null
   error: string | null
+  /** Whose fault that was. Missing in results from before version 0.4. */
+  failure?: FailureKind
   /** Redacted, and enough to judge the run again. */
   evidence: Pick<SessionView, 'setup' | 'intent' | 'attempts' | 'bookings' | 'said' | 'verdict'> | null
 }
-export type Options = { provenance: Provenance; limitCents: number; resume?: boolean; onRun?: (record: RunRecord, done: number, total: number) => void }
+export type Options = { provenance: Provenance; limitCents: number; resume?: boolean; interrupted?: AbortSignal; onRun?: (record: RunRecord, done: number, total: number) => void }
 export type Progress = { invocation: string; notRun: PlannedRun[]; spentCents: number }
+
+/** Longer than it takes to stop a program, children included. */
+const STOPPING_MS = 1_000
 
 /** A run is done once it has a result. A broken one is tried again when you continue, and both tries stay in the file. */
 export const latest = (records: readonly RunRecord[]) => [...new Map(records.map((r) => [r.id, r])).values()]
@@ -43,7 +48,7 @@ async function openEarlier(path: string, provenance: Provenance): Promise<Journa
   return earlier
 }
 
-export async function execute(spec: Spec, path: string, drive: Drive, { provenance, limitCents, resume = false, onRun = () => {} }: Options): Promise<Progress> {
+export async function execute(spec: Spec, path: string, drive: Drive, { provenance, limitCents, resume = false, interrupted, onRun = () => {} }: Options): Promise<Progress> {
   const runs = plan(spec)
   const earlier = resume ? await openEarlier(path, provenance) : null
   const finished = new Set(earlier?.records.filter((r) => r.measures).map((r) => r.id))
@@ -62,7 +67,7 @@ export async function execute(spec: Spec, path: string, drive: Drive, { provenan
   let dearest = Math.max(0, ...records.filter((r) => r.kind === 'live').map((r) => r.costCents))
 
   const work = async (goOn: () => boolean) => {
-    while (goOn()) {
+    while (goOn() && !interrupted?.aborted) {
       const next = queue[0]
       if (!next) return
       const paid = centsFor(next)
@@ -71,8 +76,13 @@ export async function execute(spec: Spec, path: string, drive: Drive, { provenan
       queue.shift()
       reserved += estimate
       if (paid) await append(path, { type: 'started', run: next.id, at: new Date().toISOString(), estimateCents: estimate })
-      const record = await runOne(next, drive, invocation.id)
+      const record = await runOne(next, drive, invocation.id, interrupted)
       reserved -= estimate
+      // Cut off by hand: it showed nothing and broke nothing, so nothing is written down, and continuing runs it again.
+      if (!record) {
+        queue.unshift(next)
+        return
+      }
       // A paid run that broke may still have been charged for. Without a figure, assume the estimate.
       const costCents = paid && !record.costCents ? estimate : record.costCents
       const kept = { ...record, costCents }
@@ -90,15 +100,35 @@ export async function execute(spec: Spec, path: string, drive: Drive, { provenan
   return { invocation: invocation.id, notRun: queue, spentCents: spent }
 }
 
-async function runOne(run: PlannedRun, drive: Drive, invocation: string): Promise<RunRecord> {
+/** Null if somebody stopped it before there was a result. A paid conversation is always let finish, because it costs the same either way. */
+async function runOne(run: PlannedRun, drive: Drive, invocation: string, interrupted?: AbortSignal): Promise<RunRecord | null> {
   const startedAt = new Date()
   const base = { id: run.id, cell: run.cell, agent: run.agent.label, scenario: run.scenario, kind: kindOf(run.agent), invocation, startedAt: startedAt.toISOString() }
   const took = () => Date.now() - startedAt.getTime()
+  const isPaid = centsFor(run) > 0
   try {
-    const { view, costCents } = await drive(run)
+    const driven = drive(run, interrupted)
+    const { view, costCents } = await (isPaid ? driven : unlessStopped(driven, interrupted))
     const { setup, intent, attempts, bookings, said, verdict } = redact(view)
     return { ...base, tookMs: took(), costCents, measures: measure(view), error: null, evidence: { setup, intent, attempts, bookings, said, verdict } }
   } catch (error) {
-    return { ...base, tookMs: took(), costCents: 0, measures: null, error: error instanceof Error ? error.message : String(error), evidence: null }
+    if (interrupted?.aborted && !isPaid) return null
+    return { ...base, tookMs: took(), costCents: 0, measures: null, error: error instanceof Error ? error.message : String(error), failure: kindOfFailure(error), evidence: null }
+  }
+}
+
+/** A program of the developer's own ends within moments of being stopped, so that is waited for. Anything else is only us waiting. */
+async function unlessStopped<T>(work: Promise<T>, interrupted?: AbortSignal): Promise<T> {
+  if (!interrupted) return work
+  let onAbort: () => void = () => undefined
+  const stopped = new Promise<never>((_, reject) => {
+    onAbort = () => setTimeout(() => reject(new Error('Stopped.')), STOPPING_MS)
+    if (interrupted.aborted) onAbort() // while the run was being started
+    else interrupted.addEventListener('abort', onAbort, { once: true })
+  })
+  try {
+    return await Promise.race([work, stopped])
+  } finally {
+    interrupted.removeEventListener('abort', onAbort)
   }
 }

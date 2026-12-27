@@ -43,7 +43,7 @@ test('the experiment that found the defect: a good agent, then the same command 
   await writeFile(join(folder, 'agent.mjs'), 'process.exit(7)')
   await expect(go(spec(), crashes)).rejects.toThrow(/never overwritten/) // the same folder is refused
   path = join(folder, 'second', RESULTS) // what the command does by itself
-  expect(await go(spec(), crashes)).toMatchObject({ exit: 2, observations: { new: 4 }, failedRuns: expect.arrayContaining([{ id: expect.any(String), error: 'exit code 7' }]) })
+  expect(await go(spec(), crashes)).toMatchObject({ exit: 2, observations: { new: 4 }, failedRuns: expect.arrayContaining([{ id: expect.any(String), error: 'exit code 7', failure: 'unknown' }]) })
 })
 
 describe('continuing', { concurrent: false }, () => {
