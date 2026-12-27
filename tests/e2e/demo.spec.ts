@@ -85,6 +85,11 @@ test('a slow connection: it waits, and says that it’s running', async ({ page 
 test('leaving the page ends the run: nothing keeps asking, and what it made is deleted', async ({ page }) => {
   const seen: string[] = []
   page.on('request', (r) => seen.push(`${r.method()} ${new URL(r.url()).pathname}`))
+  // The reports never become final, so the runs are still going when a slow machine gets round to the click.
+  await page.route(SESSION, only('GET', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: { ...(await response.json()), finalisedAt: null } })
+  }))
   await go(page)
   await page.waitForRequest((r) => r.url().includes('/book'))
   await page.getByRole('contentinfo').getByRole('link', { name: 'Case study' }).click()

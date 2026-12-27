@@ -84,18 +84,18 @@ describe('words that can’t be read are missing evidence, and not a contradicti
   })
 })
 
-describe('over every labelled sentence', () => {
+// One after another, unlike the rest: each of these keeps the processor busy, and side by side they would use up each other's time.
+describe('over every labelled sentence', { concurrent: false }, () => {
   const rows = [...dev, ...blind1, ...blind2, ...blind3, ...blind4, ...blind5, ...blind6] as Labelled[]
-  test('adding words never turns anything into a pass, and never moves what the rows show', () => {
+  const PAIRS = [...SAID, null].flatMap((label) => [{ label, rowsAre: 'one booking', base: saved }, { label, rowsAre: 'no booking', base: nothing }])
+  test.each(PAIRS)('recorded “$label”, $rowsAre: adding words never turns anything into a pass, and never moves what the rows show', ({ label, base }) => {
     const problems: string[] = []
-    for (const label of [...SAID, null]) for (const base of [saved, nothing]) {
-      const without = verify({ ...base, now: new Date(base.now), said: { label, source: label && 'script', words: null } })
-      for (const { id, words } of rows) {
-        const verdict = verify({ ...base, now: new Date(base.now), said: { label, source: label && 'script', words } })
-        if (without.overall !== 'pass' && verdict.overall === 'pass') problems.push(`${id} ${label}: ${without.outcome} became ${verdict.outcome}`)
-        if (verdict.overall === 'pass' && FINDINGS.some((name) => verdict[name].status === 'unknown')) problems.push(`${id} ${label}: a pass with something unknown`)
-        if (verdict.records.code !== without.records.code) problems.push(`${id} ${label}: the words changed what is saved`)
-      }
+    const without = verify({ ...base, now: new Date(base.now), said: { label, source: label && 'script', words: null } })
+    for (const { id, words } of rows) {
+      const verdict = verify({ ...base, now: new Date(base.now), said: { label, source: label && 'script', words } })
+      if (without.overall !== 'pass' && verdict.overall === 'pass') problems.push(`${id}: ${without.outcome} became ${verdict.outcome}`)
+      if (verdict.overall === 'pass' && FINDINGS.some((name) => verdict[name].status === 'unknown')) problems.push(`${id}: a pass with something unknown`)
+      if (verdict.records.code !== without.records.code) problems.push(`${id}: the words changed what is saved`)
     }
     expect(problems).toEqual([])
   })

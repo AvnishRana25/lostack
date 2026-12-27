@@ -42,19 +42,21 @@ async function go(script: Script, { signal = new AbortController().signal, limit
   const from = performance.now()
   try {
     const result = await runLive('careful', { scenario: 'none', contract: 'no_protection' }, { base, signal, onChange: (next) => views.push(next), limits }).then((final) => ({ final, error: null }), (error: LiveError) => ({ final: null, error }))
-    const ms = performance.now() - from
+    const ended = performance.now()
+    const ms = ended - from
     await new Promise((resolve) => setTimeout(resolve, 60)) // anything left running would show itself now
     const looks = seen.looks
     await new Promise((resolve) => setTimeout(resolve, 60))
     expect(seen.looks).toBe(looks) // whatever happened, nobody is still asking
-    return { ...result, views, seen, ms }
+    return { ...result, views, seen, ms, ended }
   } finally {
     close()
   }
 }
 
 test('a run that goes well ends with the final report, and shows each step on the way', async () => {
-  const { final, views, seen } = await go({ look: (n, { finishes }) => [200, view(finishes > 0 && n > 4)] })
+  // Real limits here, or a slow machine would start twice.
+  const { final, views, seen } = await go({ look: (n, { finishes }) => [200, view(finishes > 0 && n > 4)] }, { limits: { ...FAST, answerMs: 5_000, runMs: 10_000 } })
   expect(final?.finalisedAt).toBeTruthy()
   expect(views.length).toBeGreaterThan(1)
   expect(seen).toMatchObject({ starts: 1, finishes: 1, deleted: 0 })
@@ -66,7 +68,7 @@ describe('starting', () => {
     expect(error).toMatchObject({ kind })
     expect(error!.message).toMatch(/try again|again/i)
     expect([seen.looks, seen.finishes]).toEqual([0, 0])
-    expect(ms).toBeLessThan(1_500)
+    expect(ms).toBeLessThan(2_400) // less than runMs, so it's the limit for one answer that ended it
   })
   test('a short outage is waited out', async () => {
     const { final, seen } = await go({ start: (n) => (n === 1 ? [503, {}] : [201, { token: 't', key: 'k', intent: INTENT }]) })
@@ -118,10 +120,16 @@ describe('watching', () => {
 
 test('leaving the page ends everything at once: requests, waiting and the agent itself', async () => {
   const controller = new AbortController()
-  setTimeout(() => controller.abort(), 120)
-  const { final, error, seen, ms } = await go({ tool: () => 'hang' }, { signal: controller.signal })
+  let left = 0
+  // Only once the agent is waiting for an answer. Before the test has started there would be nothing to delete.
+  const tool = (): Answer => {
+    left ||= performance.now()
+    controller.abort()
+    return 'hang'
+  }
+  const { final, error, seen, ended } = await go({ tool }, { signal: controller.signal })
   expect(final).toBeNull()
   expect(error).toMatchObject({ name: 'AbortError' })
-  expect(ms).toBeLessThan(400)
+  expect(ended - left).toBeLessThan(1_000) // the agent alone would have waited for 1.5 s
   expect([seen.finishes, seen.deleted]).toEqual([0, 1])
 })
