@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { GUIDE, REPO } from '@/lib/links'
+import { GUIDE, source } from '@/lib/links'
 import { Choice } from './Choice'
 import { Copy } from './Copy'
 import styles from './Workflow.module.css'
@@ -23,7 +23,7 @@ export function Workflow({ file, command, outputs }: { file: string; command: st
             <div><dt><code>1</code></dt><dd>A case broke one, or got worse than your baseline beyond chance</dd></div>
             <div><dt><code>2</code></dt><dd>It can’t be said. Too few results is never a pass</dd></div>
           </dl>
-          <p className={styles.links}><a href={`${GUIDE}#test-it-in-ci`}>Read the guide</a><a href={`${REPO}/tree/feat/v1/examples`}>See the examples</a></p>
+          <p className={styles.links}><a href={`${GUIDE}#test-it-in-ci`}>Read the guide</a><a href={`${source('examples')}`}>See the examples</a></p>
         </div>
         <div className={styles.code}>
           <Choice legend="The same agent, on a backend with" name="workflow" value={backend} onChange={setBackend} options={[['request_key', 'Request IDs: exit 0'], ['no_protection', 'No protection: exit 1']]} />

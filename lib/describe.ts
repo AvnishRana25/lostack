@@ -14,11 +14,14 @@ export function describe(attempt: AttemptRow): Account {
   return { asked: asked(attempt), did: did(attempt), got: got(attempt), trouble: Boolean(goneAt(attempt)) || attempt.status === 504 }
 }
 
+/** In a shared report it has been replaced by a label already, like “request ID 1”. */
+const idText = (id: string) => (id.startsWith('request ID ') ? id : `request ID ${id.slice(0, 8)}`)
+
 function asked({ tool, args, outcome }: AttemptRow): string {
   if (outcome === 'bad_request') return `Called ${tool} with details the calendar couldn’t read`
   switch (tool) {
     case 'check_slots': return `What’s free on ${args.date}?`
-    case 'book': return `Book ${args.date} at ${args.time} for ${args.name}${args.request_id ? `, request ID ${args.request_id.slice(0, 8)}` : ''}`
+    case 'book': return `Book ${args.date} at ${args.time} for ${args.name}${args.request_id ? `, ${idText(args.request_id)}` : ''}`
     case 'find_booking': return `Is there a booking for ${args.name ?? args.phone}?`
     case 'cancel_booking': return `Cancel ${args.booking_id}`
   }

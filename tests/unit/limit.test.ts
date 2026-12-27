@@ -49,6 +49,37 @@ describe('who is calling', { concurrent: false }, () => {
   })
 })
 
+describe('the built app loads this file more than once', { concurrent: false }, () => {
+  test('and still counts each caller only once, whether they use the API, a form or a page', async () => {
+    const [api, form] = [await withHeader('x-real-ip'), await withHeader('x-real-ip')]
+    expect(api.mayStart).not.toBe(form.mayStart)
+    const visitor = from({ 'x-real-ip': '203.0.113.99' })
+    const tries = Array.from({ length: 60 }, (_, i) => (i % 2 ? api : form).mayStart(visitor))
+    expect(tries.filter(Boolean)).toHaveLength(40)
+    const leave = api.enter('shared', 6)!
+    expect(form.enter('shared', 1)).toBeNull()
+    leave()
+  })
+})
+
+describe('what somebody could use up', { concurrent: false }, () => {
+  test('guessing addresses of tests stops at a limit, and real tests from the same place go on', async () => {
+    const { isRealTest, looksLikeToken, mayAsk } = await withHeader('x-real-ip')
+    const headers = from({ 'x-real-ip': '203.0.113.60' })
+    const guess = (i: number) => `guess-${String(i).padStart(4, '0')}-${'x'.repeat(20)}`
+    isRealTest('a-real-test-address-of-32-letters')
+    expect(Array.from({ length: 100 }, (_, i) => mayAsk(guess(i), headers)).filter(Boolean)).toHaveLength(60)
+    expect(mayAsk('a-real-test-address-of-32-letters', headers)).toBe(true)
+    expect(looksLikeToken('../../etc')).toBe(false)
+  })
+  test('a whole IPv6 range has a daily limit', async () => {
+    const { mayStart } = await withHeader('x-real-ip')
+    const started = Array.from({ length: 500 }, (_, i) => mayStart(from({ 'x-real-ip': `2001:db8:77:${(i % 250).toString(16)}::1` }))).filter(Boolean).length
+    expect(started).toBe(400)
+    expect(mayStart(from({ 'x-real-ip': '203.0.113.62' }))).toBe(true)
+  })
+})
+
 test('one test can’t hold more than six calls open at once', () => {
   const leave = enter('t', 5)!
   expect(enter('t', 2)).toBeNull()

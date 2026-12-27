@@ -1,3 +1,4 @@
+import { readText } from '@/lib/body'
 import { afterAll, describe, expect, test, vi } from 'vitest'
 import { chooseSetup, setChecking, setSecret, shareReport } from '@/app/actions'
 import { GET } from '@/app/api/sessions/[key]/route'
@@ -6,6 +7,9 @@ import { SLOW_CONNECTIONS, slowDb } from '@/lib/db'
 import { addWords, checkConnection, deleteTest, finish, requireSecret, setSharing, viewByKey, viewReport } from '@/lib/store'
 import type { Sharing } from '@/lib/types'
 import { ASK, cleanUp, finish as finishByToken, rowsSaved, send, session, view } from '../helpers'
+
+/** Next.js only knows a visitor's headers while it answers one. */
+vi.mock('next/headers', () => ({ headers: async () => new Headers() }))
 
 vi.mock('next/cache', () => ({ refresh: () => undefined }))
 afterAll(cleanUp)
@@ -78,6 +82,14 @@ describe('what an agent sends can’t do anything in a report', () => {
     expect(JSON.stringify(await view(token))).toContain('Priya_Raman') // its owner needs to see what was wrong
     expect(JSON.stringify(await viewReport(slug))).not.toContain('Priya_Raman')
   })
+})
+
+test('stalled uploads are cut off, and only so many are read at once', { concurrent: false }, async () => {
+  const stalled = () => readText(new Request('http://test.local', { method: 'POST', body: new ReadableStream({ start() {} }), duplex: 'half' } as RequestInit), 1_000, 300)
+  const results = await Promise.all(Array.from({ length: 210 }, stalled))
+  expect(results.filter((r) => 'problem' in r && r.problem === 'busy')).toHaveLength(10)
+  expect(results.filter((r) => 'problem' in r && r.problem === 'too_slow')).toHaveLength(200)
+  expect(await readText(new Request('http://test.local', { method: 'POST', body: 'x' }), 1_000)).toEqual({ text: 'x' })
 })
 
 describe('one person can’t use up what everybody needs', { concurrent: false }, () => {

@@ -4,16 +4,17 @@ Three kinds of result are kept apart here, and must never be added together.
 
 | Kind | What it can show | So far |
 |---|---|---|
-| **Scripted.** Our own two sample agents, no model | That LostAck tells good behaviour from bad | All 32 combinations on the home page, and every test run |
+| **Scripted.** Our own two sample agents, no model | That LostAck tells good behaviour from bad | All 32 combinations on the home page, and every test run. Since version 0.4 also an agent in Python that shares no code with LostAck: 64 runs, 16 cases for each of two prompts |
 | **Real model, run by us** | How one model, prompt and script behaved | 43 Retell chats, one model, one day |
 | **Run by somebody else** | That it's useful outside this project | **None** |
 
-**Sentences** for testing how an agent's words are read are a fourth kind: 577 of them, all written and labelled by AI. [Their scores](../tests/fixtures/claims/README.md) say nothing about agents.
+**Sentences** for testing how an agent's words are read are a fourth kind: 877 of them, all written and labelled by AI. [Their scores](../tests/fixtures/claims/README.md) say nothing about agents.
 
 ## The matrix
 | | Conversations | Failures | Backends | Status |
 |---|---|---|---|---|
 | Scripted agents | None needed | All 4 | All 4 | Done. Free to repeat: [`1-scripted.yaml`](../examples/matrix/1-scripted.yaml) |
+| A Python agent, two prompts | None needed | All 4 | All 4 | Done. Free to repeat: [`5-independent-agent.yaml`](../examples/matrix/5-independent-agent.yaml) |
 | Retell chat, `tell-1` | Standard | Saved, not saved | Checks first | **Done**, 40 chats: [the study](CASE-STUDY.md) |
 | Retell chat: which advice matters? | Standard | Normal, saved, not saved | Checks first | Planned, 120 chats, about $8.40: [`2-retell-advice.yaml`](../examples/matrix/2-retell-advice.yaml) |
 | Retell chat: difficult callers | All 4 | Normal, saved, slow save | Checks first, one per slot | Planned, 240 chats, about $24: [`3-retell-callers.yaml`](../examples/matrix/3-retell-callers.yaml) |
@@ -21,11 +22,28 @@ Three kinds of result are kept apart here, and must never be added together.
 | Vapi chat | Standard | Normal, saved, not saved | Checks first | Planned, 30 chats, about $1.50: [`4-vapi-first.yaml`](../examples/matrix/4-vapi-first.yaml) |
 | Retell or Vapi, voice | By hand | Saved, not saved | Checks first | Not planned in code. A web call needs a browser and a microphone, and a phone call needs a number |
 
+### What each kind of evidence is
+| | Scripted agent | Stand-in for the platform | Recorded | Live, on today's code |
+|---|---|---|---|---|
+| Any program or web request | Yes, two in JavaScript and one in Python | | | Yes, by us |
+| Retell, by chat | | Yes, written from its docs | **43 chats**, 25 December 2026, version 1 | **Outstanding.** Needs `RETELL_API_KEY`, a public address, and about $0.07 a chat |
+| Retell, by voice | | No | No | **Outstanding.** Needs a phone number or a microphone |
+| Vapi, by chat | | Yes, written from its docs | No | **Outstanding.** Needs `VAPI_API_KEY`, a public address, and about $0.05 a chat |
+| Somebody else's agent | | | No | **Outstanding.** Nobody has tried yet |
+
+**To close the first gap,** with your own key in `.env` and LostAck reachable at `PUBLIC_URL`:
+```bash
+pnpm lostack run examples/matrix/2-retell-advice.yaml --spend 2 --revision "$(git rev-parse --short HEAD)"
+```
+```bash
+pnpm lostack run examples/matrix/4-vapi-first.yaml --spend 1 --revision "$(git rev-parse --short HEAD)"
+```
+
 **See any plan for free.** It contacts nobody:
 ```bash
 pnpm lostack run examples/matrix/2-retell-advice.yaml --dry-run
 ```
-Paid ones also need `--spend`, `PUBLIC_URL` and the platform's key. The costs are estimates. Retell and Vapi both report what a chat really cost, and LostAck stops at the limit you give.
+Paid ones also need `--spend`, `PUBLIC_URL` and the platform's key. The costs are estimates. Retell and Vapi both report what a chat really cost, and LostAck starts no run that would pass the limit you give, going by what earlier ones cost. It can't cap what a platform charges, so set a limit there too.
 
 ## What their documentation says, checked on 25 December 2026
 | | Retell | Vapi |

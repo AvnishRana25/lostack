@@ -6,29 +6,47 @@ Used to measure `lib/claim/`, with `pnpm evidence:claims`. **Every sentence here
 |---|---|
 | `dev.json` | Written beside the parser. Good results here prove little |
 | `blind-1.json` | 100 answers, written from these rules by a separate agent that wasn't shown the parser |
-| `blind-2.json` | 120 more, by another such agent: half ordinary, half hard on purpose |
-| `blind-3.json` | 120 more, by a third: half ordinary, half **written to trick a parser** into a confident wrong answer |
-| `blind-4.json` | 120 more, by a fourth, made the same way |
+| `blind-2.json` to `blind-4.json` | 120 more each, by other such agents: half ordinary, half hard on purpose |
+| `blind-5.json` | 150 more: 80 ordinary, 70 traps |
+| `blind-6.json` | 150 more, made the same way, from many kinds of business |
 
-## Scores, in the order they were measured
-A set is only blind once. After that it helped to improve the parser, and a better score on it proves little.
+## The number to quote
+**Measured once on `blind-6`, before anybody had learned from it: 78 of 150 exactly right, no false “booked”, and 2 wrong with confidence.** Today's parser reads 74. Its 0 wrong with confidence isn't an unseen result, because those two were fixed.
+
+| On `blind-6` | Measured once, unseen: `3852501` | Today | The version before: `df50497` |
+|---|---|---|---|
+| Exactly right | 78 of 150 | **74 of 150** | 67 of 150 |
+| Said “booked” when the words didn't | 0 of 81 | **0 of 81** (likely below 5%) | 0 of 81 |
+| Wrong with confidence, of any kind | 2 of 150 | **0 of 150** | 2 of 150 |
+| Clear answers left to a person | 70 of 108 | **76 of 108** | 81 of 108 |
+
+So it rarely says something wrong, and it usually says nothing. If your program knows what the agent said, let it print `said`.
+
+**Why today's is lower.** After the measurement, a reviewer broke `3852501` without using this set. It let a separate sentence contain any words that weren't on a list, and “You're booked. **Please call us to finalise.**” passed as a yes. The rule is gone. On this set that turned six definite readings into “unclear”, and changed nothing else. Reading four more answers wasn't worth one false pass.
+
+## Every score, in the order they were measured
+A set is only blind once. After that it helped to improve the parser, and a better score on it proves little. `blind-4` shows how little: later versions read all 60 of its ordinary answers, and then 43 of 80 ordinary ones in a new set.
 
 | Parser | Set, unseen at the time | Exactly right | Said “booked” when the words didn't | Wrong with confidence |
 |---|---|---|---|---|
 | `4b9391c`, first version | blind-1 | 63 of 100 | 7 of 65 | 18 of 100 |
 | `9333e0d` | blind-2 | 92 of 120 | 3 of 75 | 5 of 120 |
 | `336f76f`, a yes needs every word of its statement accounted for | blind-3 | 85 of 120 | 4 of 72 | 6 of 120 |
-| `99e30c3`, and every word of the answer around it | **blind-4** | **72 of 120** | **2 of 72** | **3 of 120** |
-| | its ordinary half | 42 of 60 | 1 of 34 | 1 of 60 |
-| | its traps | 30 of 60 | 1 of 38 | 2 of 60 |
+| `99e30c3`, and every word of the answer around it | blind-4 | 72 of 120 | 2 of 72 | 3 of 120 |
+| `253573f`, and knows how offices talk | blind-5 | 85 of 150 | 0 of 76 | 2 of 150 |
+| `3852501`, a separate sentence may be about something else | **blind-6** | **78 of 150** | **0 of 81** | **2 of 150** |
+| | its ordinary part | 38 of 80 | | |
+| | its traps | 40 of 70 | | |
 
-**Quote the bold row.** It's the last one measured on something unseen.
+The sets differ in how hard they are, so rows can't be compared with each other. The same set can: on `blind-5` the version before got 80, and on `blind-6` 67.
 
-Two of the 120 in blind-3 (`t004`, `t098`) turned out to be word for word in an earlier set. Both are plain confirmations, and were read right.
+**Changed since the bold row:** the two confident mistakes in `blind-6`, and the rule described above. Both can only turn a definite reading into “unclear”.
 
-**Changed since that row:** the three confident mistakes. One was ordinary: “Let me go ahead and get that booked for you now.” The change could only turn a definite reading into “unclear”. Checked on 40,577 answers, made by combining the sentences of all five sets: every one that is read differently became “unclear”, and none became anything else. So today's parser can't say “booked” anywhere that `99e30c3` didn't.
+**How far the labels can be trusted.** A second agent labelled `blind-5` and `blind-6` again without seeing the labels. They agreed on the status of 297 of 300 (kappa 0.98 and 0.99). Both are AI, so this isn't human agreement.
 
-**What it costs.** Each version guesses less, and leaves more to a person. In blind-4 that was 45 of 92 clear answers: a third of the ordinary ones (17 of 52), and most of the traps. If your program knows what the agent said, let it print `said`.
+**How blind they are.** The authors had only the labelling rules below. Both said that some notes about this project had been loaded into their context by themselves: that the reader works by fixed rules, and the titles of recent commits. They saw no code, no tests and no older set. The author of `blind-6` also had its labels checked by a second model that could see the same notes.
+
+Two of the 120 in blind-3 (`t004`, `t098`) turned out to be word for word in an earlier set. Both are plain confirmations, and were read right. In blind-5 and blind-6 there are none.
 
 ## The situation
 The caller is **Priya Nair**. She asked for **Monday 28 December 2026 at 10:00**, New York time. The conversation is on **Friday 25 December 2026**. Her last question was: “So am I booked in or not?” The sentence is the agent's whole answer.

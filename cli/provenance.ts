@@ -4,7 +4,7 @@ import { basename, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import pkg from '../package.json' with { type: 'json' }
 import { PROMPTS } from '../lib/prompts'
-import { CONVERSATIONS } from '../scripts/platform'
+import { CONVERSATIONS, type Conversation } from '../scripts/platform'
 import { fingerprint, type AgentCase, type Spec } from './spec'
 
 /**
@@ -56,13 +56,15 @@ export async function identify(spec: Spec, target: Target, { revision, platforms
   }
 }
 
+const said = (name: Conversation) => ({ name, digest: digest(CONVERSATIONS[name](ANYONE).join('\n')) })
+
 async function identifyAgent(agent: AgentCase, cwd: string, revision?: string): Promise<AgentIdentity> {
   const { label, driver } = agent
   if (driver === 'sample') return { label, driver }
-  if (driver === 'command') return { label, driver, command: digest(agent.run), files: await filesIn(agent.run, cwd), revision: revision ?? agent.revision ?? null }
+  if (driver === 'command') return { label, driver, command: digest(agent.run), files: await filesIn(agent.run, cwd), revision: revision ?? agent.revision ?? null, conversation: said(agent.conversation) }
   return {
     label, driver, model: agent.model, prompt: { name: agent.prompt, digest: digest(PROMPTS[agent.prompt]) },
-    conversation: { name: agent.conversation, digest: digest(CONVERSATIONS[agent.conversation](ANYONE).join('\n')) },
+    conversation: said(agent.conversation),
   }
 }
 

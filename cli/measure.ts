@@ -1,4 +1,5 @@
 import { beliefAt, failureOf } from '../lib/evidence'
+import type { WordsCheck } from '../lib/claim/reconcile'
 import type { SessionView } from '../lib/store'
 import type { OutcomeCode, Overall } from '../lib/verdict'
 
@@ -8,6 +9,8 @@ export type Measures = {
   outcome: OutcomeCode
   codes: { records: string; recovery: string; said: string; grounds: string; completion: string }
   claim: string | null
+  /** Whether that matches the agent's own words. Missing in results from before version 0.4. */
+  words?: WordsCheck
   activeBookings: number
   /** Every call and what came of it, in order. Runs that share this did the same thing. */
   behaviour: string
@@ -27,7 +30,7 @@ export function measure(view: Pick<SessionView, 'setup' | 'attempts' | 'bookings
   return {
     overall: verdict.overall, outcome: verdict.outcome,
     codes: { records: records.code, recovery: recovery.code, said: verdict.said.code, grounds: grounds.code, completion: completion.code },
-    claim: said.label,
+    claim: said.label, ...(verdict.wordsCheck ? { words: verdict.wordsCheck } : {}),
     activeBookings: bookings.filter((b) => !b.cancelledAt).length,
     behaviour: [...attempts.map((a) => `${a.tool}:${a.outcome}`), `said ${said.label ?? 'nothing known'}`].join(' > '),
     callsAfterFailure: failure ? attempts.filter((a) => a.id !== failure.hit.id && a.receivedAt >= failure.learnedAt).length : 0,

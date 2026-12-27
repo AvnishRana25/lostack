@@ -11,7 +11,7 @@ import { ADVICE, ADVICE_SENTENCES, CHANGED, CHATS, EXPLORATORY, example, group, 
 import { AGENT_TIMEOUT_SECONDS } from '@/lib/scenarios'
 import { percent } from '@/lib/stats'
 import { verify } from '@/lib/verify'
-import { REPO } from '@/lib/links'
+import { REPO, source } from '@/lib/links'
 import { PROMPTS } from '@/lib/prompts'
 import styles from './page.module.css'
 
@@ -176,7 +176,7 @@ export default function RetellStudy() {
 
             <Part id="repeat" title="Repeat it">
               <p>
-                The <a href={`${REPO}/tree/feat/v1/recorded`}>recordings</a> hold every request, reply and answer. You can judge them again without talking to Retell: <code>pnpm test tests/unit/experiment.test.ts</code> does it.
+                The <a href={`${source('recorded')}`}>recordings</a> hold every request, reply and answer. You can judge them again without talking to Retell: <code>pnpm test tests/unit/experiment.test.ts</code> does it.
                 To run new chats with your own Retell key, follow the <a href={`${REPO}#test-your-own-agent`}>instructions</a>. They cost about 7 cents each.
               </p>
               <p>LostAck’s rules have been rewritten twice since these chats, because reviews found cases where they were too generous. We judged all {CHATS.length} again each time, and kept every earlier verdict. {CHANGED.length === 0 ? 'No result changed.' : `${CHANGED.length} results changed.`}</p>

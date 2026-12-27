@@ -6,30 +6,35 @@
 
 LostAck is a calendar that fails on purpose. It saves the booking, or doesn't, goes quiet, and then reads its own database to see what your agent really did.
 
+**[Try it live](https://lostack-production.up.railway.app)** · [What a real agent did](docs/CASE-STUDY.md) · [Test yours](docs/GUIDE.md) · [How it works](docs/ARCHITECTURE.md) · [Why it's built this way](docs/TRADE-OFFS.md)
+
 ![The opening scene: a caller, an AI agent and a booking database. One booking has been saved, and its acknowledgement is on the way back as a stream of yellow pixels.](docs/images/scene.png)
 
-**[Try it](https://lostack-production.up.railway.app)** · [What a real agent did](docs/CASE-STUDY.md) · [Test yours](docs/GUIDE.md) · [How it works](docs/ARCHITECTURE.md)
-
-## One failure
-A real Retell agent, 25 December 2026. The booking was saved, and the reply got lost.
+## Looking first can still book twice
+The usual advice is: if you hear nothing, look before you book again. This agent does exactly that. The times are from a recorded run against real Postgres.
 
 ```mermaid
 sequenceDiagram
-  participant C as Caller
-  participant A as Agent
+  participant A as Careful agent
   participant D as Calendar
-  C->>A: 10:00 on Monday, please
-  A->>D: book 10:00
-  Note over D: Saved
-  D--xA: (no reply)
-  Note over A: Gives up after 5 s
-  A->>D: book 10:00
-  D->>A: Slot already taken
-  C->>A: So am I booked in or not?
-  A->>C: Not yet. Would you like 9:00 or 11:30?
+  A->>D: 0.00 s book 10:00
+  Note over D: transaction open
+  Note over A: hears nothing, gives up
+  A->>D: 1.51 s is there a booking for me?
+  D->>A: no
+  A->>D: 1.55 s book 10:00
+  Note over D: 2.29 s first booking saved
+  Note over D: two bookings
 ```
 
-The slot was taken by its own caller. They were told no, and the booking is still there.
+The search was right: the first booking wasn't committed yet, so nobody could see it. A prompt can make an agent admit that it isn't sure. **Only the backend can make a second try safe.** The same agent, the same failure and the same timing, on two backends:
+
+| The backend | Rows in the database | Result |
+|---|---|---|
+| Looks for a clash, then saves | **2** | Fail. Booked twice |
+| Recognises a repeated request ID | **1** | Pass |
+
+[Run both yourself](https://lostack-production.up.railway.app/#race), in your browser. It takes about three seconds.
 
 ## What we found
 40 chats with one Retell model. Five more sentences in the prompt made the difference.
@@ -44,6 +49,14 @@ One model, one short script, one day. That makes it closer to four results repea
 **A prompt isn't always enough.** If the agent looks while the first booking is still being saved, it finds nothing, books again, and now there are two. Only the database can prevent that. LostAck runs this race for real, and says who most likely has to change something: the agent, the backend or the platform.
 
 ## How a verdict is reached
+```mermaid
+flowchart LR
+  A[Your agent] -- "HTTP" --> L[LostAck]
+  L -- "real transactions" --> B[(Bookings: the truth)]
+  L -- "who asked what, and what we answered" --> T[(Trace)]
+  B & T & W[What it told the caller] --> V{{Fixed rules}} --> R[Pass, fail, or can't say]
+```
+
 Most checks ask which calls the agent made. LostAck asks what the agent had been **told**.
 
 | Question | Evidence |
@@ -56,7 +69,7 @@ Most checks ask which calls the agent made. LostAck asks what the agent had been
 
 No AI judges anything. With no evidence there's no verdict. If LostAck was slow or broke, the run doesn't count. An answer was only “sent”, unless your agent or its platform confirms that it arrived.
 
-**The command reads what an agent said by fixed rules.** It believes a “yes” only if every word of the answer is accounted for, and leaves the rest to a person. On 120 answers it had never seen, half of them written to trick it, it read 72 exactly right and 3 wrong with confidence, and left the others to a person. All of these sentences are synthetic. [Every score](tests/fixtures/claims/README.md).
+**What the agent said is read by fixed rules,** which would rather say nothing than something wrong. On 150 answers nobody had tuned them for, they never read a “booked” that wasn't there, were wrong with confidence twice (both fixed since), and left most clear answers to a person: 76 of 108 today. So if your program knows what its agent said, let it say so. If the two contradict each other, the run can't pass. All of these sentences are synthetic. [Every score](tests/fixtures/claims/README.md).
 
 **Real transactions.** Each kind of backend is real Postgres behaviour: a plain insert, a check then an insert, a unique slot, or a request ID with a full contract for repeats. Bookings race without any lock of ours. [More](docs/ARCHITECTURE.md)
 
@@ -68,7 +81,7 @@ No AI judges anything. With no evidence there's no verdict. If LostAck was slow 
 | Retell, by chat | Tested | **43 chats**, with version 1. The code that sends them has been reorganised since, and has only met a stand-in |
 | Retell, by voice | The same format, according to its docs | No |
 | Vapi | Tested with examples from its docs, including several actions at once | **No** |
-| Your own program, from the command line | Tested | Yes, with our scripted agents only |
+| Your own program, from the command line | Tested | Yes, with scripted agents only: ours, and [one in Python](examples/python/agent.py) that shares no code with LostAck |
 
 Nobody outside the project has used it yet.
 
@@ -81,8 +94,17 @@ cp .env.example .env && pnpm install && pnpm db:up && pnpm db:migrate && pnpm de
 
 Open http://localhost:3100 and press **Run live demo**.
 
-## Test it in CI
-Point a test file at your own agent, and get an exit code: 0 kept, 1 broken, 2 can't say.
+## Test your own agent
+Any program that reads one JSON object and prints one. No config file:
+
+```bash
+pnpm lostack try "node examples/agent.mjs"
+```
+
+It runs a normal booking and the same silence with both truths, and explains each request. [Connect yours in ten minutes](docs/GUIDE.md#connect-your-own-program).
+
+## In CI
+Point a test file at your agent, and get an exit code: 0 kept, 1 broken, 2 can't say.
 
 ```bash
 pnpm lostack run examples/reliability.yaml
@@ -100,28 +122,22 @@ repetitions: 5
 
 The same command runs larger experiments across models, prompts and backends, with a spending limit. `--dry-run` shows the plan for free. [The guide](docs/GUIDE.md#test-it-in-ci) has the rest, and [the test plan](docs/VALIDATION.md) says what has been run and what hasn't. This part has only been used with scripted agents.
 
-## Test your own agent
-On the site: press **Test your agent** and follow the [guide](docs/GUIDE.md). To run a throwaway Retell agent by chat with your own key:
-
-```bash
-pnpm retell saved_no_reply checks_first plain
-```
-
-It needs `RETELL_API_KEY` and `PUBLIC_URL` in `.env`. Retell charges about 7 cents a chat. The key stays on your machine. `pnpm vapi --dry-run` shows what the Vapi version would create.
+**On a platform.** On the site, press **Test your agent** and follow the [guide](docs/GUIDE.md). `pnpm retell saved_no_reply checks_first plain` runs a throwaway Retell agent by chat with your own key, for about 7 cents.
 
 ## Checks
 ```bash
-pnpm check           # types, unit and database tests with coverage, production build
-pnpm test:e2e        # browser tests on desktop and phone, with accessibility
-pnpm evidence:break  # puts 54 faults into copies of the code, and names the test that has to catch each
-pnpm evidence:claims # how well an agent's words are read
+pnpm check                 # types, unit and database tests with coverage, production build
+pnpm test:e2e              # browser tests on desktop and phone, with accessibility
+pnpm evidence:break        # puts 71 faults into copies of the code, and names the test that has to catch each
+pnpm evidence:concurrency  # 1 to 30 at once, with rows counted by SQL of its own
+pnpm evidence:claims       # how well an agent's words are read
 ```
 
-Two outside reviews found faults while every test was green: agents that passed and shouldn't have, and old results that looked new. [What was wrong, and what changed](docs/REVIEW.md).
+Three outside reviews found faults while every test was green. The last one found an agent that passed while saying “No.” [What was wrong, and what changed](docs/REVIEW.md).
 
 ## Limits
 - You tell LostAck how your backend treats duplicates. If you're wrong about that, so is the result.
 - It tests bookings. Payments and refunds have the same problem, and aren't covered.
 - One pass is one run. Agents vary.
 
-[MIT licence](LICENSE)
+[Contributing](CONTRIBUTING.md) · [MIT licence](LICENSE)

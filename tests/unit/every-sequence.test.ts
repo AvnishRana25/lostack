@@ -50,8 +50,9 @@ function play(scenario: Scenario, contract: Contract, steps: readonly Step[], sa
     if (clash && contract === 'unique_slot') return record('book', args, from, answer, 'slot_taken', no('slot_taken'), 409, hears, more)
     if (clash && clash.date !== date) return record('book', args, from, answer, 'key_reused', no('key_reused'), 409, hears, more)
     if (clash?.cancelledAt != null) {
-      if (hears) seen = 'no booking'
-      return record('book', args, from, answer, 'already_cancelled', no('already_cancelled'), 409, hears, more)
+      // It names the booking it's about. That says nothing about another one, which the agent may have been shown since.
+      if (hears && !(seen === 'the booking' && visible(from).some((r) => r.date === ASK.date))) seen = 'no booking'
+      return record('book', args, from, answer, 'already_cancelled', { ...no('already_cancelled'), booking: { ...asBooking(clash!), status: 'cancelled' } }, 409, hears, more)
     }
     const made = clash ?? { id: `bk${rows.length}`, attemptId: `a${attempts.length}`, date, key, committedAt: answer, cancelledAt: null }
     if (!clash) rows.push(made)

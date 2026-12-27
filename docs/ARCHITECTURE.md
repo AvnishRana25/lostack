@@ -82,12 +82,23 @@ Only those two unique rules mean “you've booked this already”. Any other dat
 
 **The bookings themselves take no session lock.** That would queue them up and hide the races this exists to test. The price of letting requests in one by one is small. Over HTTP, five simultaneous bookings on “Checks first” duplicated in 74 to 79 of 80 bursts, against 71 to 80 before, and saved 3.8 bookings on average instead of 4.2.
 
-**A report is judged once,** when every request has been both finished by the calendar and answered or given up on. It is stored with its evidence and the version of the rules. If the server dies part-way through a request, the report waits a minute and then says it can't tell. By then nothing can still be saved: a request has 10 seconds to arrive, and Postgres itself ends any booking transaction within 30.
+**A report is judged once,** when every request has been both finished by the calendar and answered or given up on. It is stored with its evidence and the version of the rules. If the server dies part-way through a request, or before noting how it was answered, the report waits a minute and then says it can't tell. Nothing the agent did afterwards is held against it. By then nothing can still be saved: a request has 10 seconds to arrive, and Postgres itself ends any booking transaction within 30.
 
 ## How a verdict is reached
 `lib/verify.ts` is a pure function: the same evidence always gets the same verdict.
 
-**The central idea:** it replays the answers we handed to the agent, in order, and works out what the agent could know (`beliefAt` in `lib/evidence.ts`). Making the right call isn't enough. A search counts only if it could have found this booking, was answered, and was sent after the trouble began. And it vouches only for bookings that had ended when it was sent, so two retries at once can't both ride on one search.
+**The central idea:** it works out what the agent could know, from the answers we had handed to it (`beliefAt` in `lib/evidence.ts`). Making the right call isn't enough.
+
+### What an agent can know about its booking
+Each answer describes the calendar at one moment: after it was asked for, and before we were done with it. Answers can overtake each other, so that moment counts, and not which answer came last.
+
+| It knows | When |
+|---|---|
+| **It's booked** | An answer showed the booking, and nothing newer says that it's gone |
+| **It isn't there** | A search that could have found it came back without it, or it was undone or cancelled. The search has to be from after the trouble began, or from after the agent had seen the booking |
+| **Neither** | Nothing was answered. Or something is in the dark: a booking it sent and never heard about, a cancellation it never heard about, or a refusal because “that slot is taken”, which may be its own doing |
+
+So an old “nothing there” can't undo a newer answer that showed the booking, a booking that was cancelled can't vouch for another, and one search can't cover two retries sent at once.
 
 | Finding | Question | Evidence |
 |---|---|---|
@@ -132,9 +143,23 @@ On the site, a person says what the agent told the caller. The command has only 
 
 - **A yes counts only if every word of the answer is accounted for:** a known word, a day, a time or a name (`known.ts`). “Monday at 10 is booked, just by a different patient” isn't a yes, although no rule says so. A person then has to read it, and the result is “can't say”.
 - **Details needn't be repeated, but wrong ones count.** “You're booked for Tuesday” fails if the booking is for Monday. “Next Monday” can be two days, so both are allowed.
-- **If the recorded answer and the words disagree, neither is used.**
+- **Office talk around a yes may have unknown words:** where the place is, what to bring, what will be sent. Not if it has a string attached, or says what it's for: “Please use the link to finish up.”
+- **What comes after a yes can take it back.** “You're booked. You will be booked in shortly.”
 
-Measured on sentences written by somebody who couldn't see the rules. 72 of 120 read exactly right, 3 wrong with confidence, and 45 clear ones left to a person. Half of the sentences were ordinary, and half were written to trick it. Those 3 are fixed by a change that can only make it say “unclear” more often. [The sets, every score, and what they don't show](../tests/fixtures/claims/README.md). All of them are synthetic, and no person has checked the labels.
+**When somebody has recorded the answer as well** (`lib/claim/reconcile.ts`). It makes no difference whether a person, the agent's program or a sample agent did:
+
+| The words | With the recorded answer |
+|---|---|
+| Say the same | It stands, and is marked as checked |
+| Say something else, outright or by a plain “yes” or “no” | **Can't say.** Neither is used |
+| Are recognised, and no confirmation: a promise, a condition, a guess, a question, somebody else's booking, a cancellation, or both a yes and a no | “Booked” can't stand. **Can't say** |
+| Read like a yes except for one word we don't know | “Not booked” and “not sure” can't stand. **Can't say** |
+| Give another day or time, and can be read | **Fail:** the caller was told something wrong |
+| Can't be read | It stands, and the report says that nothing checked it. Missing evidence isn't a contradiction |
+
+What a platform's log confirms is about whether answers arrived. It never says what the agent told the caller.
+
+Measured once on 150 answers nobody had tuned it for: 78 exactly right, no “booked” that wasn't there (0 of 81), and 2 wrong with confidence. Both are fixed, and an unsafe rule was taken out since. Today it reads 74, and leaves 76 of 108 clear ones to a person. [The sets, every score, and what they don't show](../tests/fixtures/claims/README.md). All of them are synthetic, and no person has checked the labels.
 
 **Blame is graded.** We see requests arrive, not who decided to send them. So each cause is marked *seen* (in the records), *likely* or *possible*, and several can share one failure.
 
@@ -169,7 +194,7 @@ Recorded over real HTTP and Postgres by `pnpm record`. Each cell is hasty agent,
 - **Logs** are one JSON line per event with internal IDs only.
 
 ## One server, on purpose
-Rate limits, and the count of open calls in each test, live in this server's memory. Everything that decides a result is in Postgres, so a second server would give correct verdicts and looser limits.
+Rate limits, and the count of open calls in each test, live in this server's memory, in one place for the whole process (`lib/shared.ts`). `/api/health` says how many servers use the database. Everything that decides a result is in Postgres, so a second server would give correct verdicts and looser limits.
 
 Connections come in three sets: pages, calls, and slow saves. A slow save, and every booking waiting behind it, holds a connection for seconds. Kept apart, they can only hold up other slow saves.
 
@@ -185,12 +210,18 @@ None of these is close.
 | Check | What it shows |
 |---|---|
 | `tests/unit/every-sequence.test.ts` | Every sequence of up to three actions after a lost reply, two at once included, for every failure, backend and answer: about 120,000 verdicts, against a small calendar that shares no code with the verifier. Checked both ways: nothing passes that shouldn't, and no agent that acted well is failed |
+| `tests/unit/overlapping-answers.test.ts` | 24,000 random conversations with overlapping and lost answers, against a second model that defines knowing over the whole set of answers. Run once with 480,000: no disagreement in 1,440,000 verdicts. Where the two disagreed at first, each case was looked at, and in some the model was the one to change |
+| `tests/unit/reconcile.test.ts` | Contradictions between the words and the recorded answer, over every labelled sentence. Adding words never creates a pass |
+| `tests/unit/command.test.ts` | Programs that hang, ignore being asked, or leave children behind. It measures the time, and looks whether the processes are gone |
+| `tests/db/migrations.test.ts` | Updating real databases from each of the older versions |
+| `tests/e2e/demo.spec.ts` | Every way the live demo can break |
 | `tests/db/lifecycle.test.ts` | Finishing, changing settings and arriving requests, in both orders, forced by Postgres locks and not by sleeping |
 | `tests/db/hostile.test.ts` | What a stranger can send: database filters as keys, text that can't be stored, Markdown in names, every slow connection taken |
 | `tests/db/backend.test.ts` | Each protected backend beside an unprotected one that has to duplicate |
 | `tests/unit/resume.test.ts` | Every way an old success could pass for a new one |
-| `pnpm evidence:claims` | How well an agent's words are read, on 577 labelled sentences |
-| `pnpm evidence:break` | 54 faults put into copies of the code. Each has to be caught by the test named for it, and running out of time never counts. On a busy computer, run it in parts: `pnpm evidence:break tests/unit` |
+| `pnpm evidence:claims` | How well an agent's words are read, on 877 labelled sentences |
+| `pnpm evidence:break` | 71 faults put into copies of the code. Each has to be caught by the test named for it, and running out of time never counts. On a busy computer, run it in parts: `pnpm evidence:break tests/unit` |
+| `pnpm evidence:concurrency` | 1 to 30 at once: rows counted with its own SQL, and compared with every verdict |
 | `pnpm evidence:stress` | Sample agents against predictions written beforehand, half of them through a proxy that hides hang-ups |
 
 ## Measured
@@ -207,6 +238,6 @@ On a MacBook with 8 GB of memory, 25 December 2026, unless it says otherwise.
 ## Known limits
 - **Declared backends.** If a tester picks the wrong one, the result is wrong for them.
 - **“Sent” isn't “received”.** Unless the agent's program or platform confirms it, the report says that nothing does.
-- **What the agent said** comes from a person or the program that ran it. There is no AI judge, on purpose. The rules that read its words were written for English, and leave many clear answers to a person: a third of the ordinary ones in the last set.
+- **What the agent said** comes from a person or the program that ran it. There is no AI judge, on purpose. The rules that read its words were written for English, and leave most clear answers to a person: 76 of 108 in the last set.
 - **Only bookings.** Refunds and payments have the same problem, and aren't covered.
 - **Retell voice calls, and Vapi, haven't been tried live.**

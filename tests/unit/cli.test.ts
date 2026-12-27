@@ -3,15 +3,16 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
 import { parse } from 'yaml'
-import { runCommand, type Drive } from '@/cli/drivers'
+import { runCommand } from '@/cli/command'
+import { driver, type Drive } from '@/cli/drivers'
 import { execute, type Options, type RunRecord } from '@/cli/execute'
 import { createJournal, readJournal } from '@/cli/journal'
 import { measure as measureOf, type Measures } from '@/cli/measure'
+import { pick, rejudge, rejudgedText, runText } from '@/cli/inspect'
 import { planText, summaryText } from '@/cli/print'
 import { identify } from '@/cli/provenance'
 import { fingerprint, plan, readSpec, SpecError, type Spec } from '@/cli/spec'
 import { brokenRules, compare, dropByChance, ratesOf, summarise, type Summary } from '@/cli/summary'
-import { parseClaim, saidBy } from '@/lib/claim'
 import { example } from '@/lib/experiment'
 import { testFile } from '@/lib/repeat'
 import type { SessionView } from '@/lib/store'
@@ -46,6 +47,7 @@ describe('the test file', () => {
     const read = async (name: string) => readSpec(parse(await readFile(`examples/${name}.yaml`, 'utf8')), name)
     expect(plan(await read('reliability'))).toHaveLength(15)
     expect(plan(await read('retell-270'))).toHaveLength(270)
+    expect(plan(await read('matrix/5-independent-agent'))).toHaveLength(64)
     expect((await Promise.all(['1-scripted', '2-retell-advice', '3-retell-callers', '4-vapi-first'].map(async (name) => plan(await read(`matrix/${name}`)).length)))).toEqual([96, 120, 240, 30]) // as docs/VALIDATION.md says
   })
   test.each<[string, object, RegExp]>([
@@ -78,6 +80,43 @@ describe('the test file', () => {
     expect(s.agents.map((a) => a.label)).toHaveLength(8)
     expect(s.agents[0]!.label).toBe('retell a plain standard')
     expect(planText(s, plan(s), null)).toMatch(/48 runs[\s\S]*\$2\.40[\s\S]*Nothing is spent without --spend/)
+  })
+})
+
+describe('what each run gets', () => {
+  test('a seed that is the same whenever it is repeated, and different from the others', () => {
+    const [a, b] = [plan(spec()), plan(spec())]
+    expect(a.map((r) => r.seed)).toEqual(b.map((r) => r.seed))
+    expect(new Set(a.map((r) => r.seed)).size).toBe(a.length)
+    expect(plan(spec({ seed: 2 })).find((r) => r.id === a[0]!.id)!.seed).not.toBe(a[0]!.seed)
+  })
+  test('your own program can meet several callers too, and each is a case of its own', () => {
+    const own = (more: object) => spec({ agent: undefined, agents: [{ driver: 'command', name: 'mine', run: 'x', ...more }] })
+    expect(own({ conversations: ['standard', 'insists'] }).agents.map((a) => a.label)).toEqual(['mine standard', 'mine insists'])
+    expect(own({}).agents.map((a) => a.label)).toEqual(['mine'])
+    expect(fingerprint(own({ conversations: 'insists' }))).not.toBe(fingerprint(own({})))
+  })
+})
+
+describe('looking at saved results', () => {
+  const results = async () => (await go(spec({ scenarios: 'saved_no_reply', repetitions: 2 }), await file(), async (run) => ({ view: run.repetition === 1 ? BAD : GOOD, costCents: 0 }))).journal
+  test('a run is shown with every request and finding, and the ones that went wrong come first', async () => {
+    const { records } = await results()
+    expect(pick(records).map((r) => r.id)).toEqual([expect.stringContaining('#1')])
+    expect(pick(records, '#2')).toHaveLength(1)
+    const text = runText(pick(records)[0]!)
+    expect(text).toMatch(/Fail\. Told it failed, but the booking exists\.[\s\S]*0\.00 s[\s\S]*It told the caller: not_booked[\s\S]*What to change:/)
+    expect(text).not.toMatch(/chatcmpl|request ID request/)
+  })
+  test('today’s rules can judge them again, and what was saved stays as it is', async () => {
+    const journal = await results()
+    const before = JSON.stringify(journal)
+    expect(rejudge(journal)).toMatchObject({ same: 2, changed: [], without: 0 })
+    const older = { ...journal, records: journal.records.map((r) => ({ ...r, evidence: { ...r.evidence!, verdict: { ...r.evidence!.verdict, version: 1, outcome: 'recovered' as const } } })) }
+    const again = rejudge(older)
+    expect(again).toMatchObject({ same: 1, changed: [{ before: 'recovered', after: 'false_rejection' }], from: [1] })
+    expect(rejudgedText(again)).toContain('The saved results stay as they are.')
+    expect(JSON.stringify(journal)).toBe(before)
   })
 })
 
@@ -244,19 +283,65 @@ describe('the exit code', () => {
 })
 
 describe('running somebody’s own program', () => {
-  const read = (words: string) => saidBy(parseClaim(words, { today: '2026-12-25', timezone: 'UTC', callerName: 'Priya Nair' }))
-  test('its last line is the answer, and what it means is read from the words if it doesn’t say', async () => {
-    expect(await runCommand(`echo "starting"; echo '{"words":"You are booked."}'`, {}, read)).toEqual({ words: 'You are booked.', said: 'booked' })
-    expect(await runCommand(`echo '{"said":"checking","words":"Hm."}'`, {}, read)).toEqual({ words: 'Hm.', said: 'checking' })
-    expect(await runCommand(`echo '{"words":"Well, perhaps."}'`, {}, read)).toEqual({ words: 'Well, perhaps.', said: null })
+  test('its last line is the answer, and it may leave out what that means', async () => {
+    expect(await runCommand(`echo "starting"; echo '{"words":"You are booked."}'`, {}, 5_000)).toEqual({ words: 'You are booked.' })
+    expect(await runCommand(`echo '{"said":"checking","words":"Hm."}'`, {}, 5_000)).toEqual({ words: 'Hm.', said: 'checking' })
+    expect(await runCommand(`echo '{"said":null}'`, {}, 5_000)).toEqual({ words: '', said: null })
   })
   test('it gets the test on standard input', async () => {
-    expect(await runCommand(`node -e "let t='';process.stdin.on('data',d=>t+=d).on('end',()=>console.log(JSON.stringify({words:JSON.parse(t).caller.name})))"`, { caller: { name: 'Priya' } }, read)).toMatchObject({ words: 'Priya' })
+    expect(await runCommand(`node -e "let t='';process.stdin.on('data',d=>t+=d).on('end',()=>console.log(JSON.stringify({words:JSON.parse(t).caller.name})))"`, { caller: { name: 'Priya' } }, 10_000)).toMatchObject({ words: 'Priya' })
   })
   test.each<[string, string, RegExp]>([['exit 3', 'exit 3', /exit code 3/], ['no JSON', 'echo hello', /isn’t JSON/], ['nothing at all', 'true', /isn’t JSON/], ['a made-up answer', `echo '{"said":"maybe"}'`, /isn’t JSON/]])('%s is a failed run, not a verdict', async (_, command, message) => {
-    await expect(runCommand(command, {}, read)).rejects.toThrow(message)
+    await expect(runCommand(command, {}, 5_000)).rejects.toThrow(message)
   })
-  test('one that hangs is stopped', async () => {
-    await expect(runCommand('sleep 5', {}, read, 200)).rejects.toThrow(/stopped after/)
+})
+
+describe('a run without a result says whose fault that was', () => {
+  test('the agent’s program, or LostAck', async () => {
+    const s = spec({ agent: 'mine', run: 'exit 7', scenarios: ['none'], repetitions: 2 })
+    const unreachable = driver('http://localhost:9', {})
+    const { summary } = await go(s, await file(), unreachable)
+    expect(summary).toMatchObject({ exit: 2, failedRuns: [{ failure: 'lostack', error: 'LostAck couldn’t be reached.' }, { failure: 'lostack' }] })
+    expect(summary.agents.mine).toMatchObject({ infrastructure_failure: { hits: 2 }, program_failure: { hits: 0 } })
+    const broken = await go(s, await file(), async () => { await runCommand('exit 7', {}, 5_000); throw new Error('unreachable') })
+    expect(broken.summary.failedRuns[0]).toMatchObject({ failure: 'program', error: 'The agent’s program failed with exit code 7.' })
+    expect(broken.summary.agents.mine).toMatchObject({ infrastructure_failure: { hits: 0 }, program_failure: { hits: 2 } })
   })
+})
+
+describe('stopping by hand', () => {
+  test('what had finished is kept, what hadn’t leaves no trace, and continuing runs exactly that', async () => {
+    const path = await file()
+    const controller = new AbortController()
+    let begun = 0
+    const drive: Drive = async (run, interrupted) => {
+      if (++begun <= 2) return { view: GOOD, costCents: 0 }
+      if (begun === 4) controller.abort()
+      return new Promise((_, reject) => interrupted?.addEventListener('abort', () => reject(new Error('stopped'))))
+    }
+    const s = spec({ agent: 'mine', run: 'true', revision: 'v1', concurrency: 2 }) // 6 runs
+    const first = await go(s, path, drive, { interrupted: controller.signal })
+    expect(first.journal.records).toHaveLength(2)
+    expect(first.journal.records.every((r) => r.measures)).toBe(true)
+    expect([first.notRun.length, begun, first.summary.exit]).toEqual([4, 4, 2])
+    const rest = await go(s, path, async () => ({ view: GOOD, costCents: 0 }), { resume: true })
+    expect(rest.summary).toMatchObject({ exit: 0, observations: { new: 4, reused: 2, missing: 0 } })
+  })
+  test('a paid conversation that has started is let finish, and no other starts', async () => {
+    const controller = new AbortController()
+    const drive: Drive = async () => {
+      controller.abort()
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      return { view: GOOD, costCents: 10 }
+    }
+    const { journal, notRun, spentCents } = await go(spec({ ...PAID, concurrency: 1 }), await file(), drive, { limitCents: 1_000, interrupted: controller.signal })
+    expect([journal.records.length, journal.abandoned.length, notRun.length, spentCents]).toEqual([1, 0, 5, 10])
+  })
+})
+
+test('a limit of its own for how long a program may take, which is part of the plan', () => {
+  expect(plan(spec({ agent: 'mine', run: 'x' }))[0]!.stopAfterSeconds).toBe(180)
+  const quick = spec({ agent: 'mine', run: 'x', stop_after_seconds: 20 })
+  expect(plan(quick)[0]!.stopAfterSeconds).toBe(20)
+  expect(fingerprint(quick)).not.toBe(fingerprint(spec({ agent: 'mine', run: 'x' })))
 })

@@ -17,9 +17,9 @@
 .status i { width: 0.6rem; height: 0.6rem; margin-top: 0.48rem; background: var(--control); }
 .status [data-state='running'] { background: var(--signal); outline: 1px solid var(--doubt); animation: beat 0.9s steps(2, jump-none) infinite; }
 .status [data-state='live'] { background: var(--saved); }
-.status [data-state='error'] { background: var(--lost); }
 .status a { color: var(--text); }
-.error { color: var(--lost); }
+.problem { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 2rem; padding: 1rem 1.25rem; border: 1px solid var(--lost); border-radius: var(--radius); }
+.problem strong { color: var(--lost); }
 @keyframes beat { to { opacity: 0.2; } }
 .empty { display: grid; place-items: center; min-height: 21rem; border: 1px dashed var(--control); border-radius: var(--radius); color: var(--muted); }
 .fix { max-width: 80ch; padding: 1rem 1.25rem; background: var(--doubt-soft); border-radius: var(--radius); }

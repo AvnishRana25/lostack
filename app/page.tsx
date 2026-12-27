@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import Link from 'next/link'
+import { TwoBackends } from '@/components/TwoBackends'
 import { Demo } from '@/components/Demo'
 import { Footer } from '@/components/Footer'
 import { Halftone } from '@/components/Halftone'
@@ -12,6 +13,7 @@ import { StartTest } from '@/components/StartTest'
 import { Truth } from '@/components/Truth'
 import { Workflow } from '@/components/Workflow'
 import type { Sample } from '@/lib/agents'
+import { shownBy } from '@/lib/compare'
 import { ADVICE_SENTENCES, CHATS, EXPLORATORY, group, SETUP, type Prompt, type Truth as Which } from '@/lib/experiment'
 import { GUIDE, REPO } from '@/lib/links'
 import { raceOf } from '@/lib/race'
@@ -71,6 +73,7 @@ export default function Home() {
                 <RunDemo />
                 <StartTest className="button plain" />
                 <p className={styles.third}><Link href="/retell">Explore the Retell study</Link> <span>0 of 10 callers told the truth, then 10 of 10.</span></p>
+                <p className={styles.third}><a href="#race">See why looking first can still book twice</a></p>
               </div>
               <p className={styles.facts}>Open source · Real PostgreSQL transactions · No API key needed for the demo</p>
             </div>
@@ -96,6 +99,7 @@ export default function Home() {
                 <h2 id="race">Looking first isn’t always enough</h2>
                 <p className="lead">The careful agent waits, looks, finds nothing, and books again. Every step is right, and the first booking was still being saved. A prompt can make an agent admit that it isn’t sure. Only the backend can make a retry safe.</p>
               </div>
+              <TwoBackends recordedOn={recordedOn} recorded={{ checks_first: shownBy(slow('checks_first'))!, request_key: shownBy(slow('request_key'))! }} />
               <Race runs={races} />
               <p className="quiet">Recorded times, true to scale, from the runs of {recordedOn}. LostAck holds the first save open for {timing('sample_careful').slow / 1000} seconds, to make this happen every time. In July 2026 a voice agent’s five simultaneous bookings got past a clinic’s own check for duplicates <a href={INCIDENT}>in the same way</a>. Retell’s <a href={RETELL_FIX}>changelog</a> of 3 August 2026 says that agents no longer repeat an action within one response. A retry after a timeout can still meet the same gap, as it does here.</p>
             </div>

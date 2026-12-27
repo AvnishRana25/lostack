@@ -8,7 +8,9 @@ COPY prisma ./prisma
 FROM base AS build
 RUN pnpm install --frozen-lockfile
 COPY . .
-RUN pnpm build
+# The files come without their history, so the host says which commit they are.
+ARG LOSTACK_COMMIT=""
+RUN LOSTACK_COMMIT="$LOSTACK_COMMIT" pnpm build
 
 FROM base
 ENV NODE_ENV=production

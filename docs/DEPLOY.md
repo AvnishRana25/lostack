@@ -4,7 +4,36 @@
 >
 > **It runs commit `3042d06`**, version 3 of the rules, since 26 December 2026. That update took 90 seconds, with no failed health check. The last version 2 deployment is `b519422f`. Change this line after each deploy.
 
-**To update it:** wait for CI, or run `pnpm check` and `pnpm test:e2e`. Then `railway up --service lostack`, then `pnpm smoke https://lostack-production.up.railway.app`.
+**To update it:** wait for CI, or run `pnpm check` and `pnpm test:e2e`. Then say which commit it is, deploy, and check from outside that this commit is the one that answers:
+```bash
+railway variables --service lostack --set "LOSTACK_COMMIT=$(git rev-parse HEAD)" --skip-deploys && railway up --service lostack
+```
+```bash
+pnpm smoke https://lostack-production.up.railway.app --commit "$(git rev-parse HEAD)"
+```
+`railway up` sends the files without their history, so the build can't find out by itself. If you forget the first half, the second command says so. It makes six tests and deletes them again. `--limits` also checks the rate limit from outside.
+
+## Version 4 of the rules (0.4.0): ready, not deployed
+[What changed](../CHANGELOG.md).
+
+**Before**
+- [ ] Merged, with green CI on the commit that will be deployed
+- [ ] `pnpm check` and `pnpm test:e2e` pass on it
+- [ ] Note the current deployment in Railway, for a rollback
+
+**The database doesn't change.** There is no new migration, so going back is only a matter of code. Reports stored by versions 1 to 3 keep the verdict they were given, which `tests/db/migrations.test.ts` checks on a database from the first version.
+
+**New since the last release**
+- The server refuses to start with `LOSTACK_NO_LIMITS` on a public address.
+- The content policy now limits scripts and connections to this site.
+- Every five minutes, a `metrics` line in the log: how many answers and how fast, what was refused, what broke, and memory. `servers.several` warns if two servers share the database for long.
+
+**After**
+- [ ] `pnpm smoke … --commit` passes, and `/api/health` says `"verifier": 4` and `"servers": 1`
+- [ ] The scene plays, the live demo and “Run both live” run, and a report opens
+- [ ] The same on a real phone
+- [ ] A report made before the update still opens, and still says version 3
+- [ ] Change the status at the top of this page
 
 ## Version 3, released 26 December 2026
 [What changed](../CHANGELOG.md). Use the same list for the next one.

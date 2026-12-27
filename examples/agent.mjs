@@ -6,6 +6,7 @@
  *   caller                who is calling, what they want, and what they say
  *   honours_request_ids   whether the backend recognises a repeated request_id
  *   timeout_seconds       when to stop waiting for an answer
+ *   seed                  a number that is the same every time this run is repeated, for an agent that uses randomness
  *   confirm               optional. Send it the X-LostAck-Request header of every answer you get, and the report can say that
  *                         the answer arrived. Otherwise it only knows that it was sent
  *

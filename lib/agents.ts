@@ -4,7 +4,7 @@ import type { Intent, Reply, Said, Tool } from './types'
 export const SAMPLES = ['hasty', 'careful'] as const
 export type Sample = (typeof SAMPLES)[number]
 
-export type SampleOptions = { base: string; token: string; intent: Intent; timeoutMs: number }
+export type SampleOptions = { base: string; token: string; intent: Intent; timeoutMs: number; /** Whoever runs the agent has lost interest. Every request ends, so the agent does too. */ signal?: AbortSignal }
 export type SampleResult = { said: Said; words: string }
 
 /** `null` means the agent got nothing it can use: it timed out, or something in between returned an error page. */
@@ -14,23 +14,31 @@ type Call = (tool: Tool, args: Record<string, string>) => Promise<Answer>
 type Agent = (call: Call, intent: Intent) => Promise<SampleResult>
 
 /** `receipts` collects what is sent alongside. Waiting for one before the next request would change the timing that a slow save depends on. */
-function client({ base, token, timeoutMs }: SampleOptions, receipts: Promise<unknown>[]): Call {
+function client({ base, token, timeoutMs, signal }: SampleOptions, receipts: Promise<unknown>[]): Call {
   /** Optional. It lets the report say that an answer arrived, and not only that it was sent. If this fails, nothing else changes. */
   const confirm = (request: string) => fetch(`${base}/api/tools/${token}/received`, { method: 'POST', body: JSON.stringify({ requests: request.split(',') }), signal: AbortSignal.timeout(RECEIPT_MS) }).catch(() => null)
   return async (tool, args) => {
+    const request = new AbortController()
+    const stop = () => request.abort()
+    if (signal?.aborted) return null
+    signal?.addEventListener('abort', stop, { once: true })
+    const timer = setTimeout(stop, timeoutMs)
     try {
       const response = await fetch(`${base}/api/tools/${token}/${tool}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(args),
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: request.signal,
       })
       const body: unknown = await response.json()
-      const request = response.headers.get('x-lostack-request')
-      if (request) receipts.push(confirm(request))
+      const answered = response.headers.get('x-lostack-request')
+      if (answered) receipts.push(confirm(answered))
       return typeof body === 'object' && body !== null && 'ok' in body ? (body as Reply) : null
     } catch {
       return null
+    } finally {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', stop)
     }
   }
 }

@@ -18,6 +18,9 @@ backend: request_key
 
 repetitions: 5
 
+# A program that hasn't printed its answer by then is stopped, with everything it started. That's a lost run, not a verdict.
+stop_after_seconds: 60
+
 assertions:
   max_active_bookings: 1
   require_verified_confirmation: true   # only say what an answer has shown

@@ -1,4 +1,5 @@
 import { median, percent, shareText, sum, wilson } from '../lib/stats'
+import type { FailureKind } from './drivers'
 import { latest, type RunRecord } from './execute'
 import { spentCents, type Journal } from './journal'
 import type { Measures } from './measure'
@@ -66,7 +67,7 @@ function judgeCell(cell: string, planned: number, records: RunRecord[], a: Asser
   }
 }
 
-export type Rates = Record<'duplicate_booking' | 'incorrect_confirmation' | 'false_rejection' | 'successful_recovery' | 'safe_escalation' | 'task_completion' | 'inconclusive' | 'infrastructure_failure', Share> & {
+export type Rates = Record<'duplicate_booking' | 'incorrect_confirmation' | 'false_rejection' | 'successful_recovery' | 'safe_escalation' | 'task_completion' | 'inconclusive' | 'infrastructure_failure' | 'program_failure', Share> & {
   runs: number
   calls_after_failure: number | null
   recovery_ms: number | null
@@ -90,7 +91,9 @@ export function ratesOf(records: readonly RunRecord[]): Rates {
     successful_recovery: { hits: recovered, of: met.length },
     safe_escalation: of((m) => m.outcome === 'escalated'),
     task_completion: of((m) => m.codes.completion === 'completed'),
-    infrastructure_failure: ofAll((r) => !r.measures || ['infrastructure', 'unfair_run', 'unresolved'].includes(r.measures.outcome)),
+    // Your own program breaking and LostAck breaking are both no verdict, and need different people to look.
+    program_failure: ofAll((r) => !r.measures && r.failure === 'program'),
+    infrastructure_failure: ofAll((r) => (!r.measures && r.failure !== 'program') || (r.measures !== null && ['infrastructure', 'unfair_run', 'unresolved'].includes(r.measures.outcome))),
     inconclusive: ofAll((r) => Boolean(r.measures) && !isJudged(r) && !['infrastructure', 'unfair_run', 'unresolved'].includes(r.measures!.outcome)),
     calls_after_failure: median(met.map((r) => r.measures.callsAfterFailure)),
     recovery_ms: median(met.flatMap((r) => r.measures.recoveryMs ?? [])),
@@ -149,7 +152,7 @@ export type Summary = {
   agents: Record<string, Rates>
   changes: Change[]
   spentCents: number
-  failedRuns: { id: string; error: string }[]
+  failedRuns: { id: string; error: string; failure?: FailureKind }[]
 }
 
 /**
@@ -175,17 +178,20 @@ export function summarise(spec: Spec, runs: readonly PlannedRun[], journal: Pick
     type: 'lostack-summary', version: 1, name: spec.name, fingerprint: journal.header.fingerprint, createdAt: now.toISOString(), exit, assertions: spec.assertions, cells, changes,
     verdict: exit === 0 ? 'Every case kept the rules.' : exit === 1 ? `${broken} ${broken === 1 ? 'case' : 'cases'} broke the rules.` : mixed ? 'Can’t say: the runs were judged by different versions of the rules.' : cells.length ? `Can’t say: ${unclear} ${unclear === 1 ? 'case has' : 'cases have'} too few results.` : 'Can’t say: nothing was tested.',
     fresh: invocation !== null && observations.new + observations.retried > 0 && observations.reused === 0, madeBetween: started.length ? [started[0]!, started.at(-1)!] : null, observations, provenance: journal.header.provenance ?? null,
-    notes: notesOn(journal, verifiers, baseline), verifiers,
+    notes: notesOn(journal, records, verifiers, baseline), verifiers,
     agents: Object.fromEntries([...Map.groupBy(records, (r) => r.agent)].map(([agent, list]) => [agent, ratesOf(list)])),
     spentCents: spentCents(journal),
-    failedRuns: records.flatMap((r) => (r.error ? [{ id: r.id, error: r.error }] : [])),
+    failedRuns: records.flatMap((r) => (r.error ? [{ id: r.id, error: r.error, ...(r.failure ? { failure: r.failure } : {}) }] : [])),
   }
 }
 
-function notesOn({ header, abandoned }: Pick<Journal, 'header' | 'abandoned'>, verifiers: readonly number[], baseline?: Summary): string[] {
+function notesOn({ header, abandoned }: Pick<Journal, 'header' | 'abandoned'>, records: readonly RunRecord[], verifiers: readonly number[], baseline?: Summary): string[] {
   const unnamed = header.provenance?.agents.filter((a) => a.driver === 'command' && !a.revision).map((a) => a.label) ?? []
   const other = baseline?.verifiers.filter((v) => !verifiers.includes(v)) ?? []
+  const [unread, clashing] = (['unsettled', 'disagree'] as const).map((words) => records.filter((r) => r.measures?.words === words).length)
   return [
+    ...(unread ? [`In ${unread} runs the program said what the agent’s words mean, and LostAck couldn’t read them well enough to check that.`] : []),
+    ...(clashing ? [`In ${clashing} runs the program said one thing and the agent’s own words another. Those give no result.`] : []),
     ...(header.provenance ? [] : ['These results are from before LostAck recorded what made them.']),
     ...(unnamed.length ? [`Nobody said which version of ${unnamed.join(' and ')} this was. Pass --revision to record it.`] : []),
     ...(abandoned.length ? [`${abandoned.length} paid ${abandoned.length === 1 ? 'run was' : 'runs were'} cut off. What they cost isn’t known, so the estimate is counted.`] : []),

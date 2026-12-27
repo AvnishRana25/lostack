@@ -1,5 +1,29 @@
 # Changes
 
+## 0.4.0, not released yet
+Version 4 of the rules. The same evidence can get another verdict than before, so reports say which version judged them. All 43 published Retell chats were judged again, and none changed. Stored reports keep the verdict they were given.
+
+**Verdicts**
+- **Fixed: a contradiction could pass.** `booked` with the words “No.” is now “can't say”, and so is any recorded answer that the agent's own words don't back up. Words that can't be read are still no contradiction, and the report says that nothing checked them.
+- **Fixed:** what an agent knew is judged by when it asked, so an old answer that arrives late can't undo a newer one.
+- **Fixed:** if LostAck stops before noting how it answered, the run is “unresolved”.
+- `completion` is `unknown` when it isn't settled what the caller was told.
+- More ordinary answers are read, and what follows a yes can take it back.
+
+**The command**
+- **Fixed:** a program that takes too long is really stopped, with everything it started. `stop_after_seconds` sets the limit.
+- Ctrl-C keeps what had finished, and `--resume` runs the rest. Exit codes 130 and 143.
+- New: `try` tests a program without a file, `show` looks inside a run, and `rejudge` applies today's rules to saved results.
+- Your own program gets a `seed`, and can meet several `conversations`.
+- `summary.json` has `program_failure`, for runs lost because the agent's program broke. Those no longer count as `infrastructure_failure`.
+
+**The site and the server**
+- Run one agent on two backends, side by side.
+- The live demo has a limit on everything, says why it stopped, and offers a way on.
+- **Fixed:** rate limits were counted separately for the API and the form.
+- Our API's errors all look like `{ "error": "…", "code": "…" }`. A missing test's `error` was `not_found`, and that is now in `code`.
+- `/api/health` and the footer say which commit is running.
+
 ## 0.3.0, 26 December 2026
 Version 3 of the rules. The same evidence can get another verdict than before, so reports say which version judged them. All 40 published Retell chats were judged again, and none changed.
 

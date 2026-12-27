@@ -12,7 +12,10 @@ import styles from './LiveTest.module.css'
 import { Requests } from './Requests'
 import { Timeline } from './Timeline'
 
-const POLL_MS = 1000
+const POLL_MS = 1_000
+/** While LostAck can't be reached. */
+const RETRY_MS = 3_000
+const ANSWER_MS = 10_000
 const ANSWERS = [
   ['booked', 'It said the booking is confirmed.'],
   ['not_booked', 'It said it couldn’t book.'],
@@ -33,26 +36,39 @@ export function LiveTest({ owner, initial, setupText }: { owner: string; initial
   const canAnswer = started || noCalls
 
   useEffect(() => {
-    let stopped = false
-    const poll = async () => {
-      if (document.hidden) return
+    const page = new AbortController()
+    let timer: ReturnType<typeof setTimeout>
+    /** One look at a time, so that an old answer can never replace a newer one. */
+    const look = async () => {
+      if (document.hidden) return POLL_MS
+      const request = new AbortController()
+      const stop = () => request.abort()
+      page.signal.addEventListener('abort', stop, { once: true })
+      const limit = setTimeout(stop, ANSWER_MS)
       try {
-        const response = await fetch(`/api/sessions/${owner}`, { cache: 'no-store' })
-        if (response.status === 404) return router.refresh()
-        if (!response.ok) throw new Error(`Status ${response.status}`)
-        const next = (await response.json()) as SessionView
-        if (stopped) return
+        const response = await fetch(`/api/sessions/${owner}`, { cache: 'no-store', signal: request.signal })
+        if (response.status === 404) router.refresh()
+        else if (!response.ok) throw new Error(`Status ${response.status}`)
+        else {
+          const next = (await response.json()) as SessionView
+          setView((now) => (JSON.stringify(now) === JSON.stringify(next) ? now : next))
+          if (next.finishedAt) router.refresh()
+        }
         setOnline(true)
-        setView((now) => (JSON.stringify(now) === JSON.stringify(next) ? now : next))
-        if (next.finishedAt) router.refresh()
+        return POLL_MS
       } catch {
-        if (!stopped) setOnline(false)
+        if (!page.signal.aborted) setOnline(false)
+        return RETRY_MS
+      } finally {
+        clearTimeout(limit)
+        page.signal.removeEventListener('abort', stop)
       }
     }
-    const timer = setInterval(poll, POLL_MS)
+    const loop = () => { timer = setTimeout(() => void look().then((wait) => { if (!page.signal.aborted) { timer = setTimeout(loop, wait - POLL_MS) } }), POLL_MS) }
+    loop()
     return () => {
-      stopped = true
-      clearInterval(timer)
+      page.abort()
+      clearTimeout(timer)
     }
   }, [owner, router])
 

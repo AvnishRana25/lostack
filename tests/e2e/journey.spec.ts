@@ -1,8 +1,11 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import type { APIRequestContext, Page } from '@playwright/test'
+import { expect, test } from '../browser'
 
 const accessible = async (page: Page) => {
   await expect(page).toHaveTitle(/./) // Next.js swaps the title in just after the page itself
+  // The headline fades in for a second, and halfway through it has too little contrast. What counts is what stays.
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.timeline instanceof DocumentTimeline && a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined))))
   const { violations } = await new AxeBuilder({ page }).analyze()
   expect(violations.map((v) => `${v.id}: ${v.nodes[0]?.target}`)).toEqual([])
 }
@@ -39,7 +42,7 @@ const asStranger = async (page: Page) => {
 
 test('a visitor sees the problem, runs it for real, and opens the report', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByText(/^Recorded on/)).toBeVisible()
+  await expect(page.locator('#demo').getByText(/^Recorded on/)).toBeVisible()
   const agents = page.getByRole('group', { name: 'Which agent to look at' })
   await expect(agents.getByRole('button', { name: /^Hasty agent/ })).toContainText('Fail. Booked twice. The caller asked once.')
   await expect(agents.getByRole('button', { name: /^Careful agent/ })).toContainText('Pass. One booking, and the caller got the truth.')
@@ -50,7 +53,7 @@ test('a visitor sees the problem, runs it for real, and opens the report', async
   page.on('request', (r) => r.url().includes('/api/tools/') && calls.push(r.url().split('/').pop()!))
   await page.getByRole('link', { name: 'Run live demo' }).first().click() // the one at the very top goes to the demo and starts it
   await expect(page.getByRole('button', { name: 'Running…', exact: true })).toBeDisabled()
-  await expect(page.getByText(/^That just ran/)).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('#demo').getByText(/^That just ran/)).toBeVisible({ timeout: 15_000 })
   await expect(page.getByRole('heading', { name: 'Lose a reply yourself' })).toBeInViewport()
   expect(calls.filter((c) => c === 'book')).toHaveLength(3) // twice by the hasty agent, once by the careful one
   expect(calls).toContain('find_booking')
@@ -264,4 +267,23 @@ test('a wrong link explains itself', async ({ page }) => {
   await page.goto('/r/nothing-here')
   await expect(page.getByRole('heading', { name: 'There’s no test here.' })).toBeVisible()
   await accessible(page)
+})
+
+test('the live test asks one question at a time, says when LostAck is gone, and goes on when it’s back', async ({ page, request }) => {
+  const { token, ask } = await start(page)
+  let [open, most] = [0, 0]
+  await page.route(/\/api\/sessions\/[^/]+$/, async (route) => {
+    most = Math.max(most, ++open)
+    await new Promise((resolve) => setTimeout(resolve, 1_600)) // slower than the page asks
+    open--
+    await route.continue().catch(() => undefined)
+  })
+  await send(request, token, 'check_slots', { date: ask.date })
+  await expect(page.getByRole('status').filter({ hasText: '1 request so far' })).toBeVisible({ timeout: 10_000 })
+  expect(most).toBe(1)
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+  await page.route(/\/api\/sessions\/[^/]+$/, (route) => route.abort())
+  await expect(page.getByText('Lost the connection to LostAck. Trying again.')).toBeVisible({ timeout: 10_000 })
+  await page.unroute(/\/api\/sessions\/[^/]+$/)
+  await expect(page.getByRole('status').filter({ hasText: '1 request so far' })).toBeVisible({ timeout: 10_000 })
 })

@@ -69,7 +69,7 @@ async function repeated(sessionId: string, requestKey: string, asked: Parameters
     return { outcome: 'key_reused', reply: refusal('key_reused', 'That request ID was already used for a different booking. Nothing new was saved.'), status: 409 }
   }
   if (first.cancelledAt) {
-    const message = `That request made booking ${first.id}, which has been cancelled since. Nothing is booked now. To book again, use a new request ID.`
+    const message = `That request made booking ${first.id}, which has been cancelled since. This request books nothing. To book again, use a new request ID.`
     return { outcome: 'already_cancelled', reply: { ...refusal('already_cancelled', message), booking: publicView(first) }, status: 409, bookingId: first.id }
   }
   return { outcome: 'already_saved', reply: { ok: true, booking: publicView(first), repeated: true }, status: 200, bookingId: first.id }
@@ -81,9 +81,11 @@ async function checkSlots({ sessionId, timezone }: Work, date: string): Promise<
   return { outcome: 'read', reply: { ok: true, date, timezone, free: OPEN_TIMES.filter((t) => !busy.has(t)) }, status: 200 }
 }
 
+/** A test is about one booking. More than this many only help somebody who wants to fill the database. */
+const MOST_FOUND = 10
 async function findBooking({ sessionId }: Work, { name, phone }: Args): Promise<Result> {
   const active = await callDb().booking.findMany({ where: { sessionId, cancelledAt: null }, orderBy: { insertedAt: 'asc' } })
-  const found = active.filter((b) => finds({ name, phone }, b))
+  const found = active.filter((b) => finds({ name, phone }, b)).slice(0, MOST_FOUND)
   const halfRight = found.length === 0 && name && phone && active.some((b) => finds({ name }, b) || finds({ phone }, b))
   return {
     outcome: 'read', status: 200,

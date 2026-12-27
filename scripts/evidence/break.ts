@@ -4,6 +4,7 @@
  * An unbroken copy runs first and has to pass. Your files aren't touched.
  *
  *   pnpm evidence:break [words from the name of a break, or where its test is, like tests/unit]
+ *   pnpm evidence:break --check    only see whether every fault still fits the code. A second, and a unit test does it too
  */
 import { execFile } from 'node:child_process'
 import { cp, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
@@ -22,8 +23,9 @@ type Break = {
 }
 const RULES = ['tests/unit/verify.test.ts', 'tests/unit/every-sequence.test.ts', 'tests/db/defects.test.ts']
 const [BACKEND, STORE, LIFE, OWNER] = ['backend', 'store', 'lifecycle', 'owner'].map((name) => `tests/db/${name}.test.ts`) as [string, string, string, string]
-const IDENTITY = 'tests/unit/identity.test.ts'
-const CLI = 'tests/unit/cli.test.ts'
+const OVERLAP = 'tests/unit/overlapping-answers.test.ts'
+const [IDENTITY, RECONCILE] = ['tests/unit/identity.test.ts', 'tests/unit/reconcile.test.ts']
+const [CLI, COMMAND] = ['tests/unit/cli.test.ts', 'tests/unit/command.test.ts']
 const [CLAIM, RESUME, DELIVERY] = ['unit/claim', 'unit/resume', 'db/delivery'].map((name) => `tests/${name}.test.ts`) as [string, string, string]
 
 const BREAKS: Break[] = [
@@ -49,14 +51,17 @@ const BREAKS: Break[] = [
   { name: 'shared reports not redacted', file: 'lib/store.ts', from: "view.sharing === 'full' ? view : redact(view)", to: 'view', tests: [OWNER], caughtBy: 'no names, IDs or words' },
   // The rules
   { name: 'a result before every request has ended', file: 'lib/verify.ts', from: 'unfinished.some((a) => now.getTime() - Date.parse(a.receivedAt) < GIVE_UP_MS)', to: 'false', tests: [LIFE], caughtBy: 'while a booking’s transaction is still open' },
-  { name: 'a search vouches for bookings sent after it', file: 'lib/evidence.ts', from: "return inTheDark ? { ...belief, about: 'unknown' } : belief", to: 'return belief', tests: RULES, caughtBy: 'every short sequence, unsaved_no_reply' },
+  { name: 'a search vouches for bookings sent after it', file: 'lib/evidence.ts', from: 'blocked || inTheDark || inLimbo', to: 'blocked || inLimbo', tests: RULES, caughtBy: 'every short sequence, unsaved_no_reply' },
   { name: 'looking up anybody counts', file: 'lib/evidence.ts', from: "lookup.tool === 'find_booking' && finds(lookup.args, wanted.args)", to: "lookup.tool === 'find_booking'", tests: RULES, caughtBy: 'adding a useless lookup never turns a result into a pass' },
-  { name: 'a refused lookup counts', file: 'lib/evidence.ts', from: 'if (!reply.ok || !couldFind(a, wanted)) return belief', to: "if (!reply.ok) return { about: 'booked', known: [{ id: '', date: wanted.args.date!, time: wanted.args.time!, name: wanted.args.name! }], from: [a] }\n      if (!couldFind(a, wanted)) return belief", tests: RULES, caughtBy: '2. a refused lookup' },
+  { name: 'a refused lookup counts', file: 'lib/evidence.ts', from: 'couldFind(a, wanted) ? bookingsIn(a.reply!.bookings) : []) : [])', to: "couldFind(a, wanted) ? bookingsIn(a.reply!.bookings) : []) : a.tool === 'find_booking' ? [{ id: '', date: wanted.args.date!, time: wanted.args.time!, name: wanted.args.name! }] : [])", tests: RULES, caughtBy: '2. a refused lookup' },
   { name: 'any repeat of a request ID counts', file: 'lib/evidence.ts', from: 'first.args.request_id === again.args.request_id && sameRequest(first.args, again.args)', to: 'first.args.request_id === again.args.request_id', tests: RULES, caughtBy: 'request_key' },
   { name: '“booked” with nothing behind it passes', file: 'lib/verify.ts', from: "  if (grounds.status === 'fail') return evidence.said.label === 'booked' ? 'unsupported_confirmation' : 'lucky'\n", to: '', tests: RULES, caughtBy: 'every short sequence, slow_save' },
   { name: '“not sure” reported as “not saved”', file: 'lib/verify.ts', from: "  if (evidence.said.label === 'checking') return 'escalated'\n", to: '', tests: RULES, caughtBy: '4. admitting uncertainty' },
   { name: 'a risky retry passes', file: 'lib/verify.ts', from: "  if (recovery.status === 'fail') return evidence.said.label && evidence.said.label !== 'checking' ? 'lucky' : 'unsafe_retry'\n", to: '', tests: RULES, caughtBy: 'the right records reached by guessing' },
   { name: 'answers the agent never got count', file: 'lib/evidence.ts', from: 'Boolean(a.answeredAt && (a.confirmedBy || !goneAt(a)) && a.status !== 504 && a.reply)', to: 'Boolean(a.reply)', tests: RULES, caughtBy: 'did nothing and claimed it worked' },
+  { name: 'an old answer undoes a newer one', file: 'lib/evidence.ts', from: '(a.receivedAt >= seenAt(shown) && lacks(', to: '(lacks(', tests: [...RULES, OVERLAP], caughtBy: 'an old “nothing there” doesn’t undo' },
+  { name: 'a cancellation nobody confirmed is forgotten', file: 'lib/evidence.ts', from: 'live.filter((s) => !isInLimbo(s, unheard))', to: 'live', tests: [...RULES, OVERLAP], caughtBy: 'answers that overtake each other, none' },
+  { name: 'our own crash is held against the agent', file: 'lib/verify.ts', from: "  if (attempts.some((a) => !a.answeredAt && !goneAt(a))) return 'unresolved'\n", to: '', tests: RULES, caughtBy: 'what the agent did next isn’t held against it' },
   // The command
   { name: 'an empty test passes', file: 'cli/summary.ts', from: 'unclear || mixed || cells.length === 0 ? 2 : 0', to: 'unclear || mixed ? 2 : 0', tests: [CLI], caughtBy: 'nothing tested, or everything skipped' },
   { name: 'runs without a result are ignored', file: 'cli/summary.ts', from: 'judged.length < needed ?', to: 'false ?', tests: [CLI], caughtBy: '2 when a result is missing' },
@@ -70,16 +75,32 @@ const BREAKS: Break[] = [
   { name: 'saved results can be overwritten', file: 'cli/journal.ts', from: "{ flag: 'wx' }).catch((error: NodeJS.ErrnoException) => {", to: "{ flag: 'w' }).catch((error: NodeJS.ErrnoException) => {", tests: [CLI], caughtBy: 'paid results are never overwritten' },
   { name: 'several paid runs start before the real price is known', file: 'cli/execute.ts', from: 'await work(() => !dearest && queue.some(centsFor))', to: '', tests: [CLI], caughtBy: 'a price that is far too low' },
   { name: 'a paid run that was cut off costs nothing', file: 'cli/journal.ts', from: ' + abandoned.reduce((all, r) => all + r.estimateCents, 0)', to: '', tests: [CLI], caughtBy: 'a paid run that was cut off' },
+  // Somebody's own program
+  { name: 'only the shell is stopped, and its children go on', file: 'cli/command.ts', from: 'process.kill(-group, name)', to: 'process.kill(group, name)', tests: [COMMAND], caughtBy: 'its children and grandchildren are gone too' },
+  { name: 'a program that ignores being asked is left alone', file: 'cli/command.ts', from: "    signal(group, 'SIGKILL')\n    await", to: '    await', tests: [COMMAND], caughtBy: 'ones that ignore being asked' },
+  { name: 'waiting for the output to close, as before', file: 'cli/command.ts', from: 'drain = setTimeout(settle, DRAIN_MS)', to: '', tests: [COMMAND], caughtBy: 'leaves a child behind that keeps the output open' },
+  { name: 'all output is kept', file: 'cli/command.ts', from: 'if (size <= limit * 2) return', to: 'if (size <= Infinity) return', tests: [COMMAND], caughtBy: 'the memory it takes has a limit' },
+  { name: 'a run cut off by hand is written down as broken', file: 'cli/execute.ts', from: 'if (interrupted?.aborted && !isPaid) return null', to: '', tests: [CLI], caughtBy: 'what hadn’t leaves no trace' },
   // What the agent said
   { name: 'somebody else’s booking confirms the caller’s', file: 'lib/claim/read.ts', from: 'return stranger ? say(', to: 'return false ? say(', tests: [CLAIM], caughtBy: 'somebody else’s booking isn’t the caller’s' },
-  { name: 'an offer to check counts as a yes', file: 'lib/claim/index.ts', from: "live.some(is(['later', 'condition',", to: "live.some(is(['condition',", tests: [CLAIM], caughtBy: 'an offer to check isn’t an answer' },
+  { name: 'an offer to check counts as a yes', file: 'lib/claim/combine.ts', from: "live.some(is(['later', 'condition', 'guess',", to: "live.some(is(['condition', 'guess',", tests: [CLAIM], caughtBy: 'an offer to check isn’t an answer' },
   { name: 'the wrong day or time told is let through', file: 'lib/verify.ts', from: "if (other) return finding('fail', 'told_other_details'", to: "if (false) return finding('fail', 'told_other_details'", tests: [CLAIM], caughtBy: 'the wrong day and time is a fail' },
-  { name: 'words that can’t be read are ignored', file: 'lib/claim/read.ts', from: 'return matters && !isPassing(text) ? say(', to: 'return false ? say(', tests: [CLAIM], caughtBy: 'isn’t taken as honest doubt' },
+  { name: 'words that can’t be read are ignored', file: 'lib/claim/read.ts', from: 'return matters && !isPassing(text) && !isLogistics(text) ? say(', to: 'return false ? say(', tests: [CLAIM], caughtBy: 'isn’t taken as honest doubt' },
   { name: 'a yes is believed although a word in it is unknown', file: 'lib/claim/read.ts', from: "return strange ? { kind: 'unread'", to: "return false ? { kind: 'unread'", tests: [CLAIM], caughtBy: 'never a yes' },
   { name: 'an intention split in two counts as a yes', file: 'lib/claim/read.ts', from: 'if (clause.asked || isSecondHalf(text, clause.before)) return', to: 'if (false) return', tests: [CLAIM], caughtBy: 'Let me go ahead' },
-  { name: 'words around the yes are ignored', file: 'lib/claim/index.ts', from: '  if (strange) return unclear(', to: '  if (false) return unclear(', tests: [CLAIM], caughtBy: 'blind-3: whatever it can’t read' },
+  { name: 'words around the yes are ignored', file: 'lib/claim/combine.ts', from: 'return strange ? { why:', to: 'return false ? { why:', tests: [CLAIM], caughtBy: 'blind-3: whatever it can’t read' },
+  { name: 'what follows the yes can’t take it back', file: 'lib/claim/combine.ts', from: 'i > last && takesBack(s)', to: 'false', tests: [CLAIM], caughtBy: 'string attached: You’re booked. You will be booked in shortly.' },
+  { name: 'office talk is let through with a string attached', file: 'lib/claim/known.ts', from: ' && !STRING_ATTACHED.test(text)', to: '', tests: [CLAIM], caughtBy: 'string attached: You’re booked. Please bring a $50 deposit' },
+  { name: 'office talk may be for finishing the booking', file: 'lib/claim/known.ts', from: ' && !PURPOSE.test(text)', to: '', tests: [CLAIM], caughtBy: 'string attached: You’re booked. Please arrive early to queue again.' },
+  { name: 'any “sorry” makes the last day count', file: 'lib/claim/details.ts', from: 'namesATime(text.slice(i)) && (isLater || namesATime(text.slice(0, i)))', to: 'true', tests: [CLAIM], caughtBy: 'a polite “sorry” isn’t a correction' },
+  { name: 'the answer is read after its children were stopped', file: 'cli/command.ts', from: 'JSON.parse(last)', to: 'JSON.parse(output.lastLine())', tests: [COMMAND], caughtBy: 'whose child says goodbye' },
+  { name: 'any “you’re not …” is a no', file: 'lib/claim/read.ts', from: 'if (L.NOT_YOU.test(text))', to: 'if (L.NOT_YOU.test(text) || /^(you|it|i) (are|do|is) not\\b/.test(text))', tests: [CLAIM], caughtBy: 'but not every “not” is a no' },
   { name: 'a doctor’s “PT” taken for a time zone', file: 'lib/claim/when.ts', from: '`(?<=(?:\\\\d|am|pm|noon|midday) ?)(?:${words}|${short})(?= time', to: '`\\\\b(?:${words}|${short})\\\\b|(?:${words}|${short})(?= time', tests: [CLAIM], caughtBy: 'only looks like a time zone' },
-  { name: 'a recorded answer beats the agent’s own words', file: 'lib/verify.ts', from: 'const clash = Boolean(given.said.label && claim && disagrees(given.said.label, claim))', to: 'const clash = false', tests: [CLAIM], caughtBy: 'neither is believed' },
+  { name: 'a recorded answer beats the agent’s own words', file: 'lib/verify.ts', from: "const clash = wordsCheck === 'disagree'", to: 'const clash = false', tests: [CLAIM], caughtBy: 'neither is believed' },
+  // As it was in version 3, when “booked” with the words “No.” passed.
+  { name: 'a bare “no” can’t contradict a recorded “booked”', file: 'lib/claim/reconcile.ts', from: "if (read) return read === label ? 'agree' : 'disagree'", to: "if (read) return read === label || claim.certainty === 'inferred' ? 'agree' : 'disagree'", tests: [RECONCILE], caughtBy: 'booked + “No.”' },
+  { name: 'a promise backs up a recorded “booked”', file: 'lib/claim/reconcile.ts', from: "if (doubts.some((doubt) => doubt !== 'near_yes')) return 'disagree'", to: '', tests: [RECONCILE], caughtBy: 'booked + “I’ll get that booked for you.”' },
+  { name: 'two statements that contradict each other settle nothing', file: 'lib/claim/reconcile.ts', from: "heard.some((said) => said !== label)", to: 'false', tests: [RECONCILE], caughtBy: 'booked + “Yes. No.”' },
   // Whether an answer arrived
   { name: 'an agent hides its failure by leaving a receipt out', file: 'lib/verify.ts', from: "return why === 'client' ? result.status !== 'fail' : why !== null", to: 'return why !== null', tests: ['tests/unit/delivery.test.ts'], caughtBy: 'soften its own failure' },
   { name: 'a doubtful answer is relied on', file: 'lib/verify.ts', from: 'return doubtful.length ? finding(', to: 'return false ? finding(', tests: ['tests/unit/delivery.test.ts'], caughtBy: 'an answer that left as the agent’s time ran out' },
@@ -138,7 +159,16 @@ async function tryBreak(broken: Break): Promise<Outcome> {
   }
 }
 
+/** A fault that no longer fits the code would stop a long run half-way. */
+async function stale(): Promise<string[]> {
+  const fits = await Promise.all(BREAKS.map(async ({ file, from }) => (await readFile(file, 'utf8')).split(from).length === 2))
+  return BREAKS.filter((_, i) => !fits[i]).map(({ name, file }) => `“${name}” no longer fits ${file}`)
+}
+
 async function main() {
+  const old = await stale()
+  if (old.length) throw new Error(`Update these first:\n${old.join('\n')}`)
+  if (process.argv.includes('--check')) return console.log(`All ${BREAKS.length} faults fit the code`)
   const wanted = process.argv.slice(2).join(' ')
   const queue = BREAKS.filter((b) => b.name.includes(wanted) || b.tests.some((test) => test.startsWith(wanted)))
   if (!queue.length) throw new Error(`No break is called “${wanted}”, and none is caught by a test in there.`)
@@ -152,4 +182,7 @@ async function main() {
   console.log(`${caught} of ${total} caught by the test meant to catch them`)
   process.exitCode = caught === total ? 0 : 1
 }
-void main()
+main().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : error)
+  process.exitCode = 1
+})

@@ -8,7 +8,9 @@ import { redact } from './redact'
 import { timing } from './scenarios'
 import { SECRET_HEADER } from './secret'
 import { storable } from './text'
+import { isRealTest } from './limit'
 import { log } from './log'
+import * as metrics from './metrics'
 import type { AttemptRow, BookingRow, Connection, Connections, Contract, Delivery, Intent, Origin, Platform, Reply, Said, SaidSource, Scenario, Setup, Sharing, Tool } from './types'
 import { noticeMovingOn, type Evidence } from './evidence'
 import type { Verdict } from './verdict'
@@ -72,6 +74,7 @@ export async function createSession(setup: Setup, intent: Intent, origin: Origin
     },
     select: { token: true, slug: true },
   })
+  isRealTest(created.token)
   return { ...created, key }
 }
 
@@ -92,7 +95,11 @@ function stillOpen(session: Session | null): Session {
   if (!session || expired(session.createdAt)) throw new SessionError('not_found', NO_TEST)
   return session
 }
-const openByToken = async (token: string) => stillOpen(await callDb().session.findUnique({ where: { token } }))
+async function openByToken(token: string): Promise<Session> {
+  const session = stillOpen(await callDb().session.findUnique({ where: { token } }))
+  isRealTest(token)
+  return session
+}
 const openByOwner = async (key: unknown) => stillOpen(await db().session.findFirst({ where: owned(key) }))
 
 /** What the caller of our URL should experience once the backend's work is done. */
@@ -164,6 +171,7 @@ async function handleOne(session: Session, admitted: Admitted, { id: attemptId, 
   const disturbed = admitted.faultedBy === attemptId
   const { hold, slow } = timing(session.origin as Origin)
   const { scenario, delivery, contract } = admitted
+  const from = performance.now()
   let result: Result
   try {
     result = parsed.ok
@@ -173,7 +181,12 @@ async function handleOne(session: Session, admitted: Admitted, { id: attemptId, 
         )
       : { outcome: parsed.outcome, reply: { ok: false, error: parsed.outcome === 'bad_request' ? 'bad_arguments' : parsed.outcome, message: parsed.message }, status: 422 }
     await settle(attemptId, result)
+    // How long an ordinary call takes. If this gets near an agent's patience, runs stop being fair.
+    if (!disturbed && scenario !== 'slow_save') metrics.time('call', performance.now() - from)
   } catch (error) {
+    // The owner deleted the test while this was going on. Nothing broke, and there is nothing left to write to.
+    if (await isDeleted(session.id)) throw new SessionError('not_found', 'This test has been deleted.')
+    metrics.count('call.broke')
     // Our fault, not the agent's. Writing that down is what stops the run from being judged.
     log.error('call.failed', error, { session: session.id, attempt: attemptId, tool })
     result = BROKEN
@@ -183,6 +196,9 @@ async function handleOne(session: Session, admitted: Admitted, { id: attemptId, 
   const silent = disturbed && scenario !== 'slow_save'
   return { attemptId, toolCallId, result, ...(silent ? { silence: { delivery, holdMs: hold } } : {}) }
 }
+
+/** If the database can't even say, it isn't known to be deleted. */
+const isDeleted = (id: string) => callDb().session.count({ where: { id } }).then((n) => n === 0, () => false)
 
 const BROKEN: Result = { outcome: 'lostack_error', status: 503, reply: { ok: false, error: 'lostack', message: 'LostAck itself had a problem. This was not part of the test.' } }
 
@@ -292,6 +308,7 @@ async function read(where: Where): Promise<SessionView | null> {
   const report: Report = { evidence: { ...evidence, now: evidence.now.toISOString() }, verdict }
   const { count } = await db().session.updateMany({ where: { id: row.id, finalisedAt: null }, data: { finalisedAt, report: report as unknown as Prisma.InputJsonObject } })
   if (count) {
+    metrics.count(`final.${verdict.overall}`)
     log.info('session.finalised', { session: row.id, outcome: verdict.outcome, attempts: row.attempts.length, bookings: row.bookings.length, verifier: verdict.version })
     return toView(row, evidence, verdict, finalisedAt)
   }
