@@ -18,7 +18,7 @@ Used to measure `lib/claim/`, with `pnpm evidence:claims`. **Every sentence here
 | Exactly right | 78 of 150 | **74 of 150** | 67 of 150 |
 | Said “booked” when the words didn't | 0 of 81 | **0 of 81** (likely below 5%) | 0 of 81 |
 | Wrong with confidence, of any kind | 2 of 150 | **0 of 150** | 2 of 150 |
-| Clear answers left to a person | 70 of 108 | **76 of 108** | 79 of 108 |
+| Clear answers left to a person | 70 of 108 | **76 of 108** | 81 of 108 |
 
 So it rarely says something wrong, and it usually says nothing. If your program knows what the agent said, let it print `said`.
 
