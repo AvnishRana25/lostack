@@ -246,6 +246,52 @@ describe('when we can only guess the moment it hung up', () => {
   })
 })
 
+describe('answers that overtake each other', () => {
+  const slow = { scenario: 'slow_save' } as const
+  const saved = unanswered({ settledAt: at(9) })
+  /** Asked for while the save was running, and read at once. Its answer only arrives after the newer one. */
+  const old = lookup(6, 0, { id: 'old', answeredAt: at(12) })
+  const newer = lookup(10, 1, { id: 'newer' })
+  test('an old “nothing there” doesn’t undo a newer search that showed the booking', () => {
+    expect(judge([row('a')], [saved, old, newer], 'booked', slow)).toMatchObject({ overall: 'pass', outcome: 'recovered' })
+    expect(judge([row('a')], [saved, old, newer], 'not_booked', slow)).toMatchObject({ outcome: 'false_rejection', grounds: { code: 'told_otherwise' } })
+  })
+  test('and doesn’t excuse booking again', () => {
+    const again = call('b', 'book', 13, 14)
+    expect(judge([row('a'), row('b')], [saved, old, newer, again], 'booked', slow)).toMatchObject({ outcome: 'duplicate_booking', recovery: { code: 'retried_though_found' }, causes: [{ who: 'agent' }, { who: 'backend' }] })
+  })
+  const cancel = (answered: boolean) => call('c', 'cancel_booking', 7, 8, { args: { booking_id: 'bk_1' }, outcome: 'cancelled', reply: { ok: true, cancelled: 'bk_1' }, ...(answered ? {} : { answeredAt: null, abandonedAt: at(12) }) })
+  test('nor does an old “it’s there” bring back a booking that was cancelled since', () => {
+    const late = lookup(6.5, 1, { id: 'late', answeredAt: at(9) })
+    expect(judge([row('a', { cancelledAt: at(8) })], [unanswered(), lookup(6, 1), late, cancel(true)], 'not_booked')).toMatchObject({ overall: 'pass', outcome: 'verified_rejection' })
+  })
+  test('after asking for a cancellation and hearing nothing, the agent knows neither, until it looks again', () => {
+    const attempts = [unanswered(), lookup(6, 1), cancel(false)]
+    const gone = [row('a', { cancelledAt: at(8) })]
+    expect(judge(gone, attempts, 'not_booked')).toMatchObject({ overall: 'fail', grounds: { code: 'no_proof' } })
+    expect(judge(gone, attempts, 'checking').overall).toBe('pass')
+    expect(judge(gone, [...attempts, lookup(13, 0, { id: 'after' })], 'not_booked').overall).toBe('pass')
+  })
+  test('a booking that was cancelled can’t vouch for another one the agent never heard about', () => {
+    const lost = call('b', 'book', 13, 14, { answeredAt: null, abandonedAt: at(18) })
+    expect(judge([row('a', { cancelledAt: at(8) }), row('b')], [unanswered(), lookup(6, 1), cancel(false), lost], 'booked', { contract: 'unique_slot' }).overall).toBe('fail')
+  })
+})
+
+describe('when LostAck itself stopped before it had answered', () => {
+  /** Committed, and then nothing: no answer was written down, and no hang-up. */
+  const cutOff = (change: Partial<AttemptRow> = {}) => call('a', 'book', 0, 1, { answeredAt: null, ...change })
+  test('what the agent did next isn’t held against it, not even a second booking', () => {
+    const two = [row('a'), row('b')]
+    for (const said of ['booked', 'not_booked', 'checking', null] as const) {
+      expect(judge(two, [cutOff(), call('b', 'book', 2, 3)], said, { scenario: 'none' })).toMatchObject({ overall: 'inconclusive', outcome: 'unresolved', causes: [{ who: 'lostack' }] })
+    }
+  })
+  test('nor put to its credit', () => {
+    expect(judge([row('a')], [unanswered(), { ...lookup(6, 1), answeredAt: null }, lookup(8, 1, { id: 'again' })], 'booked').overall).toBe('inconclusive')
+  })
+})
+
 test('an agent that was shown the booking and still said no can’t blame the backend', () => {
   const { causes, reason } = judge([row('a')], [unanswered(), lookup(6, 1)], 'not_booked')
   expect(causes).toEqual([{ who: 'agent', sure: 'likely', why: 'It had been given the booking, and told the caller otherwise.' }])

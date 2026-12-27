@@ -3,6 +3,7 @@ import { DELETE, GET, POST } from '@/app/api/sessions/[key]/route'
 import { GET as download } from '@/app/r/[slug]/download/route'
 import { db } from '@/lib/db'
 import { callKeyOf, checkConnection, deleteTest, requireSecret, setSharing, viewByKey, viewReport } from '@/lib/store'
+import { VERIFIER_VERSION } from '@/lib/verdict'
 import { ASK, cleanUp, failureMet, finish, send, session, view } from '../helpers'
 
 afterAll(cleanUp)
@@ -59,8 +60,8 @@ describe('what a stranger with the link sees', () => {
     const { slug } = await busy()
     const markdown = await file(slug, 'md')
     expect(markdown.headers.get('content-disposition')).toContain('lostack-report.md')
-    expect(await markdown.text()).toMatch(/# Fail\. The wrong details were saved\.[\s\S]*by version 3 of the rules[\s\S]*## Every request[\s\S]*## Limits/)
-    expect(await (await file(slug, 'json')).json()).toMatchObject({ verifier: 3, result: { outcome: 'wrong_details' }, findings: { records: { code: 'wrong_details' } }, requests: [{ n: 1 }, { n: 2 }, { n: 3 }] })
+    expect(await markdown.text()).toMatch(new RegExp(`# Fail\\. The wrong details were saved\\.[\\s\\S]*by version ${VERIFIER_VERSION} of the rules[\\s\\S]*## Every request[\\s\\S]*## Limits`))
+    expect(await (await file(slug, 'json')).json()).toMatchObject({ verifier: VERIFIER_VERSION, result: { outcome: 'wrong_details' }, findings: { records: { code: 'wrong_details' } }, requests: [{ n: 1 }, { n: 2 }, { n: 3 }] })
   })
   test('the owner can share everything, or nothing, and a stopped link never comes back', async () => {
     const { slug, key } = await busy()

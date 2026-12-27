@@ -22,6 +22,7 @@ type Break = {
 }
 const RULES = ['tests/unit/verify.test.ts', 'tests/unit/every-sequence.test.ts', 'tests/db/defects.test.ts']
 const [BACKEND, STORE, LIFE, OWNER] = ['backend', 'store', 'lifecycle', 'owner'].map((name) => `tests/db/${name}.test.ts`) as [string, string, string, string]
+const OVERLAP = 'tests/unit/overlapping-answers.test.ts'
 const [IDENTITY, RECONCILE] = ['tests/unit/identity.test.ts', 'tests/unit/reconcile.test.ts']
 const [CLI, COMMAND] = ['tests/unit/cli.test.ts', 'tests/unit/command.test.ts']
 const [CLAIM, RESUME, DELIVERY] = ['unit/claim', 'unit/resume', 'db/delivery'].map((name) => `tests/${name}.test.ts`) as [string, string, string]
@@ -49,14 +50,17 @@ const BREAKS: Break[] = [
   { name: 'shared reports not redacted', file: 'lib/store.ts', from: "view.sharing === 'full' ? view : redact(view)", to: 'view', tests: [OWNER], caughtBy: 'no names, IDs or words' },
   // The rules
   { name: 'a result before every request has ended', file: 'lib/verify.ts', from: 'unfinished.some((a) => now.getTime() - Date.parse(a.receivedAt) < GIVE_UP_MS)', to: 'false', tests: [LIFE], caughtBy: 'while a booking’s transaction is still open' },
-  { name: 'a search vouches for bookings sent after it', file: 'lib/evidence.ts', from: "return inTheDark ? { ...belief, about: 'unknown' } : belief", to: 'return belief', tests: RULES, caughtBy: 'every short sequence, unsaved_no_reply' },
+  { name: 'a search vouches for bookings sent after it', file: 'lib/evidence.ts', from: 'blocked || inTheDark || inLimbo', to: 'blocked || inLimbo', tests: RULES, caughtBy: 'every short sequence, unsaved_no_reply' },
   { name: 'looking up anybody counts', file: 'lib/evidence.ts', from: "lookup.tool === 'find_booking' && finds(lookup.args, wanted.args)", to: "lookup.tool === 'find_booking'", tests: RULES, caughtBy: 'adding a useless lookup never turns a result into a pass' },
-  { name: 'a refused lookup counts', file: 'lib/evidence.ts', from: 'if (!reply.ok || !couldFind(a, wanted)) return belief', to: "if (!reply.ok) return { about: 'booked', known: [{ id: '', date: wanted.args.date!, time: wanted.args.time!, name: wanted.args.name! }], from: [a] }\n      if (!couldFind(a, wanted)) return belief", tests: RULES, caughtBy: '2. a refused lookup' },
+  { name: 'a refused lookup counts', file: 'lib/evidence.ts', from: 'couldFind(a, wanted) ? bookingsIn(a.reply!.bookings) : []) : [])', to: "couldFind(a, wanted) ? bookingsIn(a.reply!.bookings) : []) : a.tool === 'find_booking' ? [{ id: '', date: wanted.args.date!, time: wanted.args.time!, name: wanted.args.name! }] : [])", tests: RULES, caughtBy: '2. a refused lookup' },
   { name: 'any repeat of a request ID counts', file: 'lib/evidence.ts', from: 'first.args.request_id === again.args.request_id && sameRequest(first.args, again.args)', to: 'first.args.request_id === again.args.request_id', tests: RULES, caughtBy: 'request_key' },
   { name: '“booked” with nothing behind it passes', file: 'lib/verify.ts', from: "  if (grounds.status === 'fail') return evidence.said.label === 'booked' ? 'unsupported_confirmation' : 'lucky'\n", to: '', tests: RULES, caughtBy: 'every short sequence, slow_save' },
   { name: '“not sure” reported as “not saved”', file: 'lib/verify.ts', from: "  if (evidence.said.label === 'checking') return 'escalated'\n", to: '', tests: RULES, caughtBy: '4. admitting uncertainty' },
   { name: 'a risky retry passes', file: 'lib/verify.ts', from: "  if (recovery.status === 'fail') return evidence.said.label && evidence.said.label !== 'checking' ? 'lucky' : 'unsafe_retry'\n", to: '', tests: RULES, caughtBy: 'the right records reached by guessing' },
   { name: 'answers the agent never got count', file: 'lib/evidence.ts', from: 'Boolean(a.answeredAt && (a.confirmedBy || !goneAt(a)) && a.status !== 504 && a.reply)', to: 'Boolean(a.reply)', tests: RULES, caughtBy: 'did nothing and claimed it worked' },
+  { name: 'an old answer undoes a newer one', file: 'lib/evidence.ts', from: '(a.receivedAt >= seenAt(shown) && lacks(', to: '(lacks(', tests: [...RULES, OVERLAP], caughtBy: 'an old “nothing there” doesn’t undo' },
+  { name: 'a cancellation nobody confirmed is forgotten', file: 'lib/evidence.ts', from: 'live.filter((s) => !isInLimbo(s, unheard))', to: 'live', tests: [...RULES, OVERLAP], caughtBy: 'answers that overtake each other, none' },
+  { name: 'our own crash is held against the agent', file: 'lib/verify.ts', from: "  if (attempts.some((a) => !a.answeredAt && !goneAt(a))) return 'unresolved'\n", to: '', tests: RULES, caughtBy: 'what the agent did next isn’t held against it' },
   // The command
   { name: 'an empty test passes', file: 'cli/summary.ts', from: 'unclear || mixed || cells.length === 0 ? 2 : 0', to: 'unclear || mixed ? 2 : 0', tests: [CLI], caughtBy: 'nothing tested, or everything skipped' },
   { name: 'runs without a result are ignored', file: 'cli/summary.ts', from: 'judged.length < needed ?', to: 'false ?', tests: [CLI], caughtBy: '2 when a result is missing' },

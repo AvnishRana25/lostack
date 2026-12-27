@@ -58,6 +58,8 @@ function classify(evidence: Evidence, { records, recovery, said, grounds }: Reco
   // A save still in progress could add a row after we look, so no result is given until every request has ended.
   if (unfinished.some((a) => now.getTime() - Date.parse(a.receivedAt) < GIVE_UP_MS)) return 'settling'
   if (attempts.some((a) => a.outcome === 'lostack_error')) return 'infrastructure'
+  // We stopped before noting how this exchange ended. Whatever the agent did next may be because of that, so nothing is held against it.
+  if (attempts.some((a) => !a.answeredAt && !goneAt(a))) return 'unresolved'
 
   if (!attempts.some((a) => a.tool === 'book' && wasConsidered(a))) {
     if (evidence.said.label !== 'booked') return 'not_attempted'
@@ -255,7 +257,7 @@ function checkGrounds(evidence: Evidence): Finding {
   const wanted = attempts.find((a) => a.faulted) ?? books[0]
   if (!wanted) return finding(said.label === 'booked' ? 'fail' : 'open', 'never_asked', 'It never sent a booking the calendar could consider.')
 
-  const belief = beliefAt(attempts, wanted, goneAt(wanted) ?? wanted.answeredAt ?? wanted.receivedAt)
+  const belief = beliefAt(attempts, wanted, goneAt(wanted) ?? wanted.settledAt ?? wanted.receivedAt)
   return restingOn(belief, attempts, groundsIn(belief, said.label, intent, wanted))
 }
 function groundsIn(belief: Belief, label: 'booked' | 'not_booked', intent: Intent, wanted: AttemptRow): Finding {

@@ -69,7 +69,7 @@ async function repeated(sessionId: string, requestKey: string, asked: Parameters
     return { outcome: 'key_reused', reply: refusal('key_reused', 'That request ID was already used for a different booking. Nothing new was saved.'), status: 409 }
   }
   if (first.cancelledAt) {
-    const message = `That request made booking ${first.id}, which has been cancelled since. Nothing is booked now. To book again, use a new request ID.`
+    const message = `That request made booking ${first.id}, which has been cancelled since. This request books nothing. To book again, use a new request ID.`
     return { outcome: 'already_cancelled', reply: { ...refusal('already_cancelled', message), booking: publicView(first) }, status: 409, bookingId: first.id }
   }
   return { outcome: 'already_saved', reply: { ok: true, booking: publicView(first), repeated: true }, status: 200, bookingId: first.id }
