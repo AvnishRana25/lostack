@@ -68,7 +68,8 @@ describe('a program that doesn’t end in time', () => {
 describe('a program that ends', () => {
   test('and leaves a child behind that keeps the output open: its answer is used at once, and the child is stopped', async () => {
     const { command, pids } = await family({ outlived: true })
-    const { value, ms } = await run(command, 6_000)
+    const tooLong = new Promise<{ value: string; ms: number }>((resolve) => setTimeout(() => resolve({ value: 'still waiting', ms: 6_000 }), 6_000))
+    const { value, ms } = await Promise.race([run(command, 20_000), tooLong])
     expect(value).toEqual({ words: 'done' })
     expect(ms).toBeLessThan(5_000) // the child would have kept it open for 30 s
     expect((await pids()).filter(isRunning)).toEqual([])
