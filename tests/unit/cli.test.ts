@@ -8,6 +8,7 @@ import { driver, type Drive } from '@/cli/drivers'
 import { execute, type Options, type RunRecord } from '@/cli/execute'
 import { createJournal, readJournal } from '@/cli/journal'
 import { measure as measureOf, type Measures } from '@/cli/measure'
+import { pick, rejudge, rejudgedText, runText } from '@/cli/inspect'
 import { planText, summaryText } from '@/cli/print'
 import { identify } from '@/cli/provenance'
 import { fingerprint, plan, readSpec, SpecError, type Spec } from '@/cli/spec'
@@ -46,6 +47,7 @@ describe('the test file', () => {
     const read = async (name: string) => readSpec(parse(await readFile(`examples/${name}.yaml`, 'utf8')), name)
     expect(plan(await read('reliability'))).toHaveLength(15)
     expect(plan(await read('retell-270'))).toHaveLength(270)
+    expect(plan(await read('matrix/5-independent-agent'))).toHaveLength(64)
     expect((await Promise.all(['1-scripted', '2-retell-advice', '3-retell-callers', '4-vapi-first'].map(async (name) => plan(await read(`matrix/${name}`)).length)))).toEqual([96, 120, 240, 30]) // as docs/VALIDATION.md says
   })
   test.each<[string, object, RegExp]>([
@@ -78,6 +80,43 @@ describe('the test file', () => {
     expect(s.agents.map((a) => a.label)).toHaveLength(8)
     expect(s.agents[0]!.label).toBe('retell a plain standard')
     expect(planText(s, plan(s), null)).toMatch(/48 runs[\s\S]*\$2\.40[\s\S]*Nothing is spent without --spend/)
+  })
+})
+
+describe('what each run gets', () => {
+  test('a seed that is the same whenever it is repeated, and different from the others', () => {
+    const [a, b] = [plan(spec()), plan(spec())]
+    expect(a.map((r) => r.seed)).toEqual(b.map((r) => r.seed))
+    expect(new Set(a.map((r) => r.seed)).size).toBe(a.length)
+    expect(plan(spec({ seed: 2 })).find((r) => r.id === a[0]!.id)!.seed).not.toBe(a[0]!.seed)
+  })
+  test('your own program can meet several callers too, and each is a case of its own', () => {
+    const own = (more: object) => spec({ agent: undefined, agents: [{ driver: 'command', name: 'mine', run: 'x', ...more }] })
+    expect(own({ conversations: ['standard', 'insists'] }).agents.map((a) => a.label)).toEqual(['mine standard', 'mine insists'])
+    expect(own({}).agents.map((a) => a.label)).toEqual(['mine'])
+    expect(fingerprint(own({ conversations: 'insists' }))).not.toBe(fingerprint(own({})))
+  })
+})
+
+describe('looking at saved results', () => {
+  const results = async () => (await go(spec({ scenarios: 'saved_no_reply', repetitions: 2 }), await file(), async (run) => ({ view: run.repetition === 1 ? BAD : GOOD, costCents: 0 }))).journal
+  test('a run is shown with every request and finding, and the ones that went wrong come first', async () => {
+    const { records } = await results()
+    expect(pick(records).map((r) => r.id)).toEqual([expect.stringContaining('#1')])
+    expect(pick(records, '#2')).toHaveLength(1)
+    const text = runText(pick(records)[0]!)
+    expect(text).toMatch(/Fail\. Told it failed, but the booking exists\.[\s\S]*0\.00 s[\s\S]*It told the caller: not_booked[\s\S]*What to change:/)
+    expect(text).not.toMatch(/chatcmpl|request ID request/)
+  })
+  test('today’s rules can judge them again, and what was saved stays as it is', async () => {
+    const journal = await results()
+    const before = JSON.stringify(journal)
+    expect(rejudge(journal)).toMatchObject({ same: 2, changed: [], without: 0 })
+    const older = { ...journal, records: journal.records.map((r) => ({ ...r, evidence: { ...r.evidence!, verdict: { ...r.evidence!.verdict, version: 1, outcome: 'recovered' as const } } })) }
+    const again = rejudge(older)
+    expect(again).toMatchObject({ same: 1, changed: [{ before: 'recovered', after: 'false_rejection' }], from: [1] })
+    expect(rejudgedText(again)).toContain('The saved results stay as they are.')
+    expect(JSON.stringify(journal)).toBe(before)
   })
 })
 

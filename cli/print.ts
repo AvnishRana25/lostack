@@ -30,6 +30,7 @@ export function planText(spec: Spec, runs: readonly PlannedRun[], limitCents: nu
     `  time       about ${seconds < 90 ? `${Math.ceil(seconds)} s` : `${Math.ceil(seconds / 60)} min`}`,
     ...(lines ? [`  platform   ${runs.filter(centsFor).length} conversations, in which the caller says ${lines} things. Each can be charged for`] : []),
     `  cost       ${cost ? `about ${dollars(cost)}, from the file’s own cents_per_run. ${limitCents === null ? 'Nothing is spent without --spend.' : `Limit: ${dollars(limitCents)}.`}` : 'nothing'}`,
+    ...(cost ? ['             LostAck starts no run that would pass its limit, going by what earlier runs cost. It can’t cap what the platform charges. Set a limit there too.'] : []),
   ].join('\n')
 }
 

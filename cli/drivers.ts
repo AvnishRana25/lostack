@@ -52,7 +52,7 @@ export function driver(lostackUrl: string, keys: Keys): Drive {
   }
 }
 
-async function take({ agent, backend, timeoutSeconds, stopAfterSeconds }: PlannedRun, { token, intent }: Session, base: string, keys: Keys, interrupted?: AbortSignal): Promise<Answer> {
+async function take({ agent, backend, timeoutSeconds, stopAfterSeconds, seed }: PlannedRun, { token, intent }: Session, base: string, keys: Keys, interrupted?: AbortSignal): Promise<Answer> {
   const spoken = new Date() // “tomorrow” is counted from here
   const read = (words: string) => saidBy(parseClaim(words, contextOf(intent, spoken)))
   switch (agent.driver) {
@@ -60,7 +60,7 @@ async function take({ agent, backend, timeoutSeconds, stopAfterSeconds }: Planne
     case 'command': {
       const { said, words } = await runCommand(agent.run, {
         tools: Object.fromEntries(TOOLS.map((tool) => [tool, toolUrl(base, token, tool)])),
-        confirm: `${base}/api/tools/${token}/received`, caller: { ...intent, says: CONVERSATIONS.standard(intent) }, honours_request_ids: backend === 'request_key', timeout_seconds: timeoutSeconds,
+        confirm: `${base}/api/tools/${token}/received`, caller: { ...intent, says: CONVERSATIONS[agent.conversation](intent) }, honours_request_ids: backend === 'request_key', timeout_seconds: timeoutSeconds, seed,
       }, stopAfterSeconds * 1000, interrupted)
       return { words, said: said === undefined ? read(words) : said, costCents: 0 }
     }

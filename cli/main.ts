@@ -9,6 +9,7 @@ import { parse } from 'yaml'
 import { z } from 'zod'
 import { stopCommands } from './command'
 import { driver, kindOf } from './drivers'
+import { pick, rejudge, rejudgedText, runText } from './inspect'
 import { execute, latest } from './execute'
 import { JournalError, lock, newest, readJournal, RESULTS, stamp } from './journal'
 import { planText, summaryText } from './print'
@@ -17,8 +18,11 @@ import { centsFor, fingerprint, plan, readSpec, SpecError, type Spec } from './s
 import { summarise, type Summary } from './summary'
 
 const HELP = `Usage
-  pnpm lostack run <file.yaml>       run every test in a file, from the beginning
-  pnpm lostack report <file.yaml>    show the newest saved results again. Tests nothing
+  pnpm lostack try "<command>"        test your own program three times, without a file. Start here
+  pnpm lostack run <file.yaml>        run every test in a file, from the beginning
+  pnpm lostack report <file.yaml>     show the newest saved results again. Tests nothing
+  pnpm lostack show <file.yaml> [text]     every request of the runs whose name contains the text, or of the ones that went wrong
+  pnpm lostack rejudge <file.yaml>    what today’s rules say about saved results. Changes nothing
 
 Options
   --dry-run            show the plan and the cost. Contacts nobody
@@ -28,6 +32,7 @@ Options
   --out <folder>       where results go. Default: a new folder in lostack-results/<name>
   --baseline <file>    a summary.json from before, to compare with
   --spend <dollars>    the most that real platforms may charge. Without it, no paid run starts
+  --backend <name>     with try: no_protection, checks_first, unique_slot or request_key. Default: request_key
   --json               print the summary as JSON
 
 Exit codes
@@ -43,16 +48,24 @@ type ExitCode = 0 | 1 | 2 | (typeof STOPPED)[Signal]
 
 const OPTIONS = {
   'dry-run': { type: 'boolean' }, resume: { type: 'boolean' }, revision: { type: 'string' }, url: { type: 'string' }, out: { type: 'string' },
-  baseline: { type: 'string' }, spend: { type: 'string' }, json: { type: 'boolean' },
+  baseline: { type: 'string' }, spend: { type: 'string' }, backend: { type: 'string' }, json: { type: 'boolean' },
 } as const
 const say = (text: string) => process.stderr.write(`${text}\n`)
 const print = (text: string) => process.stdout.write(`${text}\n`)
 
 class Stop extends Error {}
 
+/** A normal booking, and the same silence with both truths. Quick, because the silence is an immediate error 504. */
+const TRY = { version: 1, name: 'try', agent: 'your-program', scenarios: ['none', 'saved_no_reply', 'unsaved_no_reply'], silence: 'error', concurrency: 1, stop_after_seconds: 60 }
+const NEXT = {
+  0: 'Next: put it in a file, add slow_save, and repeat each case. examples/reliability.yaml is one to copy.',
+  1: 'Each run above says what to change. Agents vary, so repeat each case in a file: examples/reliability.yaml is one to copy.',
+  2: 'Something kept it from being judged. Each run above says what.',
+} as const
+
 async function main(): Promise<ExitCode> {
-  const { values: options, positionals: [command, file] } = parseArgs({ options: OPTIONS, allowPositionals: true })
-  if (!command || !file || !['run', 'report'].includes(command)) {
+  const { values: options, positionals: [command, file, text] } = parseArgs({ options: OPTIONS, allowPositionals: true })
+  if (!command || !file || !['try', 'run', 'report', 'show', 'rejudge'].includes(command)) {
     print(HELP)
     return 2
   }
@@ -61,10 +74,11 @@ async function main(): Promise<ExitCode> {
   } catch {
     // Variables may be set directly.
   }
-  const spec = readSpec(parse(await readFile(file, 'utf8')), basename(file).replace(/\.ya?ml$/, ''))
+  const isTry = command === 'try'
+  const spec = isTry ? readSpec({ ...TRY, run: file, backend: options.backend ?? 'request_key' }, 'try') : readSpec(parse(await readFile(file, 'utf8')), basename(file).replace(/\.ya?ml$/, ''))
   const runs = plan(spec)
   const limitCents = spendLimit(options.spend)
-  if (command === 'run') say(planText(spec, runs, limitCents))
+  if (command === 'run' || isTry) say(planText(spec, runs, limitCents))
   if (options['dry-run']) {
     print('\nDry run. Nobody was contacted, and nothing was tested.')
     return 0
@@ -72,22 +86,33 @@ async function main(): Promise<ExitCode> {
 
   const root = join('lostack-results', spec.name.replace(/[^\w.-]+/g, '-'))
   const baseline = options.baseline ? readBaseline(await readFile(options.baseline, 'utf8')) : undefined
-  const startsNew = command === 'run' && !options.resume
+  const startsNew = isTry || (command === 'run' && !options.resume)
   const folder = options.out ?? (startsNew ? join(root, stamp()) : await newest(root))
   if (!folder) throw new Stop(`There are no results in ${root} yet.`)
   const results = join(folder, RESULTS)
   if (startsNew && await readJournal(results)) throw new Stop(`${folder} already holds results, and they are never overwritten. Choose another folder, leave out --out, or add --resume to continue them.`)
 
   const url = options.url ?? process.env.LOSTACK_URL ?? 'http://localhost:3100'
-  const started = command === 'run' ? await run(spec, folder, { url, limitCents, resume: Boolean(options.resume), revision: options.revision }) : null
+  const started = command === 'run' || isTry ? await run(spec, folder, { url, limitCents, resume: Boolean(options.resume), revision: options.revision }) : null
   if (started?.stoppedBy) return STOPPED[started.stoppedBy]
 
   const journal = await readJournal(results)
   if (!journal) throw new Stop(`There are no results in ${folder} yet.`)
   if (journal.header.fingerprint !== fingerprint(spec)) throw new Stop(`${folder} holds results of a different test file.`)
+  if (command === 'show') {
+    const picked = pick(journal.records, text)
+    if (!picked.length) throw new Stop(`No run in ${folder} has “${text}” in its name.`)
+    print(picked.map(runText).join('\n\n'))
+    return 0
+  }
+  if (command === 'rejudge') {
+    const again = rejudge(journal)
+    print(options.json ? JSON.stringify(again, null, 2) : rejudgedText(again))
+    return 0
+  }
   const summary = summarise(spec, runs, journal, { invocation: started?.invocation ?? null, baseline })
   await writeFile(join(folder, 'summary.json'), `${JSON.stringify(summary, null, 2)}\n`)
-  say(`\n${summaryText(summary)}\nSaved in ${folder}`)
+  say(isTry ? `\n${latest(journal.records).map(runText).join('\n\n')}\n\n${summary.verdict} ${NEXT[summary.exit]}\nSaved in ${folder}` : `\n${summaryText(summary)}\nSaved in ${folder}`)
   if (options.json) print(JSON.stringify(summary, null, 2))
   return summary.exit
 }

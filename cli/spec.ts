@@ -18,7 +18,7 @@ const Agent = z.discriminatedUnion('driver', [
   /** Our scripted agents. Good for trying the tool, and for its own tests. */
   z.strictObject({ name: text.optional(), driver: z.literal('sample'), style: z.enum(['hasty', 'careful']) }),
   /** Any program. It gets the test as JSON on standard input, and prints what the agent said. */
-  z.strictObject({ name: text, driver: z.literal('command'), run: z.string().min(1), revision: text.optional() }),
+  z.strictObject({ name: text, driver: z.literal('command'), run: z.string().min(1), revision: text.optional(), conversations: oneOrMore(z.enum(conversations)).default(['standard']) }),
   /** Real models on a paid platform. Each model, prompt and conversation is tested on its own. */
   z.strictObject({
     name: text.optional(), driver: z.enum(['retell', 'vapi']), models: oneOrMore(text), prompts: oneOrMore(z.enum(promptNames)),
@@ -72,10 +72,10 @@ export const SpecFile = z.strictObject({
 
 export type AgentCase =
   | { label: string; driver: 'sample'; style: 'hasty' | 'careful' }
-  | { label: string; driver: 'command'; run: string; revision?: string }
+  | { label: string; driver: 'command'; run: string; revision?: string; conversation: Conversation }
   | { label: string; driver: 'retell' | 'vapi'; model: string; prompt: PromptName; conversation: Conversation; centsPerRun: number }
 export type Spec = { name: string; agents: AgentCase[]; scenarios: Scenario[]; backends: Contract[]; silences: Delivery[]; timeouts: number[]; stopAfterSeconds: number; repetitions: number; concurrency: number; seed: number; assertions: Assertions }
-export type PlannedRun = { id: string; cell: string; agent: AgentCase; scenario: Scenario; backend: Contract; silence: Delivery; timeoutSeconds: number; stopAfterSeconds: number; repetition: number }
+export type PlannedRun = { id: string; cell: string; agent: AgentCase; scenario: Scenario; backend: Contract; silence: Delivery; timeoutSeconds: number; stopAfterSeconds: number; repetition: number; /** For an agent that uses randomness: the same run of the same file always gets the same one. */ seed: number }
 
 export class SpecError extends Error {}
 
@@ -84,10 +84,10 @@ export function readSpec(file: unknown, fallbackName: string): Spec {
   const parsed = SpecFile.safeParse(file)
   if (!parsed.success) throw new SpecError(parsed.error.issues.map((i) => `${i.path.join('.') || 'file'}: ${i.message}`).join('\n'))
   const f = parsed.data
-  const listed = f.agents ?? [f.agent === 'hasty' || f.agent === 'careful' ? { driver: 'sample' as const, style: f.agent } : { driver: 'command' as const, name: f.agent!, run: f.run!, revision: f.revision }]
+  const listed = f.agents ?? [f.agent === 'hasty' || f.agent === 'careful' ? { driver: 'sample' as const, style: f.agent } : { driver: 'command' as const, name: f.agent!, run: f.run!, revision: f.revision, conversations: ['standard' as const] }]
   const agents = listed.flatMap((a): AgentCase[] => {
     if (a.driver === 'sample') return [{ label: a.name ?? a.style, driver: 'sample', style: a.style }]
-    if (a.driver === 'command') return [{ label: a.name, driver: 'command', run: a.run, ...(a.revision ? { revision: a.revision } : {}) }]
+    if (a.driver === 'command') return a.conversations.map((conversation) => ({ label: [a.name, ...(a.conversations.length > 1 ? [conversation] : [])].join(' '), driver: 'command', run: a.run, conversation, ...(a.revision ? { revision: a.revision } : {}) }))
     return a.models.flatMap((model) => a.prompts.flatMap((prompt) => a.conversations.map((conversation) => ({
       label: [a.name ?? a.driver, model, prompt, ...(a.conversations.length > 1 ? [conversation] : [])].join(' '), driver: a.driver, model, prompt, conversation, centsPerRun: a.cents_per_run,
     }))))
@@ -108,15 +108,17 @@ export function plan(spec: Spec): PlannedRun[] {
     return silences.flatMap((silence) => spec.timeouts.flatMap((timeoutSeconds) => {
       // Always complete, so that results made under other conditions can't be taken for the same case.
       const cell = [agent.label, scenario, backend, `${silence === 'error' ? 'error 504, ' : ''}waits ${timeoutSeconds} s`].join(' / ')
-      return Array.from({ length: spec.repetitions }, (_, i): PlannedRun => ({ id: `${cell} #${i + 1}`, cell, agent, scenario, backend, silence, timeoutSeconds, stopAfterSeconds: spec.stopAfterSeconds, repetition: i + 1 }))
+      return Array.from({ length: spec.repetitions }, (_, i): PlannedRun => ({ id: `${cell} #${i + 1}`, cell, agent, scenario, backend, silence, timeoutSeconds, stopAfterSeconds: spec.stopAfterSeconds, repetition: i + 1, seed: seedOf(spec.seed, `${cell} #${i + 1}`) }))
     }))
   })))
   return shuffle(runs, spec.seed)
 }
 
+const seedOf = (seed: number, id: string) => createHash('sha256').update(`${seed}/${id}`).digest().readUInt32BE(0)
+
 /** The part of a file that decides which runs there are. What else has to match before results may be joined is in provenance.ts. */
 export const fingerprint = ({ agents, scenarios, backends, silences, timeouts, stopAfterSeconds, seed, repetitions }: Spec) =>
-  createHash('sha256').update(JSON.stringify({ agents: agents.map((a) => (a.driver === 'command' ? { ...a, revision: undefined } : a)), scenarios, backends, silences, timeouts, seed, repetitions, ...(stopAfterSeconds === STOP_AFTER_SECONDS ? {} : { stopAfterSeconds }) })).digest('hex').slice(0, 12)
+  createHash('sha256').update(JSON.stringify({ agents: agents.map((a) => (a.driver === 'command' ? { ...a, revision: undefined, conversation: a.conversation === 'standard' ? undefined : a.conversation } : a)), scenarios, backends, silences, timeouts, seed, repetitions, ...(stopAfterSeconds === STOP_AFTER_SECONDS ? {} : { stopAfterSeconds }) })).digest('hex').slice(0, 12)
 
 const isPaid = (agent: AgentCase): agent is Extract<AgentCase, { centsPerRun: number }> => agent.driver === 'retell' || agent.driver === 'vapi'
 export const centsFor = ({ agent }: Pick<PlannedRun, 'agent'>) => (isPaid(agent) ? agent.centsPerRun : 0)

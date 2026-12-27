@@ -140,6 +140,32 @@ await import(${JSON.stringify(join(process.cwd(), 'examples/agent.mjs'))})
   expect((JSON.parse(rest.out) as Summary).observations).toMatchObject({ new: 2, reused: 2, retried: 0, missing: 0, damaged: 0 })
 })
 
+test('trying a program needs no file: three runs, each explained, and an exit code', async ({ baseURL }) => {
+  const good = await lostack('try', 'node examples/agent.mjs', '--url', baseURL!, '--out', await folder())
+  expect(good.code).toBe(0)
+  expect(good.err).toMatch(/0\.00 s {2}Book [\s\S]*It told the caller: booked[\s\S]*Every case kept the rules\. Next:/)
+  const bad = await lostack('try', 'node examples/agent.mjs', '--backend', 'no_protection', '--url', baseURL!, '--out', await folder())
+  expect(bad.code).toBe(1)
+  expect(bad.err).toContain('What to change:')
+})
+
+test('an agent in another language, that shares nothing with LostAck: its two prompts are told apart', async ({ baseURL }) => {
+  const out = await folder()
+  const file = await testFile(`agents:
+  - { driver: command, name: careful, run: python3 examples/python/agent.py }
+  - { driver: command, name: plain, run: python3 examples/python/agent.py --prompt plain }
+backend: checks_first\nconcurrency: 4\n${FAST.replace('repetitions: 2', 'repetitions: 1')}`)
+  const { code, out: json } = await lostack('run', file, '--url', baseURL!, '--out', out, '--json')
+  expect(code).toBe(1)
+  const { cells } = JSON.parse(json) as Summary
+  expect(Object.fromEntries(cells.map((c) => [c.cell.split(' / ').slice(0, 2).join(' '), c.state]))).toEqual({ 'careful saved_no_reply': 'kept', 'careful unsaved_no_reply': 'kept', 'plain saved_no_reply': 'broken', 'plain unsaved_no_reply': 'broken' })
+
+  const shown = await lostack('show', file, 'plain / saved', '--out', out)
+  expect([shown.code, shown.out]).toEqual([0, expect.stringMatching(/Fail\.[\s\S]*What to change:/)])
+  const again = await lostack('rejudge', file, '--out', out)
+  expect([again.code, again.out]).toEqual([0, expect.stringContaining('4 runs get the same result. None gets another.')])
+})
+
 test('a program that hangs is stopped at the limit the file gives, and that is a lost run, not a verdict', async ({ baseURL }) => {
   const from = Date.now()
   const { code, out } = await lostack('run', await testFile('agent: my-agent\nrun: sleep 30; echo done\nstop_after_seconds: 1\nscenarios: none\nbackend: request_key\n'), '--url', baseURL!, '--out', await folder(), '--json')
