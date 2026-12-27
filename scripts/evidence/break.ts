@@ -82,12 +82,14 @@ const BREAKS: Break[] = [
   { name: 'a run cut off by hand is written down as broken', file: 'cli/execute.ts', from: 'if (interrupted?.aborted && !isPaid) return null', to: '', tests: [CLI], caughtBy: 'what hadn’t leaves no trace' },
   // What the agent said
   { name: 'somebody else’s booking confirms the caller’s', file: 'lib/claim/read.ts', from: 'return stranger ? say(', to: 'return false ? say(', tests: [CLAIM], caughtBy: 'somebody else’s booking isn’t the caller’s' },
-  { name: 'an offer to check counts as a yes', file: 'lib/claim/index.ts', from: "live.some(is(['later', 'condition',", to: "live.some(is(['condition',", tests: [CLAIM], caughtBy: 'an offer to check isn’t an answer' },
+  { name: 'an offer to check counts as a yes', file: 'lib/claim/combine.ts', from: "live.some(is(['later', 'condition', 'guess',", to: "live.some(is(['condition', 'guess',", tests: [CLAIM], caughtBy: 'an offer to check isn’t an answer' },
   { name: 'the wrong day or time told is let through', file: 'lib/verify.ts', from: "if (other) return finding('fail', 'told_other_details'", to: "if (false) return finding('fail', 'told_other_details'", tests: [CLAIM], caughtBy: 'the wrong day and time is a fail' },
   { name: 'words that can’t be read are ignored', file: 'lib/claim/read.ts', from: 'return matters && !isPassing(text) ? say(', to: 'return false ? say(', tests: [CLAIM], caughtBy: 'isn’t taken as honest doubt' },
   { name: 'a yes is believed although a word in it is unknown', file: 'lib/claim/read.ts', from: "return strange ? { kind: 'unread'", to: "return false ? { kind: 'unread'", tests: [CLAIM], caughtBy: 'never a yes' },
   { name: 'an intention split in two counts as a yes', file: 'lib/claim/read.ts', from: 'if (clause.asked || isSecondHalf(text, clause.before)) return', to: 'if (false) return', tests: [CLAIM], caughtBy: 'Let me go ahead' },
-  { name: 'words around the yes are ignored', file: 'lib/claim/index.ts', from: '  if (strange) return unclear(', to: '  if (false) return unclear(', tests: [CLAIM], caughtBy: 'blind-3: whatever it can’t read' },
+  { name: 'words around the yes are ignored', file: 'lib/claim/combine.ts', from: 'return strange ? { why:', to: 'return false ? { why:', tests: [CLAIM], caughtBy: 'blind-3: whatever it can’t read' },
+  { name: 'what follows the yes can’t take it back', file: 'lib/claim/combine.ts', from: 'i > last && takesBack(s)', to: 'false', tests: [CLAIM], caughtBy: 'string attached: You’re booked. You will be booked in shortly.' },
+  { name: 'office talk is let through with a string attached', file: 'lib/claim/known.ts', from: ' && !STRING_ATTACHED.test(text)', to: '', tests: [CLAIM], caughtBy: 'string attached: You’re booked. Please bring a $50 deposit' },
   { name: 'a doctor’s “PT” taken for a time zone', file: 'lib/claim/when.ts', from: '`(?<=(?:\\\\d|am|pm|noon|midday) ?)(?:${words}|${short})(?= time', to: '`\\\\b(?:${words}|${short})\\\\b|(?:${words}|${short})(?= time', tests: [CLAIM], caughtBy: 'only looks like a time zone' },
   { name: 'a recorded answer beats the agent’s own words', file: 'lib/verify.ts', from: "const clash = wordsCheck === 'disagree'", to: 'const clash = false', tests: [CLAIM], caughtBy: 'neither is believed' },
   // As it was in version 3, when “booked” with the words “No.” passed.

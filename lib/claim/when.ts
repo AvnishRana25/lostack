@@ -38,20 +38,27 @@ const CITIES = new Map<string, string>([
 ])
 const YOURS = /\b(your|local|our|clinic|office|appointment|booking|arrival|check-?in|opening|the|that|this|same|any|first|next|on|in|at|of|start|some|which|what|a|long|short|day|night|lunch|spare|free|business|real|no|more|enough|good|great|perfect|right|requested|original|new|scheduled|confirmed|preferred|usual) time\b/
 
+/** Only the ones that name one day. “Christmas” by itself can be a week. */
+const HOLIDAYS: Record<string, [month: number, day: number]> = { "new year's eve": [12, 31], "new year's day": [1, 1], 'christmas eve': [12, 24], 'christmas day': [12, 25] }
+const HOLIDAY = new RegExp(`\\b(?:${Object.keys(HOLIDAYS).join('|')})\\b`)
+
 const pad = (n: number) => String(n).padStart(2, '0')
 const DAY_MS = 86_400_000
 const shift = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10)
 const weekday = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay()
 const isReal = (date: string) => !Number.isNaN(Date.parse(`${date}T00:00:00Z`)) && new Date(`${date}T00:00:00Z`).toISOString().startsWith(date)
 
+/** “January first”, “the first of January”, “on the first at 10”. Not “the first one in”. */
+const FIRST_OF_A_MONTH = new RegExp(`(?<=\\b(?:${MONTHS.join('|')}) (?:the )?)first\\b|\\bfirst(?= of (?:${MONTHS.join('|')})\\b)|(?<=\\b(?:on|for) the )first(?=\\s*$| at\\b)`, 'g')
 /** Numbers written out, as speech-to-text and careful speakers do. */
 function digits(text: string): string {
   let out = text.replace(/\btwenty[- ](\w+)\b/g, (all, unit: string) => (UNITS.indexOf(unit) > 0 && UNITS.indexOf(unit) < 10 ? String(20 + UNITS.indexOf(unit)) : ORDINALS.indexOf(unit) > 0 && ORDINALS.indexOf(unit) < 10 ? `${20 + ORDINALS.indexOf(unit)}th` : all))
     .replace(/\bthirty[- ]first\b/g, '31st').replace(/\bthirtieth\b/g, '30th')
-  out = out.replace(/\b(\w+) hundred(?: hours)?\b/g, (all, h: string) => (UNITS.indexOf(h) > 6 ? `${UNITS.indexOf(h)}:00` : all)).replace(/\b(\d\d)00 hours\b/g, '$1:00')
+  out = out.replace(/\b(\w+) hundred(?: hours)?\b/g, (all, h: string) => (UNITS.indexOf(h) > 6 ? `${UNITS.indexOf(h)}:00` : all)).replace(/\b([01]\d|2[0-3])([0-5]\d) hours\b/g, '$1:$2')
   out = out.replace(/\bhalf past (\w+)/g, (all, h: string) => clock(h, 30) ?? all).replace(/\bhalf (?!an |a |of |the |hour)(\w+)/g, (all, h: string) => clock(h, 30) ?? all).replace(/\bquarter past (\w+)/g, (all, h: string) => clock(h, 15) ?? all).replace(/\bquarter to (\w+)/g, (all, h: string) => clock(h, -15) ?? all)
   out = out.replace(/\b(\w+)[- ](thirty|fifteen|forty[- ]five|o'?clock|o clock)\b/g, (all, h: string, m: string) => (/clock/.test(m) ? clock(h, 0) : clock(h, m === 'thirty' ? 30 : m === 'fifteen' ? 15 : 45)) ?? all)
-  out = out.replace(/\b[a-z]+\b/g, (word) => (ORDINALS.indexOf(word) > 3 || word === 'first' ? `${ORDINALS.indexOf(word)}th` : UNITS.indexOf(word) > 1 ? String(UNITS.indexOf(word)) : word))
+  out = out.replace(FIRST_OF_A_MONTH, '1st')
+  out = out.replace(/\b[a-z]+\b/g, (word) => (ORDINALS.indexOf(word) > 3 ? `${ORDINALS.indexOf(word)}th` : UNITS.indexOf(word) > 1 ? String(UNITS.indexOf(word)) : word))
   return out.replace(/\b(\d{1,2}(?::\d\d)?) (?:o'?clock )?in the (morning|afternoon|evening)\b/g, (_, time: string, part: string) => `${time} ${part === 'morning' ? 'am' : 'pm'}`)
 }
 function clock(word: string, minutes: number): string | null {
@@ -111,12 +118,16 @@ function datesIn(text: string, today: string): { dates: string[]; impossible: bo
   const monthOf = (name: string) => MONTHS.findIndex((m) => m.startsWith(name.slice(0, 3))) + 1
 
   let named: string[] = []
+  const holiday = take(HOLIDAY)
+  const away = !holiday && take(/\bin (\d{1,2}) days\b|\b(\d{1,2}) days from (?:now|today)\b/)
   const iso = take(/\b(\d{4})-(\d\d)-(\d\d)\b/)
   const monthFirst = !iso && take(new RegExp(`\\b(${months}) (?:the )?(\\d{1,2})(?:st|nd|rd|th)?\\b(?!:)(?: (\\d{4}))?`))
   const dayFirst = !iso && !monthFirst && take(new RegExp(`\\b(?:the )?(\\d{1,2})(?:st|nd|rd|th)?(?: of)? (${months})\\b(?: (\\d{4}))?`))
   const slashes = !iso && !monthFirst && !dayFirst && take(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/)
-  const dayOnly = !iso && !monthFirst && !dayFirst && !slashes && take(/\b(?:the )?(\d{1,2})(?:st|nd|rd|th)\b/)
-  if (iso) named = [iso[0]]
+  const dayOnly = !iso && !monthFirst && !dayFirst && !slashes && take(/\b(?:the )?(\d{1,2})(?:st|nd|rd|th)\b(?! (?:floor|street|avenue|one|time|try|attempt|patient|visit|person)\b)/)
+  if (holiday) named = [upcoming(...HOLIDAYS[holiday[0]]!)]
+  else if (away) named = [shift(today, Number(away[1] ?? away[2]))]
+  else if (iso) named = [iso[0]]
   else if (monthFirst) named = [upcoming(monthOf(monthFirst[1]!), Number(monthFirst[2]), yearOf(monthFirst[3]))]
   else if (dayFirst) named = [upcoming(monthOf(dayFirst[2]!), Number(dayFirst[1]), yearOf(dayFirst[3]))]
   else if (slashes) {
@@ -142,8 +153,7 @@ function datesIn(text: string, today: string): { dates: string[]; impossible: bo
   if (take(/\bday after tomorrow\b/)) return { dates: [shift(today, 2)], impossible: false, rest }
   if (take(/\btomorrow\b/)) return { dates: [shift(today, 1)], impossible: false, rest }
   if (take(/\b(today|tonight|this (morning|afternoon|evening))\b/)) return { dates: [today], impossible: false, rest }
-  const away = take(/\bin (\d{1,2}) days\b|\b(\d{1,2}) days from (?:now|today)\b/)
-  return { dates: away ? [shift(today, Number(away[1] ?? away[2]))] : [], impossible: false, rest }
+  return { dates: [], impossible: false, rest }
 }
 
 const CLOCKS = /\b(\d{1,2}):(\d\d)\s*(am|pm)?\b|\b(\d{1,2})\s*(am|pm)\b|\b(?:at|for|is)\s+(\d{1,2})\b(?![:\d])(?!\s*(?:am\b|pm\b|minutes?|mins?|hours?|days?|people|guests?|weeks?|dollars?|%|\/))/g

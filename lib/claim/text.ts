@@ -24,6 +24,7 @@ const APOSTROPHE_LESS: Record<string, string> = {
 const SHORT = 'mon|tues?|wed|thurs?|fri|sat|sun|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec|mr|mrs|ms|dr'
 /** Straight quotes, and no dots except the ones that end a sentence. “10 a.m. Monday” is one sentence. “At 10 a.m. See you!” is two. */
 const undot = (words: string) => words.normalize('NFKC').replace(/[‘’ʼ`]/g, "'")
+  .replace(/\b([AP]) M\b/g, '$1M').replace(/(?<=\d )([ap]) m\b/g, '$1m') // speech-to-text spells it out: “ten A M”
   .replace(/\b([ap])\.\s?m\.(?=\s+(?!(?:Eastern|Central|Mountain|Pacific|New York|London|(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day|January|February|March|April|May|June|July|August|September|October|November|December)\b)[A-Z][a-z']+\b|\s*$)/g, '$1m.').replace(/\b([ap])\.\s?m\b\.?/gi, (_, half: string, offset: number, all: string) => `${half}m${all.slice(offset).match(/^[ap]m\./i) ? '.' : ''}`)
   .replace(/(\d)\.(\d\d)\b(?!\.\d)/g, '$1:$2').replace(new RegExp(`\\b(${SHORT})\\.`, 'gi'), '$1')
 

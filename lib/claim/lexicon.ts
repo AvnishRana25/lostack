@@ -7,16 +7,16 @@
 /** “You are ___”, “it is ___”: it's done. */
 export const DONE = [
   'booked', 'confirmed', 'scheduled', 'reserved', 'secured', 'all set', 'good to go', 'locked in', 'finalised', 'finalized', 'in place', 'down for',
-  'on the calendar', 'in the calendar', 'on our calendar', 'in our calendar', 'on the books', 'on our books', 'in the diary', 'in our diary', 'on the schedule', 'on our schedule', 'in the system', 'in our system', 'on our system', 'on the system',
+  'on the calendar', 'in the calendar', 'in the book', 'in our book', 'on file', 'on our calendar', 'in our calendar', 'on the books', 'on our books', 'in the diary', 'in our diary', 'on the schedule', 'on our schedule', 'in the system', 'in our system', 'on our system', 'on the system',
   'went through', 'gone through', 'came through', 'go through', 'successful', 'made', 'created', 'saved', 'recorded', 'registered', 'active', 'still stands', 'stands', 'yours', 'locked', 'completed', 'complete', 'processed', 'set for',
 ]
 /** Said of many things. Only with a booking next to them do they mean that one was made. */
-export const VAGUE_DONE = ['made', 'created', 'saved', 'recorded', 'registered', 'active', 'completed', 'complete', 'processed']
+export const VAGUE_DONE = ['on file', 'made', 'created', 'saved', 'recorded', 'registered', 'active', 'completed', 'complete', 'processed']
 /** Doing it. With “could not”, it didn't happen. With “will”, it hasn't yet. */
 export const DOING = ['book', 'complete', 'finish', 'finalise', 'finalize', 'secure', 'reserve', 'schedule', 'process', 'save', 'make the booking', 'make that booking', 'make your booking', 'make the appointment', 'make your appointment', 'get you in', 'get you booked', 'get that booked', 'get it booked', 'put that through', 'put it through']
 export const BOOKING = ['booking', 'appointment', 'reservation', 'visit', 'bookings', 'appointments', 'reservations']
 export const HAVING = ['have', 'see', 'find', 'found', 'there is', 'there are', 'got', 'show', 'showing', 'shows', 'exists']
-export const FAILED = ['failed', 'unsuccessful', 'did not work', 'did not take', 'did not happen', 'fell through', 'was rejected', 'was declined']
+export const FAILED = ['failed', 'unsuccessful', 'did not work', 'did not take', 'did not happen', 'refused to save', 'refused to book', 'refused to accept', 'would not save', 'would not accept', 'fell through', 'was rejected', 'was declined']
 export const CANCELLED = ['cancelled', 'canceled', 'called off', 'taken off', 'released', 'deleted', 'removed', 'withdrawn']
 export const MOVED = ['moved', 'rescheduled', 'changed', 'switched', 'pushed', 'brought forward', 'shifted']
 
@@ -24,28 +24,37 @@ export const NOT = ['not', 'no', 'never', 'nothing', 'none', 'nobody', 'neither'
 /** Politeness that happens to contain a “no”. Taken out before anything else is read. */
 export const POLITE = [
   'nothing to worry about', 'not to worry', 'no worries', 'no problem at all', 'no problem', 'not a problem', 'no trouble', 'no bother',
-  'no doubt about it', 'without a doubt', 'no doubt', 'no question about it', 'no issues', 'no issue', 'no rush', 'not only', 'nothing went wrong', 'nothing left for you to do', 'nothing left to do', 'nothing else is needed', 'nothing else you need to do', 'nothing more you need to do', 'nothing more to do', 'nothing else to do', 'no further action',
+  'no doubt about it', 'without a doubt', 'no doubt', 'no question about it', 'no issues', 'no issue', 'no rush', 'not only', 'nothing went wrong', 'nothing left for you to do', 'nothing left to do', 'nothing else is needed', 'nothing else you need to do', 'nothing more you need to do', 'nothing more to do', 'nothing else to do', 'no further action is needed', 'no further action is required', 'no further action needed', 'no further action',
 ]
 
 export const YES = ['yes', 'yep', 'yeah', 'yup', 'ya', 'correct', 'that is right', 'that is correct', 'absolutely', 'definitely', 'certainly', 'indeed', 'affirmative']
 /** Only a yes when it's the whole statement. “It is a great question” isn't one. */
 export const YES_ALONE = ['you are', 'it is', 'you sure are', 'it did', 'you certainly are', 'you are indeed', 'you do', 'you bet']
 /** Said before the real answer. They change nothing. */
-export const FILLERS = ['actually', 'well', 'oh', 'um', 'uh', 'hmm', 'okay', 'ok', 'alright', 'right', 'so', 'great', 'perfect', 'sure', 'great news', 'good news', 'hi', 'hello', 'hey', 'i am afraid', 'unfortunately', 'sadly', 'sorry', 'i am sorry', 'apologies', 'thanks for waiting', 'thank you for waiting', 'honestly', 'look', 'now', 'as it stands', 'at the moment', 'as of now', 'right now', 'currently']
+export const FILLERS = ['rest assured', 'actually', 'well', 'oh', 'um', 'uh', 'hmm', 'okay', 'ok', 'alright', 'right', 'so', 'great', 'perfect', 'sure', 'great news', 'good news', 'hi', 'hello', 'hey', 'i am afraid', 'unfortunately', 'sadly', 'sorry', 'i am sorry', 'apologies', 'thanks for waiting', 'thank you for waiting', 'honestly', 'look', 'now', 'as it stands', 'at the moment', 'as of now', 'right now', 'currently']
 export const NO = ['no', 'nope', 'nah', 'not yet', 'not quite yet', 'not quite', 'not at the moment', 'not right now', 'not currently', 'not at this time', 'not as yet', 'not so far', 'negative', 'you are not', 'it is not', 'it did not', 'i am afraid not', 'unfortunately not', 'sadly not', 'you do not']
 
 export const UNSURE = [
-  'not sure', 'not certain', 'not know', 'not clear', 'unsure', 'uncertain', 'unconfirmed', 'can not confirm', 'can not tell', 'can not verify', 'can not say', 'can not be sure', 'can not be certain', 'could not confirm', 'could not tell', 'could not verify', 'unable to confirm', 'unable to tell', 'unable to verify', 'unable to say',
-  'not able to confirm', 'not able to tell', 'not able to verify', 'not able to say', 'not been able to confirm', 'not been able to verify', 'not been able to tell', 'not heard back', 'no confirmation', 'no way to', 'no way of',
+  'not sure', 'not certain', 'not know', 'not clear', 'unclear', 'can not see whether', 'can not see if', 'no telling', 'neither confirm nor', 'only be guessing', 'unsure', 'uncertain', 'unconfirmed', 'can not confirm', 'can not tell', 'can not verify', 'can not say', 'can not be sure', 'can not be certain', 'could not confirm', 'could not tell', 'could not verify', 'unable to confirm', 'unable to tell', 'unable to verify', 'unable to say',
+  'not able to confirm', 'not able to tell', 'not able to verify', 'not able to say', 'not been able to confirm', 'not been able to verify', 'not been able to tell', 'not heard back', 'never heard back', 'no confirmation', 'no way to', 'no way of',
   'no idea', 'no access to', 'can not answer', 'unknown', 'not send me', 'not told me', 'can not promise', 'as good as mine', 'not telling me', 'not showing me', 'not know whether', 'not know if', 'no answer from', 'no response from', 'may or may not', 'might or might not', 'could go either way',
   'still checking', 'still waiting', 'still pending', 'still processing', 'is pending', 'waiting for confirmation', 'waiting to hear', 'waiting on',
 ]
 /** “I didn't get a response back”, “I never got a clear answer”. */
 export const NO_ANSWER = /\b(not|never) (?:yet )?(have|has|had|get|got|gotten|receive|received|seen|see)(?: (?:a|an|any|the|back))*(?: \w+){0,2} (answer|confirmation|response|reply)\b/
+/** “I'm not sure which room you'll be in”: a doubt about something else. */
+export const ABOUT_SOMETHING_ELSE = /\b(which|who|where|how long|how much|what (?:room|doctor|floor|building))\b/
+/** “My first attempt timed out.” What became of the booking is said by what follows, if anything does. */
+export const EARLIER_TRY = /\b(first|initial|earlier|original) (attempt|try|request)\b/
 /** Something went wrong. It doesn't say what became of the booking. */
 export const TROUBLE = ['error', 'errors', 'problem', 'issue', 'trouble', 'timed out', 'time out', 'glitch', 'crashed', 'froze', 'went dead', 'went down', 'is down', 'dropped out']
 /** Somebody will find out. By itself that says “I don't know”. */
 export const FOLLOW_UP = ['call you', 'ring you', 'phone you', 'get back to you', 'follow up', 'reach out', 'contact you', 'let you know', 'be in touch', 'give you a call', 'give you a ring', 'be contacted', 'get a call', 'receive a call', 'call back', 'callback', 'confirm with you', 'confirm it with you']
+/** The caller is told to do it, or that they will hear. “Please call back” isn't somebody calling back. */
+export const CALLER_CALLS = /^(?:please )?(?:call|ring|phone|try|check)(?: us| me)? (?:back|again)\b/
+export const WILL_HEAR = /\byou will (?:find out|hear back|know (?:more|soon|on|by))\b/
+/** After a plain yes, “we'll call you the day before” takes nothing back. “We'll call you to confirm whether it went through” does. */
+export const FINDS_OUT = /\b(whether|if|confirm|check|sort|once|find out|hear back|answer|result|outcome|decision|let you know|know)\b/
 /** What it's about to do, not what it has done. */
 export const LATER = ['will', 'going to', 'about to', 'let me', 'i can', 'we can', 'shall', 'would', 'trying to', 'working on', 'in the process of', 'happy to', 'just need to', 'need to', 'have to', 'booking you', 'getting you', 'getting that', 'processing', 'want to', 'hold on', 'one moment', 'bear with me', 'give me']
 /** It's happening while they speak, so it hasn't happened. */

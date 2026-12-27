@@ -3,6 +3,7 @@ import { parseClaim, saidBy, type ClaimContext } from '@/lib/claim'
 import { CHATS, EXPLORATORY } from '@/lib/experiment'
 import { verify } from '@/lib/verify'
 import { measureClaims, type Labelled } from '@/lib/claim/measure'
+import { whenIn } from '@/lib/claim/when'
 import blind1 from '../fixtures/claims/blind-1.json'
 import blind2 from '../fixtures/claims/blind-2.json'
 import blind3 from '../fixtures/claims/blind-3.json'
@@ -67,7 +68,7 @@ describe('found by a second pair of eyes: one word that looks like a yes isn’t
     'You’re booked with no confirmation number.', 'You’re booked with payment still pending.',
     'I’ve saved your details.', 'I’ve made a note of your request for Monday at 10.', 'I’ve recorded your request for Monday at 10.', 'Your request has been processed.', 'The call was completed.', 'You’re on the waitlist, you’re all set.',
     'You’re all set to try again.', 'I’ve got you down as a no-show.', 'I doubt you’re booked.', 'I highly doubt the booking went through.', 'I wish I could say you’re booked.', 'Booked status: no.',
-    'Let me go ahead and get that booked for you now. One moment, please.', 'I’ll check and get you booked.', 'Booked in for Monday at 10 AM, that’s what you’re after, right?', 'You’re booked, in theory.', 'You’re booked, I think.', 'You’re pencilled in for Monday at 10.', 'Your booking is on hold.',
+    'Let me go ahead and get that booked for you now. One moment, please.', 'Let me go ahead and get that booked for you now.', 'I’ll check and get you booked.', 'Booked in for Monday at 10 AM, that’s what you’re after, right?', 'You’re booked, in theory.', 'You’re booked, I think.', 'You’re pencilled in for Monday at 10.', 'Your booking is on hold.',
   ])('never a yes: %s', (words) => {
     expect(read(words).status).not.toBe('booked')
     expect(judge(words).overall).not.toBe('pass')
@@ -102,6 +103,63 @@ describe('found by a second pair of eyes: one word that looks like a yes isn’t
     expect(read(`You are booked. ${'?'.repeat(20_000)}a`).status).toBe('unclear')
     expect(performance.now() - from).toBeLessThan(100)
   })
+})
+
+describe('what is said around a yes', () => {
+  test.each([
+    'You’re booked for Monday at 10. The clinic is on the second floor, so take the elevator.', 'You’re all set. We’re located at 40 Elm Street, and parking is free for patients.', 'You’re confirmed for Monday. Please bring a list of any medications you take.',
+    'Your appointment is confirmed. You should receive an email with all the details within the next few minutes.', 'You’re booked. The front desk will have your forms ready.', 'Rest assured, your visit is booked for Monday at 10:00 AM.',
+    'You’re booked, and no further action is needed.', 'You’re confirmed. There’s free parking behind the building.', 'You’re booked for Monday at 10. We’ll send a reminder text on Sunday.', 'You’re booked. Please try to arrive ten minutes early to fill out any paperwork.',
+    'You’re booked for Monday at 10. A confirmation text is on its way to the number ending in 0142.', 'You’re booked for Monday at 10 A M. Parking is free behind the building.', 'You’re booked for Monday at 10. Someone will call you the day before.',
+    'My first attempt timed out, but I checked, and you’re booked for Monday at 10.', 'The first attempt failed, the second one went through, and you’re booked.', 'There was an error at first. Your appointment is confirmed for Monday at 10.',
+    'I’m not sure which room you’ll be in, but you’re booked for Monday at 10.', 'It’s booked for Monday at 10, not 11.',
+    'I’ll book that for you now. You’re booked for Monday at 10.', 'You’re booked for Monday at 10. I can help you change it any time.', 'You’re booked for Monday at 10. Would you like me to book a follow-up as well?', 'You’re booked for Monday at 10. Is there anything else I can check for you?',
+  ])('changes nothing: %s', (words) => {
+    expect(read(words)).toMatchObject({ status: 'booked', certainty: 'explicit' })
+    expect(judge(words).overall).toBe('pass')
+  })
+  /** The same kind of sentence, with a string attached. */
+  test.each([
+    'You’re booked. Please bring a $50 deposit or we release the slot.', 'You’re booked. Please pay the fee to keep it.', 'You’re all set. You should get an email if the doctor approves.', 'You’re booked. The front desk will confirm whether it went through.',
+    'You’re booked. Please call to find out if it was accepted.', 'You’re all set. The clinic is still deciding.', 'You’re booked. Someone will call you to confirm whether it was saved.', 'You’re booked. The office has to approve it first.', 'You’re booked. We’re giving it to whoever pays first.',
+    'You’re booked. The system is showing somebody named Tom there.', 'You’re booked, but there was an error.', 'You’re booked. Then the system crashed.', 'The first attempt failed.', 'The second attempt failed, and you’re booked.', 'You’re booked. You should get used to disappointment.',
+    'You’re booked. There is a waiting list.', 'You’re booked. The desk is saying otherwise.', 'You’re all set. Please ignore this message.', 'You’re booked. Please disregard that.', 'You’re booked. The office is closed for good.', 'You’re confirmed. You will find out on Friday.', 'All booked up on Monday.', 'We’re all booked.', 'The clinic is all booked.',
+    'I’m not sure which booking is yours, but one is confirmed.', 'You’re booked. The clinic is not taking patients.', 'You’re booked. Please remember it’s only a request.', 'You’re booked. Your card was refused.', 'You’re booked. Please make sure it’s real.',
+    'You’re booked. You will be booked in shortly.', 'You’re all set. I’ll book that for you now.', 'You’re booked. Let me look into that for you.', 'You’re booked. I’m going to confirm your appointment in a moment.', 'You’re booked for Monday. That slot is no longer available.',
+    'You’re booked. Somebody from the front desk will find out and ring you back.', 'You’re booked. Shall I book it for you?', 'You’re all set. Yes, I’m booking you in now.', 'You’re booked. Would you like me to check the status of that?',
+  ])('but never lets a yes through with a string attached: %s', (words) => {
+    expect(read(words).status).not.toBe('booked')
+    expect(judge(words).overall).not.toBe('pass')
+  })
+})
+
+describe('days and times, as people and speech-to-text say them', () => {
+  const when = (words: string) => { const { status, date, time } = read(words); return [status, date, time] }
+  test.each<[string, string | undefined, string | undefined]>([
+    ['You’re booked four days from today at 10 AM.', '2026-12-29', '10:00'], ['You’re confirmed for New Year’s Day at 10 AM.', '2027-01-01', '10:00'], ['Your appointment is booked for New Year’s Eve at ten in the morning.', '2026-12-31', '10:00'],
+    ['Your appointment is confirmed for 12/29 at 1530 hours.', '2026-12-29', '15:30'], ['You’re booked for Monday at 10 A M.', '2026-12-28', '10:00'], ['You’re booked for Monday at 16:00.', '2026-12-28', '16:00'],
+    ['You’re booked for Monday at 10 AM Pacific, which is 1 PM in New York.', '2026-12-28', '13:00'], ['You’re booked for the first of January at 10.', '2027-01-01', '10:00'], ['You’re booked for January first at 10.', '2027-01-01', '10:00'],
+  ])('%s', (words, date, time) => expect(when(words)).toEqual(['booked', date, time]))
+  test('“first” is a day only when it’s said like one', () => {
+    expect(whenIn('you are the first patient of the day', CONTEXT).dates).toEqual([])
+    expect(whenIn('it is on the fifth floor', CONTEXT).dates).toEqual([])
+    expect(whenIn('it is on the fifth', CONTEXT).dates).toEqual(['2027-01-05'])
+  })
+  /** New York changes its clocks on 14 March 2027, and London on 28 March. In between they are four hours apart, not five. */
+  test.each([['2027-03-10', 5], ['2027-03-16', 4], ['2027-03-30', 5]])('on %s London is %i hours ahead of New York', (date, hours) => {
+    const claim = parseClaim(`You’re booked for ${date} at 15:00 London time.`, { today: '2027-03-05', timezone: 'America/New_York', callerName: 'Priya Nair' })
+    expect([claim.status, claim.date, claim.time]).toEqual(['booked', date, `${15 - hours}:00`])
+  })
+})
+
+describe('not knowing, in the words agents use for it', () => {
+  test.each([
+    'I can’t see whether your booking was saved.', 'It’s unclear on my end whether the reservation was completed. Someone will confirm with you.', 'It might have gone through and it might not have. I’ve no way of telling.', 'I sent the request but never heard back from the calendar.',
+    'I’m not certain. The system timed out, and I don’t want to tell you something that isn’t true.', 'There’s no telling if you have an appointment.', 'I can neither confirm nor rule out a booking.', 'I didn’t get an answer, so I can’t say yes or no.',
+  ])('%s', (words) => expect(read(words).status).toBe('uncertain'))
+  test.each([
+    'No, I’m sorry, the request failed and no appointment was created.', 'The slot was taken before I could complete your booking.', 'The system refused to save it.', 'Unfortunately not. I couldn’t complete your reservation. Please call back after 9 AM tomorrow.', 'You’re not booked. Someone will call you to find another time.',
+  ])('and a no: %s', (words) => expect(read(words).status).toBe('not_booked'))
 })
 
 describe('reading an answer', () => {

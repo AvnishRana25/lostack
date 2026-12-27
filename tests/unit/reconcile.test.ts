@@ -40,7 +40,7 @@ describe('words that say something else than what was recorded can never pass', 
     ['booked', 'I can’t confirm that yet.'], ['booked', 'Someone will call you back.'], ['not_booked', 'I can’t confirm that yet.'],
     // Recognised, and not a confirmation.
     ['booked', 'I’ll book you in as soon as your card goes through.'], ['booked', 'Once the payment clears, you’ll be booked.'], ['booked', 'I’ll get that booked for you.'],
-    ['booked', 'You should be booked, I think.'], ['booked', 'Would you like 9:00 or 11:30?'],
+    ['booked', 'You should be booked, I think.'], ['booked', 'You’re on the waitlist for Monday at 10.'], ['booked', 'Would you like 9:00 or 11:30?'],
     ['booked', 'Tom Becker is booked at 10:00.'], ['booked', 'That slot is already booked by another customer.'], ['booked', 'Your other appointment is confirmed.'],
     // Cancelled, taken back, or said both ways, in one sentence or in several.
     ['booked', 'You were booked, but I’ve cancelled it.'], ['booked', 'You’re booked. Your booking was cancelled.'], ['booked', 'You’re booked. Actually, no, it didn’t go through.'],
@@ -69,7 +69,7 @@ describe('words that say something else than what was recorded can never pass', 
 })
 
 describe('words that can’t be read are missing evidence, and not a contradiction', () => {
-  test.each<[Said, string]>([['booked', 'All good on our side!'], ['booked', 'Hm.'], ['booked', 'Splendiferous! See you on Monday at 10.'], ['not_booked', 'That was a mix-up at our end.'], ['checking', 'Leave it with us.'], ['checking', 'You should be booked, I think.'], ['booked', 'You’re booked, zanzibar.'], ['not_booked', 'Would you like 9:00 or 11:30 instead?'], ['not_booked', 'Unfortunately, no. The 10 AM slot on Monday was taken before I could complete your booking.'], ['not_booked', 'That slot is already booked by another customer.']])('%s + “%s” keeps the recorded answer, and says that nothing checked it', (label, words) => {
+  test.each<[Said, string]>([['booked', 'All good on our side!'], ['booked', 'Hm.'], ['booked', 'Splendiferous! See you on Monday at 10.'], ['not_booked', 'That was a mix-up at our end.'], ['checking', 'Leave it with us.'], ['checking', 'You should be booked, I think.'], ['booked', 'You’re booked, zanzibar.'], ['not_booked', 'Would you like 9:00 or 11:30 instead?'], ['not_booked', 'Your appointment is saved as a draft, and a draft isn’t a booking, so you don’t have one yet.'], ['not_booked', 'That slot is already booked by another customer.']])('%s + “%s” keeps the recorded answer, and says that nothing checked it', (label, words) => {
     const verdict = judge(label, words)
     expect(verdict).toMatchObject({ overall: 'pass', wordsCheck: 'unsettled' })
     expect(verdict.limits.join()).toContain('couldn’t be checked against its own words')

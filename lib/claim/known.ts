@@ -15,7 +15,7 @@ name day date time times today tomorrow tonight morning afternoon evening noon m
 see seen find found got get put show shows showing exists look looked looking check checked checking confirm know say let happy glad pleased great perfect wonderful lovely excellent news
 mr mrs ms miss sir madam ma'am maam dear love mate friend dr doctor dentist hygienist nurse practitioner therapist stylist specialist provider physician technician
 moved rescheduled changed switched pushed brought forward shifted instead
-office clinic team staff desk side end one single
+office clinic team staff desk side end one single itself second third attempt
 `.trim().split(/\s+/))
 
 /** What people say around a yes, in statements of its own: when to come, what to bring, what will be sent, and goodbye. */
@@ -27,8 +27,25 @@ thank thanks patience waiting wait hold holding sorry apologies apologize apolog
 mean meant correction misspoke mistake rather quick quickly double heard worry
 give least hours fill form forms beforehand out go way paid holiday holidays christmas welcoming excited nothing went wrong
 have nice great good rest weekend evening forward seeing meet welcome bye goodbye take make sure when only any more some also
-number reference code details included
+number reference code details included during hours
 `.trim().split(/\s+/))
+
+/**
+ * How an office talks once a booking stands: where it is, what to bring, what it will send. A statement that opens like this isn't about
+ * whether there is a booking, so the words in it needn't all be known. Unless it has a string attached.
+ */
+const PLACES = '(?:clinic|office|building|entrance|car park|lobby|reception|front desk|practice|salon)'
+const MESSAGE = '(?:email|text|message|reminder|confirmation|receipt|letter|link|directions|details|forms|paperwork)'
+const LOGISTICS = [
+  /^(?:please )?(?:bring|wear|park|use|take|allow|enjoy|arrive|come|feel free|try to (?:arrive|come|be here))\b/,
+  new RegExp(`^(?:(?:the|our) ${PLACES}|we|it) (?:is|are) (?:located |just |right )?(?:on|at|in|near|next to|across|behind|opposite)\\b.*(?:\\d|\\b(?:floor|street|road|avenue|corner|left|right|entrance|station|building|lobby)\\b)`),
+  /^(?:(?:there is|we have) )?(?:free |plenty of |ample |some )?(?:street )?parking\b/,
+  new RegExp(`^you (?:will|should|can expect to) (?:also |now )?(?:get|receive|see) (?:a|an|your|the) (?:\\w+ ){0,2}${MESSAGE}\\b`),
+  new RegExp(`^(?:a|an|your|the) (?:\\w+ ){0,2}${MESSAGE} (?:is on its way|is coming|will (?:arrive|follow|come|be sent)|has been sent|was sent)\\b`),
+  new RegExp(`^(?:(?:the|our) (?:${PLACES}|team|staff)|we|i) will (?:also )?(?:(?:send|text|email|mail|give)(?: you)? (?:a|an|your|the|some) (?:\\w+ ){0,2}${MESSAGE}|have (?:your \\w+|everything) ready)\\b`),
+]
+const STRING_ATTACHED = /\b(or|else|otherwise|unless|until|till|if|once|whether|only|deposit|pay|paid|payment|fee|charge|cost|keep|hold|secure|confirm|confirmed|approve|approves|approved|approval|accept|accepted|finali[sz]e|release|lose|whoever|decide|decision|pending|waiting|wait|cancel|cancelled|cancellation|no|not|never|nobody|instead|other|another|refused|rejected|void|invalid|request|draft|test)\b/
+export const isLogistics = (text: string) => LOGISTICS.some((opening) => opening.test(text)) && !STRING_ATTACHED.test(text)
 
 /** “At Mt Sinai”, “with Dr Patel”, “Dr Chen will see you”: where and with whom. A name after “for” or “under” is somebody the booking belongs to, and isn't let through here. */
 const PLACE = /\b(?:at|with|by|Dr\.?|Doctor|Nurse)\s+((?:(?:our|the)\s+)?(?:[A-Z][\w'&.-]*\s*){1,5})/g
