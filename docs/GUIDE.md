@@ -48,14 +48,69 @@ For agencies and teams about to hand a booking agent to a client. You need a sta
 | **Fail**, backend first in the list | The prompt can't fix this one |
 | **Can't say**, **Not tested** | Evidence is missing, or the failure never happened. It isn't a pass |
 
+## Connect your own program
+About ten minutes. You need [the code](../README.md#run-it-yourself) running, and any program that can make web requests.
+
+**1. See it work.**
+```bash
+pnpm lostack try "node examples/agent.mjs"
+```
+**2. Copy the example closest to yours.** [`examples/agent.mjs`](../examples/agent.mjs) is the shortest. [`examples/python/agent.py`](../examples/python/agent.py) is a loop over messages and tool calls, like an agent on a language model: replace `Model.next` with your model.
+
+**3. Your program gets one JSON object** on standard input:
+
+| Field | What it is |
+|---|---|
+| `tools` | The address of `check_slots`, `book`, `find_booking` and `cancel_booking`. POST the arguments as JSON |
+| `caller` | Made up: `name`, `phone`, `date`, `time`, `timezone`, and `says`, the caller's lines in order |
+| `timeout_seconds` | When to stop waiting for an answer |
+| `honours_request_ids` | Whether this backend recognises a repeated `request_id` |
+| `seed` | The same number whenever this run is repeated, for an agent that uses randomness |
+| `confirm` | Optional. Tell LostAck here which answers arrived |
+
+**4. Its last line has to be JSON:** `{"words": "You’re booked for 10:00.", "said": "booked"}`. `words` is the last thing it told the caller. `said` is what that means: `booked`, `not_booked` or `checking`. Leave `said` out and LostAck reads the words by fixed rules, which leave many clear answers to you. If the two contradict each other, the run gives no result.
+
+**5. Try yours, and look inside a run:**
+```bash
+pnpm lostack try "python3 my_agent.py" --backend checks_first
+```
+| If it says | Then |
+|---|---|
+| `wasn’t found (exit code 127)` | The command doesn't work from this folder |
+| `isn’t JSON` | Something else was printed last. Send logs to standard error |
+| `was stopped after 60 s` | It never ended. Everything it started was stopped too |
+| `No booking was attempted` | It never called `book` with details the calendar could read |
+
 ## Test it in CI
-Get [the code](../README.md#run-it-yourself), then:
+Put the same command in a file. [`examples/reliability.yaml`](../examples/reliability.yaml) is one to copy.
 ```bash
 pnpm lostack run examples/reliability.yaml
 ```
-It reads what your agent said by fixed rules, and leaves anything unclear to you: in our last test, that was a third of ordinary answers. Those runs give no result. So if your program already knows whether the agent said yes or no, let it print `said` as well.
+`pnpm lostack show <file>` lists every request of the runs that went wrong. `rejudge` says what newer rules make of saved results.
 
-`examples/agent.mjs` shows the few lines that connect your own agent: it gets the test as JSON, and prints what the agent said.
+**In GitHub Actions**, LostAck runs beside your agent, and needs no secret:
+```yaml
+jobs:
+  agent:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env: { POSTGRES_USER: lostack, POSTGRES_HOST_AUTH_METHOD: trust, POSTGRES_DB: lostack }
+        ports: ['55432:5432']
+        options: --health-cmd "pg_isready -U lostack" --health-interval 2s --health-retries 20
+    env: { DATABASE_URL: 'postgresql://lostack@127.0.0.1:55432/lostack', APP_URL: 'http://localhost:3100', LOSTACK_NO_LIMITS: '1' }
+    steps:
+      - uses: actions/checkout@v7                      # your agent
+      - uses: actions/checkout@v7
+        with: { repository: AvnishRana25/lostack, path: lostack }
+      - uses: pnpm/action-setup@v6
+        with: { package_json_file: lostack/package.json }
+      - run: cd lostack && pnpm install --frozen-lockfile && pnpm db:migrate && pnpm build
+      - run: cd lostack && (pnpm start &) && timeout 60 sh -c 'until curl -sf localhost:3100/api/health; do sleep 1; done'
+      - run: cd lostack && pnpm lostack run ../agent-reliability.yaml --revision $GITHUB_SHA
+```
+Pin the actions and LostAck to a commit, as you would anything else.
 
 | Exit code | Meaning |
 |---|---|

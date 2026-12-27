@@ -1,4 +1,6 @@
-# The review of 25 December 2026
+# What outside reviews found
+
+## The review of 25 December 2026
 
 An outside review of commit `43abe3e` found that LostAck could pass agents that deserved to fail. At that point 135 of 135 tests passed. Everything below was reproduced as a failing test first, through the real route and a real Postgres, and then fixed.
 
@@ -108,6 +110,22 @@ An independent review of the finished code tried to break it, and did. Each case
 | A 504 could be confirmed as if the held-back answer had arrived | A report could say that a lost answer was received | Errors can't be confirmed |
 
 And from looking at the site with four pairs of eyes: “No prompt can save you” was too strong, because an agent can say that it isn't sure. The scene changed backends without telling. The command line was “tried for real”, but only with our scripted agents. All three now say what is true.
+
+## The review of 27 December 2026
+A third outside review ran the released version against real Postgres, and found two serious faults while 679 tests passed. Looking for more of the same kind turned up the rest.
+
+| What happened | Before | Now | Test |
+|---|---|---|---|
+| A program reported `booked`, and the agent's words were **“No.”** | **Pass**, exit code 0 | Can't say | `reconcile`, `cli.spec` |
+| The same with “Someone will call you back”, “Yes. No.”, or “I'll book you in as soon as your card goes through” *(not in the review)* | Pass | Can't say | `reconcile` |
+| A program was to be stopped after 200 ms | Its children ran on. The command waited 5 s for them, and said it had been stopped | The whole process group is gone within a second | `command` |
+| **An old answer arrived after a newer one** *(not in the review)* | A good agent failed, or the backend got the blame. In 1.44 million random verdicts: 278 false passes, 283 risky retries called safe, 4,443 good agents failed | None | `overlapping-answers` |
+| LostAck broke before noting how it had answered *(not in the review)* | The agent was blamed for what it did next | “Unresolved” | `verify` |
+| **Rate limits were counted twice** in the built app, once for the API and once for the form *(not in the review)* | After 40 starts through one, the other still allowed 40 | Counted once | `limit` |
+| Five quick clicks on the demo *(not in the review)* | Would start several runs | One run | `demo.spec` |
+| “You don't need to do a thing before Monday” *(not in the review)* | Read as “not booked” | Unclear | `claim` |
+
+**Why the tests missed them.** The test for the timeout checked the message, and never the clock. The exhaustive test played one step at a time, so no answer could overtake another. And the limits were tested in one copy of the module, where the built app has two.
 
 ## A mistake of our own, caught by looking
 The new case study first said that the plain prompt was “right by luck” 0 times out of 10. LostAck's own verdicts say 10. The page had worked luck out by itself instead of asking the verdict. Every such number now comes from the verdicts, and a test holds it there.
