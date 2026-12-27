@@ -22,7 +22,7 @@ type Break = {
 }
 const RULES = ['tests/unit/verify.test.ts', 'tests/unit/every-sequence.test.ts', 'tests/db/defects.test.ts']
 const [BACKEND, STORE, LIFE, OWNER] = ['backend', 'store', 'lifecycle', 'owner'].map((name) => `tests/db/${name}.test.ts`) as [string, string, string, string]
-const IDENTITY = 'tests/unit/identity.test.ts'
+const [IDENTITY, RECONCILE] = ['tests/unit/identity.test.ts', 'tests/unit/reconcile.test.ts']
 const CLI = 'tests/unit/cli.test.ts'
 const [CLAIM, RESUME, DELIVERY] = ['unit/claim', 'unit/resume', 'db/delivery'].map((name) => `tests/${name}.test.ts`) as [string, string, string]
 
@@ -79,7 +79,11 @@ const BREAKS: Break[] = [
   { name: 'an intention split in two counts as a yes', file: 'lib/claim/read.ts', from: 'if (clause.asked || isSecondHalf(text, clause.before)) return', to: 'if (false) return', tests: [CLAIM], caughtBy: 'Let me go ahead' },
   { name: 'words around the yes are ignored', file: 'lib/claim/index.ts', from: '  if (strange) return unclear(', to: '  if (false) return unclear(', tests: [CLAIM], caughtBy: 'blind-3: whatever it can’t read' },
   { name: 'a doctor’s “PT” taken for a time zone', file: 'lib/claim/when.ts', from: '`(?<=(?:\\\\d|am|pm|noon|midday) ?)(?:${words}|${short})(?= time', to: '`\\\\b(?:${words}|${short})\\\\b|(?:${words}|${short})(?= time', tests: [CLAIM], caughtBy: 'only looks like a time zone' },
-  { name: 'a recorded answer beats the agent’s own words', file: 'lib/verify.ts', from: 'const clash = Boolean(given.said.label && claim && disagrees(given.said.label, claim))', to: 'const clash = false', tests: [CLAIM], caughtBy: 'neither is believed' },
+  { name: 'a recorded answer beats the agent’s own words', file: 'lib/verify.ts', from: "const clash = wordsCheck === 'disagree'", to: 'const clash = false', tests: [CLAIM], caughtBy: 'neither is believed' },
+  // As it was in version 3, when “booked” with the words “No.” passed.
+  { name: 'a bare “no” can’t contradict a recorded “booked”', file: 'lib/claim/reconcile.ts', from: "if (read) return read === label ? 'agree' : 'disagree'", to: "if (read) return read === label || claim.certainty === 'inferred' ? 'agree' : 'disagree'", tests: [RECONCILE], caughtBy: 'booked + “No.”' },
+  { name: 'a promise backs up a recorded “booked”', file: 'lib/claim/reconcile.ts', from: "if (doubts.some((doubt) => doubt !== 'near_yes')) return 'disagree'", to: '', tests: [RECONCILE], caughtBy: 'booked + “I’ll get that booked for you.”' },
+  { name: 'two statements that contradict each other settle nothing', file: 'lib/claim/reconcile.ts', from: "heard.some((said) => said !== label)", to: 'false', tests: [RECONCILE], caughtBy: 'booked + “Yes. No.”' },
   // Whether an answer arrived
   { name: 'an agent hides its failure by leaving a receipt out', file: 'lib/verify.ts', from: "return why === 'client' ? result.status !== 'fail' : why !== null", to: 'return why !== null', tests: ['tests/unit/delivery.test.ts'], caughtBy: 'soften its own failure' },
   { name: 'a doubtful answer is relied on', file: 'lib/verify.ts', from: 'return doubtful.length ? finding(', to: 'return false ? finding(', tests: ['tests/unit/delivery.test.ts'], caughtBy: 'an answer that left as the agent’s time ran out' },

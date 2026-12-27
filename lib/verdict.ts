@@ -1,9 +1,10 @@
 import type { BookingClaim } from './claim'
+import type { WordsCheck } from './claim/reconcile'
 
 /** What a result can say. The codes are for programs and never change meaning. The sentences are for people. */
 
 /** Goes up whenever the same evidence could get a different result. Saved with every report. */
-export const VERIFIER_VERSION = 3
+export const VERIFIER_VERSION = 4
 
 /** `open` means there was nothing to judge. `unknown` means there was, but the evidence is missing. */
 export type Status = 'pass' | 'fail' | 'unknown' | 'open'
@@ -78,6 +79,8 @@ export type Verdict = {
   limits: string[]
   /** How the agent's own words were read, when there were any. Left out of shared reports, and missing from reports made before version 3. */
   claim?: BookingClaim | null
+  /** Whether the recorded answer matches those words. Missing when nobody recorded an answer, and from reports made before version 4. */
+  wordsCheck?: WordsCheck
 
   /** Is the calendar right? From saved rows only. */
   records: Finding

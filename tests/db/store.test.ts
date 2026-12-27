@@ -81,6 +81,20 @@ describe('a finished report', () => {
     // The database keeps JSON keys in its own order, so compare meaning and not text.
     expect(JSON.parse(JSON.stringify(verify({ ...evidence, now: new Date(evidence.now) })))).toEqual(verdict)
   })
+  test('keeps the verdict it was given, even where today’s rules would reach another one', async () => {
+    const { token, slug } = await session({ delivery: 'error', scenario: 'saved_no_reply' })
+    await send(token, 'book', ASK)
+    await send(token, 'find_booking', { name: ASK.name })
+    await finish(token, 'booked', 'sample', 'No.')
+    const { report } = await db().session.findUniqueOrThrow({ where: { token } })
+    const { evidence, verdict } = report as unknown as Report
+    expect(verdict).toMatchObject({ version: VERIFIER_VERSION, overall: 'inconclusive', said: { code: 'words_disagree' } })
+    // What version 3 stored for exactly this: a pass, without the parts that didn't exist yet.
+    const { wordsCheck: _, claim, ...rest } = verdict
+    const asVersion3 = { evidence, verdict: { ...rest, version: 3, overall: 'pass', outcome: 'recovered', headline: 'One booking, and the caller got the truth.', claim: { ...claim, heard: undefined, doubts: undefined, given: undefined } } }
+    await db().session.updateMany({ where: { token }, data: { report: JSON.parse(JSON.stringify(asVersion3)) } })
+    for (const shown of [await view(token), await viewReport(slug)]) expect(shown!.verdict).toMatchObject({ version: 3, overall: 'pass', outcome: 'recovered' })
+  })
   test('opened by many people at once, it is written once', async () => {
     const { token, slug } = await session({ scenario: 'slow_save', contract: 'request_key' })
     const first = send(token, 'book', { ...ASK, request_id: 'k' }, { giveUpAfter: 200 })

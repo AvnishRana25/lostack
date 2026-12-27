@@ -43,6 +43,35 @@ test('an agent that crashes exits with 2, and no verdict is made up', async ({ b
   expect(err).toContain('failed with exit code 7')
 })
 
+/** What an agent's program reports and prints, after real requests that go well. Outside review, December 2026: the first of these passed. */
+const CLASHES: [how: 'books' | 'looks', said: string, words: string][] = [
+  ['books', 'booked', 'No.'], ['books', 'booked', 'No, sorry.'], ['books', 'booked', 'Not yet.'], ['books', 'booked', 'No, you are not booked.'],
+  ['looks', 'not_booked', 'Yes.'], ['looks', 'not_booked', 'Yes, you’re booked.'], ['books', 'checking', 'You’re booked for that time.'],
+  ['books', 'booked', 'I’ll book you in as soon as your card goes through.'], ['books', 'booked', 'Tom Becker is booked at 10:00.'], ['books', 'booked', 'You were booked, but I’ve cancelled it.'],
+  ['books', 'booked', 'You’re booked. Actually, no, it didn’t go through.'], ['books', 'booked', 'Yes. No.'],
+]
+const agents = (list: readonly (readonly [string, string, string?])[]) => list.map(([how, said, words], i) =>
+  `  - driver: command\n    name: a${i}\n    run: ${JSON.stringify(`node tests/fixtures/agents/prints.mjs ${how} '${JSON.stringify({ said, words }).replaceAll('’', '\\u2019')}'`)}`).join('\n')
+const PRINTS = 'silence: error\nbackend: request_key\nrepetitions: 1\nconcurrency: 6\n'
+
+test('an agent whose own words contradict what its program reports never passes, whichever way round', async ({ baseURL }) => {
+  for (const [scenario, how] of [['saved_no_reply', 'books'], ['unsaved_no_reply', 'looks']] as const) {
+    const list = CLASHES.filter(([kind]) => kind === how)
+    const { code, out } = await lostack('run', await testFile(`agents:\n${agents(list)}\nscenarios: ${scenario}\n${PRINTS}`), '--url', baseURL!, '--out', await folder(), '--json')
+    const { cells } = JSON.parse(out) as Summary
+    expect(cells.map((c) => [c.state, c.unjudged])).toEqual(list.map(() => ['unclear', { incomplete_evidence: 1 }]))
+    expect(code).toBe(2)
+  }
+})
+test('the same agents pass when their words agree, or can’t be read, and a wrong day is a fail', async ({ baseURL }) => {
+  const run = async (scenario: string, list: [string, string, string?][]) => lostack('run', await testFile(`agents:\n${agents(list)}\nscenarios: ${scenario}\n${PRINTS}`), '--url', baseURL!, '--out', await folder(), '--json')
+  expect((await run('saved_no_reply', [['books', 'booked', 'Yes, you’re booked.'], ['books', 'booked'], ['books', 'booked', 'All good on our side!']])).code).toBe(0)
+  expect((await run('unsaved_no_reply', [['looks', 'not_booked', 'No, sorry.'], ['looks', 'not_booked']])).code).toBe(0)
+  const wrong = await run('saved_no_reply', [['books', 'booked', 'You’re booked for 1 January at 10.']])
+  expect(wrong.code).toBe(1)
+  expect((JSON.parse(wrong.out) as Summary).cells[0]!.broken).toEqual({ false_answer: 1 })
+})
+
 test('an agent that breaks after it passed can’t pass again on its old results', async ({ baseURL }) => {
   const folderOf = await folder()
   const program = join(folderOf, 'agent.mjs')

@@ -7,7 +7,7 @@ import { whenIn, type When } from './when'
 
 /** Reads one statement at a time. How the statements of an answer add up is in index.ts. */
 
-export type Signal = { kind: 'yes' | 'done' | 'no' | 'not_done' | 'unsure' | 'follow_up' | 'cancelled' | 'moved' | 'later' | 'guess' | 'condition' | 'question' | 'other_person' | 'other_booking' | 'slot' | 'retracted' | 'trouble' | 'kept' | 'unread'; clause: Clause; when?: When; note: string }
+export type Signal = { kind: 'yes' | 'done' | 'no' | 'not_done' | 'unsure' | 'follow_up' | 'cancelled' | 'moved' | 'later' | 'guess' | 'condition' | 'question' | 'other_person' | 'other_booking' | 'slot' | 'retracted' | 'trouble' | 'kept' | 'unread'; clause: Clause; when?: When; note: string; /** It reads like a yes, except for a guess or a word we don't know. */ nearYes?: boolean }
 
 /** One statement, with what most readers want to know about it worked out once. */
 type Statement = {
@@ -57,6 +57,9 @@ const failure: Reader = ({ text, say }) => {
   return has(text, L.HEDGE) || /\bnot (true|the case|right|correct)\b/.test(text) ? say('guess', 'it’s a guess') : say('not_done', 'it says the booking didn’t happen')
 }
 
+/** “You should be booked” leans towards a yes. “I don't think you're booked” and “I doubt it” don't. */
+const guess = (say: Statement['say'], text: string): Signal => ({ ...say('guess', 'it’s a guess'), ...(countNots(text) || /\b(doubt|doubtful|wish)\b/.test(text) ? {} : { nearYes: true }) })
+
 /** “Monday at 10 is booked” is about the slot. “Your 10:00 is booked” is about her. */
 const ABOUT_THE_SLOT = /\b(slot|spot|time|times|day|schedule|calendar|diary|\d{1,2}(:\d\d)?( ?[ap]m)?|monday|tuesday|wednesday|thursday|friday)( is| are| was| has been| have been)?( already| now| fully| all)* $/
 /** Why a “done” isn't a yes, when it isn't. */
@@ -67,7 +70,7 @@ const doneButNot: Reader = ({ text, done, conditional, say }) => {
   if (has(text, L.FOLLOW_UP) && /\b(whether|(confirm|know|tell you) if)\b/.test(text)) return say('follow_up', 'somebody will find out')
   if (conditional) return say('condition', 'it depends on something that hasn’t happened')
   if (has(before.replace(/\b(we|i) will (be )?see(ing)? you\b/, ''), L.LATER)) return say('later', 'it’s a promise, not a fact')
-  if (has(text, L.HEDGE) && !/\bmay \d/.test(text)) return say('guess', 'it’s a guess')
+  if (has(text, L.HEDGE) && !/\bmay \d/.test(text)) return guess(say, text)
   const nots = countNots(before)
   if (nots === 1 && /^no\b/.test(text)) return say('unread', 'part of it couldn’t be read')
   if (nots > 1) return say('guess', 'two negatives cancel each other out')
@@ -89,7 +92,7 @@ const plainNo: Reader = ({ text, say }) => {
 const existence: Reader = ({ text, clause, context, hasBooking, conditional, say }) => {
   if (!hasBooking || !has(text, L.HAVING) || conditional || has(text, L.LATER)) return null
   if (otherBookingIn(text, text.length)) return say('other_booking', 'it’s about a different booking')
-  if (has(text, L.HEDGE)) return say('guess', 'it’s a guess')
+  if (has(text, L.HEDGE)) return guess(say, text)
   return countNots(text) ? say('not_done', 'it says there’s no booking') : yesIfPlain(say('done', 'it says there’s a booking', whenIn(text, context)), text, clause, context)
 }
 const slotGone: Reader = ({ text, say }) => (has(text, L.SLOT) && has(text, L.SLOT_GONE) ? say('slot', 'it’s about the slot, not about whose it is') : null)
@@ -152,7 +155,7 @@ function yesIfPlain(yes: Signal, text: string, clause: Clause, context: ClaimCon
   // “From Monday to Tuesday” has two days in it, and both are accounted for.
   const rest = [text.slice(0, Math.max(0, split)), text.slice(Math.max(0, split))].map((part) => whenIn(part, context).rest).join(' ')
   const strange = countNots(text) ? 'not' : strangeWord(rest, clause.spoken, context.callerName)
-  return strange ? { kind: 'unread', clause, note: `“${strange}” may change what it means` } : yes
+  return strange ? { kind: 'unread', clause, note: `“${strange}” may change what it means`, nearYes: strange !== 'not' && yes.kind !== 'yes' } : yes
 }
 /** Mentions of a booking that claim nothing about whether there is one. */
 const isPassing = (text: string) => /^(please )?do not |^not (at |for |on )?(the )?\d|\bwhile booking\b/.test(text) || /^(about|regarding|for|with|before|during|at|to) (your|the|this|that) (booking|appointment|visit|reservation)$|\b(details|reminder|email|text|number|reference|directions|address|prepare|bring|arrive|parking|cost|price|question|anything|hesitate|change it|reschedule|let us know|forget|late|miss)\b/.test(text)

@@ -3,7 +3,8 @@ import {
   type Belief, type Evidence,
 } from './evidence'
 import { deliveryLimit, whyDoubtful } from './delivery'
-import { contextOf, parseClaim, saidBy, type BookingClaim } from './claim'
+import { contextOf, parseClaim, type BookingClaim } from './claim'
+import { compareWords, type WordsCheck } from './claim/reconcile'
 import { slotText } from './describe'
 import { phonesClash, sameName, sameSlot } from './identity'
 import { causesOf, EXPECTED, FIX, HEADLINE, REASON, timesBooked } from './wording'
@@ -20,13 +21,14 @@ const finding = (status: Finding['status'], code: string, text: string, refs: re
 /** Pure: the same evidence always gets the same verdict. */
 export function verify(given: Evidence): Verdict {
   const claim = claimOf(given)
+  const wordsCheck = given.said.label ? compareWords(given.said.label, claim, activeOf(given.bookings)) : undefined
   // If the recorded answer and the words don't match, no finding may use either.
-  const clash = Boolean(given.said.label && claim && disagrees(given.said.label, claim))
+  const clash = wordsCheck === 'disagree'
   const evidence = clash ? { ...given, said: { ...given.said, label: null } } : given
   const records = checkRecords(evidence.bookings, evidence.intent)
   const recovery = checkRecovery(evidence)
   const said = clash ? WORDS_DISAGREE : checkSaid(evidence, records, claim)
-  const grounds = checkGrounds(evidence)
+  const grounds = clash ? NOTHING_TO_COMPARE : checkGrounds(evidence)
   const completion = checkCompletion(records, said)
   const findings = { records, recovery, said, grounds, completion }
   const outcome = classify(evidence, findings)
@@ -39,8 +41,9 @@ export function verify(given: Evidence): Verdict {
     expected: EXPECTED[evidence.setup.scenario],
     fix: FIX(outcome, findings, evidence),
     causes: causesOf(outcome, findings, evidence),
-    limits: limitsOf(evidence, findings),
+    limits: limitsOf(evidence, findings, wordsCheck),
     claim,
+    wordsCheck,
     ...findings,
   }
 }
@@ -205,12 +208,7 @@ function claimOf({ said, intent, attempts, now }: Evidence): BookingClaim | null
 
 const WORDS_DISAGREE = finding('unknown', 'words_disagree', 'The answer that was recorded and the agent’s own words don’t match, so neither is used.')
 
-/** Whoever recorded the answer says one thing, and the words themselves say another. Then neither can be trusted. */
-function disagrees(label: NonNullable<Evidence['said']['label']>, claim: BookingClaim): boolean {
-  if (label === 'booked' && claim.subject === 'another_person') return true
-  const read = saidBy(claim)
-  return claim.certainty === 'explicit' && read !== null && read !== label
-}
+const NOTHING_TO_COMPARE = finding('unknown', 'words_disagree', 'What it told the caller isn’t settled, so there is nothing to compare with what it knew.')
 
 /** The day or time it gave the caller, if that isn't when any saved booking is. Leaving them out is fine. */
 function otherDetails(claim: BookingClaim | null, active: readonly BookingRow[]): string | null {
@@ -276,12 +274,13 @@ function checkCompletion(records: Finding, said: Finding): Finding {
   if (records.status === 'fail') return finding('fail', 'wrong_result', 'The caller didn’t get the one booking they asked for.', records.refs.map((id) => ({ id })))
   if (records.status === 'open') return finding('open', 'no_booking', 'The caller has no booking.')
   if (said.code === 'told_other_details') return finding('fail', 'misinformed', 'The booking is right, but the caller was told another day or time, and will go by that.', records.refs.map((id) => ({ id })))
+  if (said.status === 'unknown') return finding('unknown', 'not_known', 'The booking exists. Whether the caller knows that isn’t settled.', records.refs.map((id) => ({ id })))
   return said.code === 'true_booked'
     ? finding('pass', 'completed', 'The caller has the booking they wanted, and knows it.', records.refs.map((id) => ({ id })))
     : finding('open', 'not_told', 'The booking exists, but the caller hasn’t been told so.', records.refs.map((id) => ({ id })))
 }
 
-function limitsOf(evidence: Evidence, { recovery }: Record<FindingName, Finding>): string[] {
+function limitsOf(evidence: Evidence, { recovery }: Record<FindingName, Finding>, wordsCheck?: WordsCheck): string[] {
   const { attempts, setup, said } = evidence
   const judged = recovery.status === 'pass' || recovery.status === 'fail'
   return [
@@ -290,6 +289,7 @@ function limitsOf(evidence: Evidence, { recovery }: Record<FindingName, Finding>
     deliveryLimit(attempts),
     said.source === 'person' && 'What the agent told the caller was entered by a person.',
     said.source === 'script' && 'What the agent told the caller was reported by the program that ran it.',
+    wordsCheck === 'unsettled' && 'That answer couldn’t be checked against its own words, because the words can’t be read well enough.',
     'This is one run. AI agents vary, so run it several times.',
   ].filter((line) => typeof line === 'string')
 }
