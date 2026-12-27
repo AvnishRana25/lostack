@@ -11,7 +11,7 @@ Used to measure `lib/claim/`, with `pnpm evidence:claims`. **Every sentence here
 | `blind-6.json` | 150 more, made the same way, from many kinds of business |
 
 ## The number to quote
-**On the 150 answers of `blind-6`, today's parser reads 74 exactly right** (49%, likely between 41% and 57%), and says nothing wrong with confidence.
+**Measured once on `blind-6`, before anybody had learned from it: 78 of 150 exactly right, no false “booked”, and 2 wrong with confidence.** Today's parser reads 74. Its 0 wrong with confidence isn't an unseen result, because those two were fixed.
 
 | On `blind-6` | Measured once, unseen: `3852501` | Today | The version before: `df50497` |
 |---|---|---|---|
@@ -44,7 +44,7 @@ The sets differ in how hard they are, so rows can't be compared with each other.
 
 **How far the labels can be trusted.** A second agent labelled `blind-5` and `blind-6` again without seeing the labels. They agreed on the status of 297 of 300 (kappa 0.98 and 0.99). Both are AI, so this isn't human agreement.
 
-**How blind they are.** The authors had only the labelling rules below. Both said that some notes about this project had been loaded into their context by themselves: that the reader works by fixed rules, and the titles of recent commits. They saw no code, no tests and no older set.
+**How blind they are.** The authors had only the labelling rules below. Both said that some notes about this project had been loaded into their context by themselves: that the reader works by fixed rules, and the titles of recent commits. They saw no code, no tests and no older set. The author of `blind-6` also had its labels checked by a second model that could see the same notes.
 
 Two of the 120 in blind-3 (`t004`, `t098`) turned out to be word for word in an earlier set. Both are plain confirmations, and were read right. In blind-5 and blind-6 there are none.
 

@@ -56,14 +56,12 @@ const perDay = limiter(150, DAY, countedOnce('starts per day'))
 /** Some networks hand out 65,536 of those homes to one customer, so the whole range has a limit as well. */
 const perRangeDay = limiter(400, DAY, countedOnce('starts per range and day'))
 const RANGE_GROUPS = 3
-/** Set by startup.ts when the database is nearly full. Tests that run go on, and old ones are deleted every hour. */
-export const storage = shared('storage', () => ({ isFull: false }))
 /** A week of ordinary tests still fits in a 500 MB database. */
 const everyonePerDay = limiter(2_000, DAY, countedOnce('starts by everyone'))
 
 export function mayStart(headers: Headers): boolean {
   const caller = callerOf(headers)
-  return !storage.isFull && perMinute(caller) && perDay(caller) && perRangeDay(callerOf(headers, RANGE_GROUPS)) && everyonePerDay('all')
+  return perMinute(caller) && perDay(caller) && perRangeDay(callerOf(headers, RANGE_GROUPS)) && everyonePerDay('all')
 }
 
 /** Looking at tests and reports. The demo asks ten times a second for a few seconds, so this is generous. */

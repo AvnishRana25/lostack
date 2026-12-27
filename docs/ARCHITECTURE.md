@@ -159,7 +159,7 @@ On the site, a person says what the agent told the caller. The command has only 
 
 What a platform's log confirms is about whether answers arrived. It never says what the agent told the caller.
 
-On 150 answers nobody had tuned it for, it reads 74 exactly right, says nothing wrong with confidence, and leaves 76 of 108 clear ones to a person. [The sets, every score, and what they don't show](../tests/fixtures/claims/README.md). All of them are synthetic, and no person has checked the labels.
+Measured once on 150 answers nobody had tuned it for: 78 exactly right, no “booked” that wasn't there (0 of 81), and 2 wrong with confidence. Both are fixed, and an unsafe rule was taken out since. Today it reads 74, and leaves 76 of 108 clear ones to a person. [The sets, every score, and what they don't show](../tests/fixtures/claims/README.md). All of them are synthetic, and no person has checked the labels.
 
 **Blame is graded.** We see requests arrive, not who decided to send them. So each cause is marked *seen* (in the records), *likely* or *possible*, and several can share one failure.
 
@@ -210,7 +210,7 @@ None of these is close.
 | Check | What it shows |
 |---|---|
 | `tests/unit/every-sequence.test.ts` | Every sequence of up to three actions after a lost reply, two at once included, for every failure, backend and answer: about 120,000 verdicts, against a small calendar that shares no code with the verifier. Checked both ways: nothing passes that shouldn't, and no agent that acted well is failed |
-| `tests/unit/overlapping-answers.test.ts` | 24,000 random conversations with overlapping and lost answers, against a second model that defines knowing over the whole set of answers. Run once with 480,000: no disagreement in 1,440,000 verdicts |
+| `tests/unit/overlapping-answers.test.ts` | 24,000 random conversations with overlapping and lost answers, against a second model that defines knowing over the whole set of answers. Run once with 480,000: no disagreement in 1,440,000 verdicts. Where the two disagreed at first, each case was looked at, and in some the model was the one to change |
 | `tests/unit/reconcile.test.ts` | Contradictions between the words and the recorded answer, over every labelled sentence. Adding words never creates a pass |
 | `tests/unit/command.test.ts` | Programs that hang, ignore being asked, or leave children behind. It measures the time, and looks whether the processes are gone |
 | `tests/db/migrations.test.ts` | Updating real databases from each of the older versions |
@@ -220,7 +220,7 @@ None of these is close.
 | `tests/db/backend.test.ts` | Each protected backend beside an unprotected one that has to duplicate |
 | `tests/unit/resume.test.ts` | Every way an old success could pass for a new one |
 | `pnpm evidence:claims` | How well an agent's words are read, on 877 labelled sentences |
-| `pnpm evidence:break` | 72 faults put into copies of the code. Each has to be caught by the test named for it, and running out of time never counts. On a busy computer, run it in parts: `pnpm evidence:break tests/unit` |
+| `pnpm evidence:break` | 71 faults put into copies of the code. Each has to be caught by the test named for it, and running out of time never counts. On a busy computer, run it in parts: `pnpm evidence:break tests/unit` |
 | `pnpm evidence:concurrency` | 1 to 30 at once: rows counted with its own SQL, and compared with every verdict |
 | `pnpm evidence:stress` | Sample agents against predictions written beforehand, half of them through a proxy that hides hang-ups |
 

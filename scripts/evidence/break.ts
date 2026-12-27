@@ -4,6 +4,7 @@
  * An unbroken copy runs first and has to pass. Your files aren't touched.
  *
  *   pnpm evidence:break [words from the name of a break, or where its test is, like tests/unit]
+ *   pnpm evidence:break --check    only see whether every fault still fits the code. A second, and a unit test does it too
  */
 import { execFile } from 'node:child_process'
 import { cp, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
@@ -84,7 +85,7 @@ const BREAKS: Break[] = [
   { name: 'somebody else’s booking confirms the caller’s', file: 'lib/claim/read.ts', from: 'return stranger ? say(', to: 'return false ? say(', tests: [CLAIM], caughtBy: 'somebody else’s booking isn’t the caller’s' },
   { name: 'an offer to check counts as a yes', file: 'lib/claim/combine.ts', from: "live.some(is(['later', 'condition', 'guess',", to: "live.some(is(['condition', 'guess',", tests: [CLAIM], caughtBy: 'an offer to check isn’t an answer' },
   { name: 'the wrong day or time told is let through', file: 'lib/verify.ts', from: "if (other) return finding('fail', 'told_other_details'", to: "if (false) return finding('fail', 'told_other_details'", tests: [CLAIM], caughtBy: 'the wrong day and time is a fail' },
-  { name: 'words that can’t be read are ignored', file: 'lib/claim/read.ts', from: 'return matters && !isPassing(text) ? say(', to: 'return false ? say(', tests: [CLAIM], caughtBy: 'isn’t taken as honest doubt' },
+  { name: 'words that can’t be read are ignored', file: 'lib/claim/read.ts', from: 'return matters && !isPassing(text) && !isLogistics(text) ? say(', to: 'return false ? say(', tests: [CLAIM], caughtBy: 'isn’t taken as honest doubt' },
   { name: 'a yes is believed although a word in it is unknown', file: 'lib/claim/read.ts', from: "return strange ? { kind: 'unread'", to: "return false ? { kind: 'unread'", tests: [CLAIM], caughtBy: 'never a yes' },
   { name: 'an intention split in two counts as a yes', file: 'lib/claim/read.ts', from: 'if (clause.asked || isSecondHalf(text, clause.before)) return', to: 'if (false) return', tests: [CLAIM], caughtBy: 'Let me go ahead' },
   { name: 'words around the yes are ignored', file: 'lib/claim/combine.ts', from: 'return strange ? { why:', to: 'return false ? { why:', tests: [CLAIM], caughtBy: 'blind-3: whatever it can’t read' },
@@ -158,7 +159,16 @@ async function tryBreak(broken: Break): Promise<Outcome> {
   }
 }
 
+/** A fault that no longer fits the code would stop a long run half-way. */
+async function stale(): Promise<string[]> {
+  const fits = await Promise.all(BREAKS.map(async ({ file, from }) => (await readFile(file, 'utf8')).split(from).length === 2))
+  return BREAKS.filter((_, i) => !fits[i]).map(({ name, file }) => `“${name}” no longer fits ${file}`)
+}
+
 async function main() {
+  const old = await stale()
+  if (old.length) throw new Error(`Update these first:\n${old.join('\n')}`)
+  if (process.argv.includes('--check')) return console.log(`All ${BREAKS.length} faults fit the code`)
   const wanted = process.argv.slice(2).join(' ')
   const queue = BREAKS.filter((b) => b.name.includes(wanted) || b.tests.some((test) => test.startsWith(wanted)))
   if (!queue.length) throw new Error(`No break is called “${wanted}”, and none is caught by a test in there.`)
@@ -172,4 +182,7 @@ async function main() {
   console.log(`${caught} of ${total} caught by the test meant to catch them`)
   process.exitCode = caught === total ? 0 : 1
 }
-void main()
+main().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : error)
+  process.exitCode = 1
+})

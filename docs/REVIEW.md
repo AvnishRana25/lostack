@@ -133,7 +133,7 @@ A third outside review ran the released version against real Postgres, and found
 | Any “sorry” made the last day mentioned count. “Sorry for the wait, you're booked for Monday. Have a great Sunday” **failed** a good agent | A correction has to stand between the two days |
 | A child that says goodbye when it's stopped replaced the agent's answer | The answer is read first |
 | `rejudge` called a wrong day right, because the words aren't saved | Set aside, like others that rest on words |
-| Large tests could fill the disk, stalled uploads the memory, and guessed addresses the database's connections | A limit on each |
+| Large tests could fill up the disk quickly, stalled uploads the memory, and guessed addresses the database's connections | A limit on each |
 
 **Why the tests missed them.** The test for the timeout checked the message, and never the clock. The exhaustive test played one step at a time, so no answer could overtake another. And the limits were tested in one copy of the module, where the built app has two.
 

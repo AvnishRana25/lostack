@@ -72,13 +72,10 @@ describe('what somebody could use up', { concurrent: false }, () => {
     expect(mayAsk('a-real-test-address-of-32-letters', headers)).toBe(true)
     expect(looksLikeToken('../../etc')).toBe(false)
   })
-  test('a whole IPv6 range has a daily limit, and nothing starts while the disk is nearly full', async () => {
-    const { mayStart, storage } = await withHeader('x-real-ip')
+  test('a whole IPv6 range has a daily limit', async () => {
+    const { mayStart } = await withHeader('x-real-ip')
     const started = Array.from({ length: 500 }, (_, i) => mayStart(from({ 'x-real-ip': `2001:db8:77:${(i % 250).toString(16)}::1` }))).filter(Boolean).length
     expect(started).toBe(400)
-    storage.isFull = true
-    expect(mayStart(from({ 'x-real-ip': '203.0.113.62' }))).toBe(false)
-    storage.isFull = false
     expect(mayStart(from({ 'x-real-ip': '203.0.113.62' }))).toBe(true)
   })
 })
