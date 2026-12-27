@@ -11,7 +11,7 @@ import { ADVICE, ADVICE_SENTENCES, CHANGED, CHATS, EXPLORATORY, example, group, 
 import { AGENT_TIMEOUT_SECONDS } from '@/lib/scenarios'
 import { percent } from '@/lib/stats'
 import { verify } from '@/lib/verify'
-import { source } from '@/lib/links'
+import { REPO, source } from '@/lib/links'
 import { PROMPTS } from '@/lib/prompts'
 import styles from './page.module.css'
 
