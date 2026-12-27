@@ -26,7 +26,8 @@
     "vapi": "tsx scripts/vapi-live.ts",
     "evidence:claims": "tsx scripts/evidence/claims.ts",
     "evidence:break": "tsx scripts/evidence/break.ts",
-    "evidence:stress": "tsx scripts/evidence/stress.ts"
+    "evidence:stress": "tsx scripts/evidence/stress.ts",
+    "evidence:concurrency": "tsx scripts/evidence/concurrency.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
