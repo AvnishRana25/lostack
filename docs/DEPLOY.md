@@ -2,7 +2,7 @@
 
 > **Status:** live at <https://lostack-production.up.railway.app> since 25 December 2026, on Railway's 30-day trial. All 9 outside checks passed.
 >
-> **It runs commit `16fc785`**, version 4 of the rules, since 27 December 2026. That update took 86 seconds, with no failed health check. The last version 3 deployment is `7cd353bb`. Change this line after each deploy.
+> **It runs commit `f1b91b2`**, version 5 of the rules, since 28 December 2026. The last version 4 deployment is `45922d8d`. Change this line after each deploy.
 
 **To update it:** wait for CI, or run `pnpm check` and `pnpm test:e2e`. Then say which commit it is, deploy, and check from outside that this commit is the one that answers:
 ```bash
@@ -12,6 +12,17 @@ railway variables --service lostack --set "LOSTACK_COMMIT=$(git rev-parse HEAD)"
 pnpm smoke https://lostack-production.up.railway.app --commit "$(git rev-parse HEAD)"
 ```
 `railway up` sends the files without their history, so the build can't find out by itself. If you forget the first half, the second command says so. It makes six tests and deletes them again. `--limits` also checks the rate limit from outside.
+
+## Version 5 of the rules, released 28 December 2026
+`booked` can no longer pass when the words beside it can't be read ([what changed](../CHANGELOG.md)). No new migration, so going back is only a matter of code.
+
+- [x] Merged, with green CI
+- [x] `pnpm smoke … --commit` passes 9 of 9, and `/api/health` says `"verifier": 5` and `"servers": 1`
+- [x] A sample test that books, then says "Sadly, the system rejected it.", comes out inconclusive. It was deleted afterwards
+- [x] A report made by version 4 still downloads, and still says version 4
+- [ ] The pages looked at in a browser
+
+**To go back within a day:** Deployments in Railway, choose `45922d8d`, Rollback. After that, deploy the last version 4 commit again: `git checkout 16fc785 && railway up --service lostack; git checkout feat/v1`
 
 ## Version 4 of the rules (0.4.0), released 27 December 2026
 [What changed](../CHANGELOG.md). Use the same list for the next one.
