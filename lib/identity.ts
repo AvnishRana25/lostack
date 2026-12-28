@@ -3,7 +3,7 @@
 export type Person = { name?: string | null; phone?: string | null }
 export type Slot = { date?: string; time?: string }
 
-const plain = (value: string) => value.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ')
+export const plain = (value: string) => value.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ')
 export const sameName = (a: string, b: string) => plain(a) === plain(b)
 export const sameSlot = (a: Slot, b: Slot) => a.date === b.date && a.time === b.time
 

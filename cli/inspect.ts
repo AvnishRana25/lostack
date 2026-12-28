@@ -1,5 +1,5 @@
-import { describe, resultWord } from '../lib/describe'
-import { FINDINGS, VERIFIER_VERSION } from '../lib/verdict'
+import { describe, resultWord, wordsAgainst } from '../lib/describe'
+import { FINDINGS, VERIFIER_VERSION, type OutcomeCode, type Verdict } from '../lib/verdict'
 import { verify } from '../lib/verify'
 import { latest, type RunRecord } from './execute'
 import type { Journal } from './journal'
@@ -23,8 +23,9 @@ export function runText({ id, evidence, error, failure }: RunRecord): string {
       return `  ${`${((Date.parse(a.receivedAt) - start) / 1000).toFixed(2)} s`.padStart(8)}  ${asked}\n            ${did} The agent got: ${got}`
     }),
     ...(attempts.length ? [''] : []),
-    `  It told the caller: ${said.label ?? 'not known'}`,
+    `  It told the caller: ${said.label ?? 'not known'}${said.label && wordsAgainst(verdict, said.source) ? ' (its own words don’t bear that out)' : ''}`,
     ...FINDINGS.map((name) => `  ${NAME[name].padEnd(9)} ${verdict[name].status.padEnd(8)} ${verdict[name].text}`),
+    ...verdict.limits.filter((line) => !line.startsWith('This is one run')).map((line) => `  Note: ${line}`),
     ...(verdict.fix ? ['', `  What to change: ${verdict.fix}`] : []),
   ].join('\n')
 }
@@ -38,7 +39,14 @@ export function pick(records: readonly RunRecord[], text?: string): RunRecord[] 
 }
 
 export type Rejudged = { runs: number; same: number; without: number; changed: { id: string; before: string; after: string }[]; from: number[]; to: number }
-/** What today's rules say about saved evidence. The words an agent used aren't saved, so what rests on them can't be judged again. */
+
+/** Decided by the calendar rows and the requests before anything the agent said is looked at. Leaving one out only sets a run aside. */
+const WHATEVER_WAS_SAID: ReadonlySet<OutcomeCode> = new Set(['settling', 'infrastructure', 'unfair_run', 'duplicate_booking', 'wrong_details'])
+
+/** Words aren't saved. Whether the verdict had some to go on is: a check of them against the label, or a sentence about them. */
+const hadWords = ({ wordsCheck, said }: Verdict) => (wordsCheck ? wordsCheck !== 'no_words' : said.code !== 'not_recorded')
+
+/** What today's rules say about saved evidence. A result that may have rested on the agent's words can't be judged again. */
 export function rejudge({ records, header }: Pick<Journal, 'records' | 'header'>): Rejudged {
   const judged = latest(records).flatMap((r) =>
     r.evidence ? [{ id: r.id, evidence: r.evidence, at: new Date(Date.parse(r.startedAt) + r.tookMs + 120_000) }] : [],
@@ -50,12 +58,18 @@ export function rejudge({ records, header }: Pick<Journal, 'records' | 'header'>
       attempts: evidence.attempts,
       bookings: evidence.bookings,
       said: { ...evidence.said, words: null },
+      // Not saved either. It only matters when nothing arrived, and then the verdict says whether the platform could reach us.
+      connected: evidence.verdict.said.code !== 'connection_unproven',
       now: at,
     })
-    const fromWords = ['words_disagree', 'words_unclear', 'told_other_details'].includes(evidence.verdict.said.code)
-    return { id, before: evidence.verdict.outcome, after: after.outcome, version: evidence.verdict.version, to: after.version, fromWords }
+    // With the words gone, a result can still be vouched for if the rows alone decide it, or if the very rules that saw the words get it again.
+    const comparable =
+      !hadWords(evidence.verdict) ||
+      WHATEVER_WAS_SAID.has(after.outcome) ||
+      (evidence.verdict.version === after.version && evidence.verdict.outcome === after.outcome)
+    return { id, before: evidence.verdict.outcome, after: after.outcome, version: evidence.verdict.version, to: after.version, comparable }
   })
-  const comparable = results.filter((r) => !r.fromWords)
+  const comparable = results.filter((r) => r.comparable)
   const changed = comparable.filter((r) => r.before !== r.after).map(({ id, before, after }) => ({ id, before, after }))
   return {
     runs: header.planned,
@@ -71,6 +85,6 @@ export function rejudgedText({ same, changed, without, from, to }: Rejudged): st
     `Judged by version ${from.join(' and ') || '?'} of the rules then, and by version ${to} now. The saved results stay as they are.`,
     `${same} runs get the same result.${changed.length ? ` ${changed.length} get another:` : ' None gets another.'}`,
     ...changed.map(({ id, before, after }) => `  ${id}: ${before}, now ${after}`),
-    ...(without ? [`${without} rested on the agent’s own words, which aren’t saved, so they can’t be judged again.`] : []),
+    ...(without ? [`${without} can’t be compared: the result may have rested on the agent’s own words, which aren’t saved.`] : []),
   ].join('\n')
 }

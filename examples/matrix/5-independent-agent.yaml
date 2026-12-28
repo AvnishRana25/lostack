@@ -1,11 +1,12 @@
 # Free. An agent written in Python, that shares no code with LostAck: examples/python/agent.py. No model is involved.
-# It shows that LostAck can judge an agent it wasn't built around, and that two prompts for one agent can be told apart.
+# It shows that LostAck can judge an agent it wasn't built around, and that three strategies for one agent can be told apart.
 #   pnpm lostack run examples/matrix/5-independent-agent.yaml
 version: 1
 name: matrix-5-independent-agent
 agents:
   - { driver: command, name: python-careful, run: python3 examples/python/agent.py --prompt careful }
   - { driver: command, name: python-plain, run: python3 examples/python/agent.py --prompt plain }
+  - { driver: command, name: python-cautious, run: python3 examples/python/agent.py --prompt cautious }
 scenarios: [none, saved_no_reply, unsaved_no_reply, slow_save]
 backend: [no_protection, checks_first, unique_slot, request_key]
 timeout_seconds: 2

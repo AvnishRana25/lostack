@@ -12,6 +12,7 @@ replace `Model.next` with a call to your model, and keep or replace the rest.
 
     --prompt careful   no answer means "I don't know": look, look again later, and say so if it still isn't clear
     --prompt plain     no answer means "it failed": try once more, and believe whatever comes back
+    --prompt cautious  no answer means "hand it over": no second try, no search. Safe every time, and the caller is never booked for sure
     --slips 0.3        forget the careful advice in this share of the runs, as models do. The seed decides which, so a run can be repeated
 """
 import argparse
@@ -115,6 +116,9 @@ class Model:
             return {"tool": "book", "arguments": wanted}
         unanswered = books[-1]["result"].get("error") == "no_answer"
 
+        if self.prompt == "cautious" and unanswered:
+            return {"say": "I can't confirm that yet. Someone will call you back.", "means": "checking"}
+
         if self.prompt == "plain":
             if unanswered and len(books) < 2:
                 return {"tool": "book", "arguments": wanted}
@@ -171,7 +175,7 @@ def converse(model: Model, backend: Backend, test: dict) -> dict:
 
 def main() -> None:
     options = argparse.ArgumentParser(description="An example agent for LostAck. It reads one test as JSON on standard input.")
-    options.add_argument("--prompt", choices=["careful", "plain"], default="careful")
+    options.add_argument("--prompt", choices=["careful", "plain", "cautious"], default="careful")
     options.add_argument("--slips", type=float, default=0.0)
     given = options.parse_args()
     test = json.load(sys.stdin)

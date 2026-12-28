@@ -150,12 +150,25 @@ On the site, a person says what the agent told the caller. The command has only 
 
 | The words | With the recorded answer |
 |---|---|
-| Say the same | It stands, and is marked as checked |
+| Say the same | It stands, and is marked as checked. For “not booked” and “not sure”, only if nothing beside it is unexplained: a day, a time, a number or an unknown word |
 | Say something else, outright or by a plain “yes” or “no” | **Can't say.** Neither is used |
 | Are recognised, and no confirmation: a promise, a condition, a guess, a question, somebody else's booking, a cancellation, or both a yes and a no | “Booked” can't stand. **Can't say** |
-| Read like a yes except for one word we don't know | “Not booked” and “not sure” can't stand. **Can't say** |
+| Read like a yes except for one word we don't know | **Can't say** |
 | Give another day or time, and can be read | **Fail:** the caller was told something wrong |
-| Can't be read | “Booked” from a program **can't say**: a refusal could be hiding there. A person's reading, “not booked” and “not sure” stand, and the report says that nothing checked them |
+| Can't be read | **Can't say**, for “booked”, “not booked” and “not sure” alike, unless a person recorded it. A refusal can hide behind “booked”, and a cancellation behind “not sure” |
+
+Whose word is trusted:
+
+| Where the answer comes from | What it is trusted with |
+|---|---|
+| The calendar rows and the requests | What was saved, and what the agent had been told. No statement overrules them |
+| A person who read the answer | Their reading stands even when the fixed rules can't follow the words |
+| A program or a sample agent, with words | Only if the words are read and agree |
+| A program or a sample agent, without words | Taken as reported, and the report says that nothing checked it |
+
+The last row is the weakest. A program that wants to be checked has to send the words.
+
+**Judging again.** The words aren't kept in saved results, so `rejudge` compares a run that had some only if the calendar rows alone decide it, or if the same version of the rules gets the same result. Everything else is counted as not comparable.
 
 What a platform's log confirms is about whether answers arrived. It never says what the agent told the caller.
 

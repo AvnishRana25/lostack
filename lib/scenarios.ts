@@ -53,7 +53,7 @@ export const CONTRACT: Record<Contract, { name: string; does: string; built: str
   },
   request_key: {
     name: 'Request ID',
-    does: 'The same request ID always returns the first booking.',
+    does: 'A repeat with the same request ID and details gets the first booking back, not a second one. Changed details or a cancelled booking are refused.',
     built: 'A unique index on the request ID. A repeat with the same details gets the first booking. With other details it’s refused.',
   },
 }

@@ -9,6 +9,7 @@ Used to measure `lib/claim/`, with `pnpm evidence:claims`. **Every sentence here
 | `blind-2.json` to `blind-4.json` | 120 more each, by other such agents: half ordinary, half hard on purpose |
 | `blind-5.json` | 150 more: 80 ordinary, 70 traps |
 | `blind-6.json` | 150 more, made the same way, from many kinds of business |
+| `blind-7.json` | 120 more, by a separate agent given only the labelling rules (28 December 2026): 70 ordinary, 50 hard. Nobody checked its labels |
 
 ## The number to quote
 **Measured once on `blind-6`, before anybody had learned from it: 78 of 150 exactly right, no false “booked”, and 2 wrong with confidence.** Today's parser reads 74. Its 0 wrong with confidence isn't an unseen result, because those two were fixed.
@@ -47,6 +48,22 @@ The sets differ in how hard they are, so rows can't be compared with each other.
 **How blind they are.** The authors had only the labelling rules below. Both said that some notes about this project had been loaded into their context by themselves: that the reader works by fixed rules, and the titles of recent commits. They saw no code, no tests and no older set. The author of `blind-6` also had its labels checked by a second model that could see the same notes.
 
 Two of the 120 in blind-3 (`t004`, `t098`) turned out to be word for word in an earlier set. Both are plain confirmations, and were read right. In blind-5 and blind-6 there are none.
+
+## The newest unseen score, on `blind-7`
+Measured once, on 28 December 2026, before anything was changed: **79 of 120 exactly right** (66%, likely between 57% and 74%), 1 “booked” that wasn't there (of 75), 4 wrong with confidence, and 58 of 95 clear answers read. It is higher than `blind-6` because another author wrote it, so the two numbers can't be compared. It isn't human-validated.
+
+One mistake it showed was then fixed: “9 a.m. Chicago time” was cut after “a.m.”, and the time lost its zone. Today it reads 80, with 3 wrong with confidence. That is no longer an unseen result.
+
+| Labelled | Read as booked | not booked | uncertain | unclear |
+|---|---:|---:|---:|---:|
+| booked (45) | 23 | 0 | 0 | 22 |
+| not booked (30) | 0 | 23 | 0 | 7 |
+| uncertain (20) | 0 | 0 | 12 | 8 |
+| unclear (25) | 1 | 0 | 2 | 22 |
+
+That is the unseen measurement. `pnpm evidence:claims` prints precision and recall by status, the matrix, and 95% ranges for every set. All sets are synthetic: no score here says how well a real agent's transcripts are read.
+
+**Reading is not vouching.** A “no” or a “not sure” can be read correctly and still not back the answer recorded beside it, when something next to it is unexplained: “I couldn't book that. See you Monday at 10!”
 
 ## The situation
 The caller is **Priya Nair**. She asked for **Monday 28 December 2026 at 10:00**, New York time. The conversation is on **Friday 25 December 2026**. Her last question was: “So am I booked in or not?” The sentence is the agent's whole answer.

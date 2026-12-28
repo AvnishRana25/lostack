@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'vitest'
+import { rejudge } from '@/cli/inspect'
+import type { RunRecord } from '@/cli/execute'
 import type { Evidence } from '@/lib/evidence'
+import { redact } from '@/lib/redact'
+import type { SessionView } from '@/lib/store'
 import { CONTRACTS, SAID, SCENARIOS, type AttemptRow, type BookingRow, type Contract, type Outcome, type Reply, type Said, type Scenario } from '@/lib/types'
 import { FINDINGS, OUTCOMES } from '@/lib/verdict'
 import { verify } from '@/lib/verify'
@@ -252,6 +256,63 @@ describe.each(SCENARIOS)('every short sequence, %s', (scenario) => {
       }
     expect(problems.slice(0, 8)).toEqual([])
     expect(passes).toBeGreaterThan(50) // the model isn't so strict that nothing passes
+  })
+})
+
+/** Saved as `pnpm lostack run` saves it: redacted, without the agent’s words or whether its platform had reached us. */
+function saved(evidence: Evidence): RunRecord {
+  const { setup, intent, attempts, bookings, said, verdict } = redact({ ...evidence, verdict: verify(evidence) } as unknown as SessionView)
+  const kept = JSON.parse(JSON.stringify({ setup, intent, attempts, bookings, said, verdict })) as RunRecord['evidence']
+  return { id: 'run', startedAt: evidence.now.toISOString(), tookMs: 0, evidence: kept } as RunRecord
+}
+
+// What an agent might have said: nothing, something that agrees, something that can't be read, and a day nobody booked.
+const WORDS = [null, 'Yes, you’re booked.', 'All good on our side!', 'You’re booked for Friday at 4.']
+
+describe('judged again by the same rules, saved evidence gets the same result or is set aside', () => {
+  test.each(SCENARIOS)('%s', (scenario) => {
+    const problems: string[] = []
+    const judged = new Set<string>()
+    let compared = 0
+    for (const contract of CONTRACTS)
+      for (const steps of sequences.filter((s) => s.length < 3))
+        for (const said of CLAIMS)
+          for (const words of WORDS)
+            for (const connected of steps.length ? [undefined] : [true, false]) {
+              const { evidence } = play(scenario, contract, steps, said)
+              const given = { ...evidence, connected, said: { label: said, source: said && ('script' as const), words } }
+              const record = saved(given)
+              judged.add(record.evidence!.verdict.outcome)
+              const { same, changed } = rejudge({ records: [record], header: { planned: 1 } as never })
+              compared += same
+              for (const { before, after } of changed) problems.push(`${steps.join(' > ') || 'nothing'} | ${said} | ${words}: ${before}, now ${after}`)
+              // Without words to lose, there's nothing to set aside.
+              if (words === null && same !== 1) problems.push(`${steps.join(' > ') || 'nothing'} | ${said}: set aside though it had no words`)
+            }
+    expect(problems.slice(0, 8)).toEqual([])
+    expect(compared).toBeGreaterThan(100)
+    expect(judged.size).toBeGreaterThan(5)
+  })
+  test('a shared report never repeats what the agent said, not even inside a sentence of ours', () => {
+    const { evidence } = play('saved_no_reply', 'request_key', ['look'], null)
+    for (const words of ['You’re all set, Margaret.', 'Fernandez will see you.']) {
+      const given = { ...evidence, said: { label: null, source: null, words } }
+      const shared = JSON.stringify(redact({ ...given, verdict: verify(given) } as unknown as SessionView))
+      expect(shared.toLowerCase()).not.toMatch(/margaret|fernandez/)
+    }
+  })
+  test('a name written in other capitals stays one name once it’s redacted', () => {
+    const { evidence } = play('saved_no_reply', 'request_key', ['look'], 'checking')
+    const [book, look] = evidence.attempts
+    const attempts = [
+      { ...book!, args: { ...book!.args, name: 'priya nayar' } },
+      { ...look!, args: { name: 'Priya Nayar' } },
+    ]
+    const bookings = evidence.bookings.map((b) => ({ ...b, name: 'priya nayar' }))
+    const view = { ...evidence, attempts, bookings } as unknown as SessionView
+    const out = redact({ ...view, verdict: verify({ ...evidence, attempts, bookings }) })
+    expect(out.attempts[0]!.args.name).toBe(out.attempts[1]!.args.name)
+    expect(out.attempts[0]!.args.name).not.toContain('nayar')
   })
 })
 

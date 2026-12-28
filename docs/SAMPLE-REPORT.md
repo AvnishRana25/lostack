@@ -9,7 +9,8 @@ The retry was refused because the slot was already taken, by the caller’s own 
 | Failure | Saved, no reply. The booking is saved. Your agent never hears back. No answer until your agent stops waiting. |
 | Backend | Checks first. Looks for a clash, then saves, as two separate steps. |
 | The caller wanted | Monday 28 December at 10:00, Eastern Time, for Priya Nair (made up) |
-| Final | Judged from the recording, rules version 5 |
+| It told the caller | “Not booked”, reported by the program that ran it |
+| Final | Judged from the recording, rules version 6 |
 | Result code | `false_rejection` |
 
 ## What was found

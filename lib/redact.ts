@@ -1,4 +1,4 @@
-import { sameName } from './identity'
+import { plain, sameName } from './identity'
 import type { SessionView } from './store'
 
 /**
@@ -9,7 +9,8 @@ import type { SessionView } from './store'
 export function redact(view: SessionView): SessionView {
   const label = labels()
   const { intent } = view
-  const name = (value: string) => (sameName(value, intent.name) ? value : label('another name', value))
+  // Keyed as names are compared, or one stranger written two ways would become two.
+  const name = (value: string) => (sameName(value, intent.name) ? value : label('another name', plain(value)))
   const phone = (value: string) => (value === intent.phone ? value : label('another number', value))
   const ours = new Set(view.bookings.map((b) => b.id))
   const field = (key: string, value: unknown): unknown => {
@@ -29,7 +30,13 @@ export function redact(view: SessionView): SessionView {
     (n) => !sameName(n, intent.name),
   )
   // Our sentences put names in “quotes”, so that is where to look for them.
-  const sentence = (text: string) => strangers.reduce((t, n) => t.replaceAll(`“${n}”`, `“${name(n)}”`), text)
+  // Why words couldn't be read is said by quoting them, so that sentence goes too, wherever it was copied to.
+  const quoting = view.verdict.said.code === 'words_unclear' ? view.verdict.said.text : null
+  const sentence = (text: string) =>
+    strangers.reduce(
+      (t, n) => t.replaceAll(`“${n}”`, `“${name(n)}”`),
+      quoting ? text.replaceAll(quoting, 'Its words don’t settle it. A person has to read them.') : text,
+    )
   const sentences = <T>(value: T): T => {
     if (typeof value === 'string') return sentence(value) as T
     if (Array.isArray(value)) return value.map(sentences) as T

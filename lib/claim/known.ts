@@ -70,13 +70,15 @@ export const isHouseRule = (text: string) =>
 /** “At Mt Sinai”, “with Dr Patel”, “Dr Chen will see you”: where and with whom. A name after “for” or “under” is somebody the booking belongs to, and isn't let through here. */
 const PLACE = /\b(?:at|with|by|Dr\.?|Doctor|Nurse)\s+((?:(?:our|the)\s+)?(?:[A-Z][\w'&.-]*\s*){1,5})/g
 
+/** A letter of any script belongs to a word. Split on a–z alone, a sentence in Chinese or Russian had no words in it at all. */
+const BETWEEN_WORDS = /[^\p{L}\p{M}\p{N}'-]+/u
 /** The first word that isn't accounted for, or null. `rest` is the statement without its day and time, and `spoken` the sentence as it was said. `around`: it isn't the yes itself, but something said with it. */
 export function strangeWord(rest: string, spoken: string, callerName: string, around = false): string | null {
-  const names = new Set([callerName, ...[...spoken.matchAll(PLACE)].map((m) => m[1]!)].flatMap((name) => name.toLowerCase().split(/[^a-z0-9'-]+/)))
+  const names = new Set([callerName, ...[...spoken.matchAll(PLACE)].map((m) => m[1]!)].flatMap((name) => name.toLowerCase().split(BETWEEN_WORDS)))
   const reference = /\b(reference|number|code)\b/.test(rest)
   return (
     rest
-      .split(/[^a-z0-9'-]+/)
+      .split(BETWEEN_WORDS)
       .find(
         (word) =>
           word &&

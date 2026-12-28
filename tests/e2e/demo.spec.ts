@@ -159,9 +159,9 @@ test.describe('one agent, two backends', () => {
   const race = (page: Page) => page.locator('section', { has: page.getByRole('heading', { name: 'Looking first isn’t always enough' }) })
   test('the recording is called one, and a live run replaces it with what that run left behind', async ({ page, request }) => {
     await page.goto('/')
-    await page.getByRole('link', { name: 'See why looking first can still book twice' }).click()
     await expect(race(page).getByRole('status')).toContainText('Recorded on')
-    await race(page).getByRole('button', { name: 'Run both live' }).click()
+    // The button at the top goes to the race and starts it.
+    await page.getByRole('link', { name: 'Run the database race' }).click()
     await expect(race(page).getByRole('status')).toContainText('running both agents now')
     await expect(race(page).getByRole('status')).toContainText('That just ran', { timeout: 25_000 })
     const reports = race(page).getByRole('link', { name: 'Open the report' })

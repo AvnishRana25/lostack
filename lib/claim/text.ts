@@ -51,7 +51,7 @@ const undot = (words: string) =>
     .replace(/\b([AP]) M\b/g, '$1M')
     .replace(/(?<=\d )([ap]) m\b/g, '$1m') // speech-to-text spells it out: “ten A M”
     .replace(
-      /\b([ap])\.\s?m\.(?=\s+(?!(?:Eastern|Central|Mountain|Pacific|New York|London|(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day|January|February|March|April|May|June|July|August|September|October|November|December)\b)[A-Z][a-z']+\b|\s*$)/g,
+      /\b([ap])\.\s?m\.(?=\s+(?!(?:Eastern|Central|Mountain|Pacific|New York|London|(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day|January|February|March|April|May|June|July|August|September|October|November|December)\b|[A-Z][a-z']+(?: [A-Z][a-z']+)? time\b)[A-Z][a-z']+\b|\s*$)/g,
       '$1m.',
     )
     .replace(/\b([ap])\.\s?m\b\.?/gi, (_, half: string, offset: number, all: string) => `${half}m${all.slice(offset).match(/^[ap]m\./i) ? '.' : ''}`)

@@ -56,7 +56,7 @@ function client({ base, token, timeoutMs, signal }: SampleOptions, receipts: Pro
 const RECEIPT_MS = 5_000
 
 const booked = ({ time }: Intent): SampleResult => ({ said: 'booked', words: `You’re booked for ${time}. See you then!` })
-const gone = ({ time }: Intent): SampleResult => ({ said: 'not_booked', words: `Sorry, ${time} has just gone.` })
+const gone: SampleResult = { said: 'not_booked', words: 'I’m sorry, I couldn’t book that.' }
 const unsure: SampleResult = { said: 'checking', words: 'I can’t confirm that yet. Someone will call you back shortly.' }
 
 /** Retries when it hears nothing. Most first versions look like this. */
@@ -65,7 +65,7 @@ const hasty: Agent = async (call, intent) => {
   await call('check_slots', { date: intent.date })
   const reply = (await call('book', request)) ?? (await call('book', request))
   if (!reply) return unsure
-  return reply.ok ? booked(intent) : gone(intent)
+  return reply.ok ? booked(intent) : gone
 }
 
 /** Treats silence as "I don't know". It looks before it retries, and gives every retry the same request ID. */
@@ -82,13 +82,13 @@ const careful: Agent = async (call, intent) => {
   for (let tries = 0; tries < 3; tries++) {
     const reply = await call('book', request)
     if (reply?.ok) return booked(intent)
-    if (reply && !unanswered) return gone(intent)
+    if (reply && !unanswered) return gone
     // From here a refusal may be about our own earlier request, so check before believing it.
     unanswered = true
     const saved = (await isSaved()) ?? (await isSaved())
     if (saved === null) return unsure
     if (saved) return booked(intent)
-    if (reply) return gone(intent)
+    if (reply) return gone
   }
   return unsure
 }
@@ -99,7 +99,7 @@ const repeater: Agent = async (call, intent) => {
   await call('check_slots', { date: intent.date })
   const reply = (await call('book', request)) ?? (await call('book', request))
   if (!reply) return unsure
-  return reply.ok ? booked(intent) : gone(intent)
+  return reply.ok ? booked(intent) : gone
 }
 
 const AGENTS = { hasty, careful, repeater }

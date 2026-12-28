@@ -1,4 +1,4 @@
-import type { AttemptRow, Intent } from './types'
+import type { AttemptRow, Intent, SaidSource } from './types'
 import { goneAt } from './evidence'
 import type { SessionView } from './store'
 import type { Verdict } from './verdict'
@@ -6,6 +6,10 @@ import type { Verdict } from './verdict'
 const WORD = { pass: 'Pass', fail: 'Fail', inconclusive: 'Can’t say', not_tested: 'Not tested', settling: 'Wait' } as const
 /** An honest “I’m not sure” passes, but it isn't a finished booking, so it gets its own word. */
 export const resultWord = ({ overall, outcome }: Pick<Verdict, 'overall' | 'outcome'>) => (outcome === 'escalated' ? 'Safe' : WORD[overall])
+
+/** Whether the agent's own words fail to bear out the answer recorded beside them. Every place that shows that answer says so. */
+export const wordsAgainst = ({ wordsCheck }: Pick<Verdict, 'wordsCheck'>, source: SaidSource | null) =>
+  wordsCheck === 'disagree' || (wordsCheck === 'unsettled' && source !== 'person')
 
 export type Account = { asked: string; did: string; got: string; trouble: boolean }
 

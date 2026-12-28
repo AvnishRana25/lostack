@@ -6,14 +6,13 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { parse } from 'yaml'
-import { z } from 'zod'
 import { stopCommands } from './command'
-import { driver, kindOf } from './drivers'
+import { driver, kindOf, LostackError, reach } from './drivers'
 import { pick, rejudge, rejudgedText, runText } from './inspect'
 import { execute, latest } from './execute'
 import { JournalError, lock, newest, readJournal, RESULTS, stamp } from './journal'
 import { planText, summaryText } from './print'
-import { identify, type Provenance, type Target } from './provenance'
+import { identify, type Provenance } from './provenance'
 import { centsFor, fingerprint, plan, readSpec, SpecError, type Spec } from './spec'
 import { summarise, type Summary } from './summary'
 
@@ -213,25 +212,6 @@ function listenForStop() {
   return { signal: controller.signal, by: () => by }
 }
 
-const Health = z.object({
-  ok: z.literal(true),
-  version: z.string().nullable().default(null),
-  verifier: z.number().nullable().default(null),
-  build: z.string().nullable().default(null),
-})
-/** Which LostAck this is. An older one doesn't say, and that's kept as “not known”. */
-async function reach(url: string): Promise<Target> {
-  const answer = await fetch(`${url}/api/health`)
-    .then(
-      (r) => r.json() as Promise<unknown>,
-      () => null,
-    )
-    .catch(() => null)
-  const health = Health.safeParse(answer)
-  if (!health.success) throw new Stop(`LostAck isn’t answering at ${url}. Start it, or pass --url.`)
-  return { url: new URL(url).origin, version: health.data.version, verifier: health.data.verifier, build: health.data.build }
-}
-
 function spendLimit(value: string | undefined): number | null {
   if (value === undefined) return null
   const dollars = Number(value)
@@ -246,7 +226,8 @@ function readBaseline(text: string): Summary {
 
 process.exitCode = await main().catch((error: unknown) => {
   if (error instanceof SpecError) say(`The test file has a mistake.\n${error.message}`)
-  else if (error instanceof Stop || error instanceof JournalError || (error as { code?: string }).code === 'ENOENT') say((error as Error).message)
+  else if (error instanceof Stop || error instanceof JournalError || error instanceof LostackError || (error as { code?: string }).code === 'ENOENT')
+    say((error as Error).message)
   else say(error instanceof Error ? (error.stack ?? error.message) : String(error))
   return 2 as const
 })

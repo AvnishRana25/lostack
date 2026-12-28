@@ -1,5 +1,5 @@
 import type { ChartInput } from './chart'
-import { describe, slotText } from './describe'
+import { describe, slotText, wordsAgainst } from './describe'
 import { failureOf, goneAt, wasConsidered } from './evidence'
 import { sameRequest } from './identity'
 import type { AttemptRow, BookingRow } from './types'
@@ -39,7 +39,7 @@ export type VisualEvent = {
   /** Rows in the database just after this, not counting cancelled ones. */
   rows: number
 }
-export type VisualRun = ChartInput & { verdict?: Pick<Verdict, 'headline' | 'overall' | 'outcome'> | null }
+export type VisualRun = ChartInput & { verdict?: Pick<Verdict, 'headline' | 'overall' | 'outcome' | 'wordsCheck'> | null }
 
 /** A transaction gets an event of its own only if it was open long enough for something else to happen meanwhile. */
 const OPEN_MS = 300
@@ -100,7 +100,7 @@ export function eventsOf({ attempts, bookings, said, intent, verdict }: VisualRu
             id: 'told',
             type: 'caller_told',
             who: 'caller',
-            title: TOLD[said.label],
+            title: verdict && wordsAgainst(verdict, said.source) ? `${TOLD[said.label]}, which its words don’t bear out` : TOLD[said.label],
             text: said.words ? `“${said.words.trim()}”` : 'What it told the caller, without its exact words.',
             rows: saved(),
           } satisfies VisualEvent,

@@ -68,7 +68,7 @@ pnpm lostack try "node examples/agent.mjs"
 | `seed` | The same number whenever this run is repeated, for an agent that uses randomness |
 | `confirm` | Optional. Tell LostAck here which answers arrived |
 
-**4. Its last line has to be JSON:** `{"words": "You’re booked for 10:00.", "said": "booked"}`. `words` is the last thing it told the caller. `said` is what that means: `booked`, `not_booked` or `checking`. Leave `said` out and LostAck reads the words by fixed rules, which leave many clear answers to you. If the two contradict each other, the run gives no result. It also gives none when `said` is `booked` and the words can't be read, which happens to many ordinary confirmations; print only `said` if your program is sure of it.
+**4. Its last line has to be JSON:** `{"words": "You’re booked for 10:00.", "said": "booked"}`. `words` is the last thing it told the caller. `said` is what that means: `booked`, `not_booked` or `checking`. Leave `said` out and LostAck reads the words by fixed rules, which leave many clear answers to you. If the two contradict each other, the run gives no result. It also gives none when the words can't be read, whatever `said` is, which happens to many ordinary answers. A program that prints only `said` is taken at its word, and the report says that nothing checked it. `rejudge` says what newer rules make of saved results; words aren't saved, so most runs that had some can't be compared.
 
 **5. Try yours, and look inside a run:**
 ```bash
@@ -86,7 +86,7 @@ Put the same command in a file. [`examples/reliability.yaml`](../examples/reliab
 ```bash
 pnpm lostack run examples/reliability.yaml
 ```
-`pnpm lostack show <file>` lists every request of the runs that went wrong. `rejudge` says what newer rules make of saved results.
+`pnpm lostack show <file>` lists every request of the runs that went wrong. `rejudge` judges saved results again, where what was saved is enough.
 
 **In GitHub Actions**, LostAck runs beside your agent, and needs no secret:
 ```yaml

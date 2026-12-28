@@ -1,9 +1,11 @@
 'use client'
 
 import Link from 'next/link'
+import { useEffect } from 'react'
 import { COMPARED, shownBy, storyOf, type Compared, type Shown } from '@/lib/compare'
 import { resultWord } from '@/lib/describe'
 import { CONTRACT } from '@/lib/scenarios'
+import { RUN_RACE } from './RunDemo'
 import styles from './TwoBackends.module.css'
 import { useLiveRuns } from './useLiveRuns'
 
@@ -13,6 +15,13 @@ const JOBS = COMPARED.map((contract) => ({ name: contract, sample: 'careful' as 
 export function TwoBackends({ recorded, recordedOn }: { recorded: Record<Compared, Shown>; recordedOn: string }) {
   const { live, error, start } = useLiveRuns<Compared>()
   const running = live?.state === 'running'
+  useEffect(() => {
+    const go = () => {
+      if (!running) void start('compare', JOBS)
+    }
+    addEventListener(RUN_RACE, go)
+    return () => removeEventListener(RUN_RACE, go)
+  }, [running, start])
   const shown = (contract: Compared): Shown | null => {
     if (!live) return recorded[contract]
     const view = live.views[contract]
@@ -62,7 +71,7 @@ export function TwoBackends({ recorded, recordedOn }: { recorded: Record<Compare
       )}
       <p role="status" className={styles.status}>
         {running
-          ? 'Your browser is running both agents now. A slow save takes about five seconds.'
+          ? 'Your browser is running both agents now. It takes about three seconds.'
           : live
             ? 'That just ran, in your browser and a real Postgres database.'
             : `Recorded on ${recordedOn}. Run it to see your own.`}

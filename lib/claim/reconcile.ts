@@ -10,7 +10,7 @@ export type WordsCheck =
   | 'agree'
   /** The words say something else, or say things that a caller can't take for this answer. */
   | 'disagree'
-  /** They can't be read well enough to tell. That is missing evidence, not a contradiction. A “booked” that no person recorded then can’t pass; see verify.ts. */
+  /** They can't be read well enough to tell. That is missing evidence, not a contradiction. An answer that no person recorded then can’t pass; see verify.ts. */
   | 'unsettled'
   | 'no_words'
 
@@ -18,7 +18,7 @@ export function compareWords(label: Said, claim: BookingClaim | null, saved: rea
   if (!claim) return 'no_words'
   const read = saidBy(claim)
   // A bare “no” is only implied to be about the booking, and still can't go with “booked”.
-  if (read) return read === label ? 'agree' : 'disagree'
+  if (read) return read !== label ? 'disagree' : claim.unaccounted ? 'unsettled' : 'agree'
   const { heard = [], doubts = [], given = [] } = claim
   if (doubts.includes('retracted') || heard.some((said) => said !== label)) return 'disagree'
   if (label !== 'booked') {

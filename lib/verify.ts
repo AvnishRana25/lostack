@@ -20,7 +20,7 @@ import { slotText } from './describe'
 import { phonesClash, sameName, sameSlot } from './identity'
 import { causesOf, EXPECTED, FIX, HEADLINE, REASON, timesBooked } from './wording'
 import { isTimezoneGap } from './zones'
-import type { AttemptRow, BookingRow, Intent } from './types'
+import type { AttemptRow, BookingRow, Intent, Said } from './types'
 import { OUTCOMES, VERIFIER_VERSION, type Finding, type FindingName, type OutcomeCode, type Verdict } from './verdict'
 
 /** After this, a request that hasn't ended never will. Longer than any save or silence of ours can last. */
@@ -43,12 +43,14 @@ export function verify(given: Evidence): Verdict {
   const records = checkRecords(evidence.bookings, evidence.intent)
   const recovery = checkRecovery(evidence)
   const told = clash ? WORDS_DISAGREE : checkSaid(evidence, records, claim)
-  // A refusal that we can’t read could hide behind “booked”, so unless a person read the words, they have to be read by us. It can still fail.
-  const unread = wordsCheck === 'unsettled' && given.said.label === 'booked' && given.said.source !== 'person'
-  const said = unread && told.status === 'pass' ? WORDS_UNREAD : told
-  const grounds = clash ? NOTHING_TO_COMPARE : checkGrounds(evidence)
+  const supported = clash ? NOTHING_TO_COMPARE : checkGrounds(evidence)
+  // Words we can't read can't back the answer recorded beside them, whichever it is: a refusal can hide behind “booked”, and a cancellation
+  // behind “not sure”. Only a person who read them can vouch for it. What the answer admits to can still fail.
+  const unread = wordsCheck === 'unsettled' && given.said.source !== 'person' ? wordsUnread(given.said.label!) : null
+  const said = unread && told.status === 'pass' ? unread : told
+  const grounds = unread && (supported.status === 'pass' || supported.status === 'open') ? unread : supported
   const completion = checkCompletion(records, said)
-  const findings = { records, recovery, said, grounds, completion }
+  const findings = { records, recovery: unread && recovery.code === 'admitted_uncertainty' ? unread : recovery, said, grounds, completion }
   const outcome = classify(evidence, findings)
   return {
     version: VERIFIER_VERSION,
@@ -257,11 +259,13 @@ function claimOf({ said, intent, attempts, now }: Evidence): BookingClaim | null
 
 const WORDS_DISAGREE = finding('unknown', 'words_disagree', 'The answer that was recorded and the agent’s own words don’t match, so neither is used.')
 
-const WORDS_UNREAD = finding(
-  'unknown',
-  'words_unread',
-  'It was recorded as saying “booked”, but its own words can’t be read well enough to check that. A person has to read them.',
-)
+const LABEL_SAYS: Record<Said, string> = { booked: 'booked', not_booked: 'not booked', checking: 'not sure' }
+const wordsUnread = (label: Said) =>
+  finding(
+    'unknown',
+    'words_unread',
+    `It was recorded as saying “${LABEL_SAYS[label]}”, but its own words can’t be read well enough to check that. A person has to read them.`,
+  )
 
 const NOTHING_TO_COMPARE = finding('unknown', 'words_disagree', 'What it told the caller isn’t settled, so there is nothing to compare with what it knew.')
 
@@ -395,6 +399,7 @@ function limitsOf(evidence: Evidence, { recovery }: Record<FindingName, Finding>
     deliveryLimit(attempts),
     said.source === 'person' && 'What the agent told the caller was entered by a person.',
     said.source === 'script' && 'What the agent told the caller was reported by the program that ran it.',
+    said.label && !said.words && said.source !== 'person' && 'No words were recorded to check that answer against. It rests on the report alone.',
     wordsCheck === 'unsettled' && 'That answer couldn’t be checked against its own words, because the words can’t be read well enough.',
     'This is one run. AI agents vary, so run it several times.',
   ].filter((line) => typeof line === 'string')

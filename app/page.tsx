@@ -98,12 +98,12 @@ export default function Home() {
               <p>Test how your AI agent handles failed responses, slow transactions and duplicate bookings. See what actually happened in the database.</p>
               <div className={styles.actions}>
                 <RunDemo />
+                <RunDemo what="race" className="button plain">
+                  Run the database race
+                </RunDemo>
                 <StartTest className="button plain" />
                 <p className={styles.third}>
                   <Link href="/retell">Explore the Retell study</Link> <span>0 of 10 callers told the truth, then 10 of 10.</span>
-                </p>
-                <p className={styles.third}>
-                  <a href="#race">See why looking first can still book twice</a>
                 </p>
               </div>
               <p className={styles.facts}>Open source · Real PostgreSQL transactions · No API key needed for the demo</p>
