@@ -128,7 +128,7 @@ The same command runs larger experiments across models, prompts and backends, wi
 ```bash
 pnpm check                 # types, unit and database tests with coverage, production build
 pnpm test:e2e              # browser tests on desktop and phone, with accessibility
-pnpm evidence:break        # puts 75 faults into copies of the code, and names the test that has to catch each
+pnpm evidence:break        # puts 80 faults into copies of the code, and names the test that has to catch each
 pnpm evidence:concurrency  # 1 to 30 at once, with rows counted by SQL of its own
 pnpm evidence:claims       # how well an agent's words are read
 ```

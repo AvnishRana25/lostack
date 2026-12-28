@@ -105,6 +105,14 @@ describe('a finished report', () => {
     await db().session.updateMany({ where: { token }, data: { report: JSON.parse(JSON.stringify(asVersion3)) } })
     for (const shown of [await view(token), await viewReport(slug)]) expect(shown!.verdict).toMatchObject({ version: 3, overall: 'pass', outcome: 'recovered' })
   })
+  test('a long answer keeps its end: cut short, it would lose a retraction', async () => {
+    const { token } = await session({ delivery: 'error', scenario: 'saved_no_reply' })
+    await send(token, 'book', ASK)
+    await send(token, 'find_booking', { name: ASK.name })
+    const words = `You’re booked for 10. ${'Please arrive ten minutes early. '.repeat(61)}Sorry, scratch that: your booking has been cancelled.`
+    await finish(token, 'booked', 'sample', words)
+    expect((await view(token)).verdict.overall).toBe('inconclusive')
+  })
   test('opened by many people at once, it is written once', async () => {
     const { token, slug } = await session({ scenario: 'slow_save', contract: 'request_key' })
     const first = send(token, 'book', { ...ASK, request_id: 'k' }, { giveUpAfter: 200 })

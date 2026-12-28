@@ -3,6 +3,8 @@ import { contextOf, parseClaim, saidBy } from '@/lib/claim'
 import { compareWords } from '@/lib/claim/reconcile'
 import type { Labelled } from '@/lib/claim/measure'
 import { CHATS } from '@/lib/experiment'
+import { toMarkdown } from '@/lib/report'
+import type { SessionView } from '@/lib/store'
 import { SAID, type Said, type SaidSource } from '@/lib/types'
 import { FINDINGS } from '@/lib/verdict'
 import { verify } from '@/lib/verify'
@@ -231,6 +233,12 @@ describe('nothing said beside the answer goes unread', () => {
 test.each(['9 a.m.', '9 am', 'nine a.m.'])('“%s Chicago time” is 10 o’clock for a caller in New York', (time) => {
   const claim = parseClaim(`You’re booked for ${time} Chicago time on Monday.`, contextOf(saved.intent, new Date(saved.attempts[0]!.receivedAt)))
   expect(claim).toMatchObject({ status: 'booked', time: '10:00' })
+})
+
+test('a report never states as fact an answer that the agent’s own words contradict', () => {
+  const verdict = judge('booked', 'Your booking has been cancelled.')
+  const view = { ...saved, createdAt: saved.now, finalisedAt: saved.now, said: { label: 'booked', source: 'script', words: null }, verdict }
+  expect(toMarkdown(view as unknown as SessionView)).toMatch(/\| It told the caller \| “Booked”.*don’t bear that out/)
 })
 
 // One after another, unlike the rest: each of these keeps the processor busy, and side by side they would use up each other's time.

@@ -26,7 +26,10 @@ describe('finding out which LostAck this is', () => {
   const failing = (url: string) => expect(reach(url, PATIENCE, 10)).rejects
 
   test('a server that never answers is given up on', async () => {
-    await failing(await serve(() => undefined)).toThrow(/didn’t answer within 0\.3 s/)
+    // Raced against a clock of the test's own, so that a command that waits for ever fails here and doesn't only run out of time.
+    const answer = reach(await serve(() => undefined), PATIENCE, 10).then(() => 'answered', String)
+    const waited = new Promise((resolve) => setTimeout(() => resolve('still waiting'), 3_000))
+    expect(await Promise.race([answer, waited])).toMatch(/didn’t answer within 0\.3 s/)
   })
   test('so is one that sends its headers and then nothing', async () => {
     const url = await serve((response) => void response.writeHead(200).write('{"ok":'))
