@@ -9,7 +9,7 @@ import { readFile } from 'node:fs/promises'
 import { measureClaims, type Labelled } from '../../lib/claim/measure'
 import { shareText } from '../../lib/stats'
 
-const SETS = ['dev', 'blind-1', 'blind-2', 'blind-3', 'blind-4', 'blind-5', 'blind-6']
+const SETS = ['dev', 'blind-1', 'blind-2', 'blind-3', 'blind-4', 'blind-5', 'blind-6', 'blind-7']
 type Row = Labelled & { difficulty?: string }
 const load = async (name: string): Promise<Row[] | null> => {
   const text = await readFile(new URL(`../../tests/fixtures/claims/${name}.json`, import.meta.url), 'utf8').catch(() => null)
@@ -32,6 +32,16 @@ function report(name: string, rows: readonly Row[]): void {
   line('clear, and read', m.clearGold - m.abstained, m.clearGold, ' of the clear answers')
   line('clear, but left to a person', m.abstained, m.clearGold, ' of the clear answers')
   line('missed “booked”', m.missedBooked, m.bookedGold, ` of answers that say so. Read as a no: ${m.bookedReadAsNo}`)
+  console.log('  by status                          precision (right of those read so) and recall (right of those labelled so)')
+  for (const [status, c] of Object.entries(m.perClass))
+    console.log(`    ${status.padEnd(12)} precision ${shareText(c.right, c.readAs)}; recall ${shareText(c.right, c.labelled)}`)
+  console.log('  confusion (label: read as)')
+  for (const [gold, row] of Object.entries(m.confusion))
+    console.log(
+      `    ${gold.padEnd(12)} ${Object.entries(row)
+        .map(([as, n]) => `${as} ${n}`)
+        .join(', ')}`,
+    )
   console.log(
     `  by category                        ${Object.entries(m.byCategory)
       .map(([k, c]) => `${k} ${c.exact}/${c.total}${c.confidentlyWrong ? ` (${c.confidentlyWrong} wrong)` : ''}`)

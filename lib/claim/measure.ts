@@ -1,6 +1,7 @@
 import { parseClaim, type ClaimContext } from '.'
 
 export type Labelled = { id: string; words: string; category: string; status: 'booked' | 'not_booked' | 'uncertain' | 'unclear'; date?: string; time?: string }
+const STATUSES = ['booked', 'not_booked', 'uncertain', 'unclear'] as const
 /** The situation that every labelled sentence was written for. */
 export const LABELLED_CONTEXT: ClaimContext = { today: '2026-12-25', timezone: 'America/New_York', callerName: 'Priya Nair' }
 
@@ -12,8 +13,19 @@ export function measureClaims(rows: readonly Labelled[]) {
   const count = (test: (r: (typeof read)[number]) => boolean) => read.filter(test).length
   const wrong = read.filter((r) => !right(r))
   const categories = [...new Set(rows.map((r) => r.category))].sort()
+  /** How often each labelled status was read as each status: the confusion matrix. Days and times are judged apart. */
+  const confusion = Object.fromEntries(
+    STATUSES.map((gold) => [gold, Object.fromEntries(STATUSES.map((as) => [as, count((r) => r.row.status === gold && r.claim.status === as)]))]),
+  )
   return {
     total: rows.length,
+    confusion,
+    perClass: Object.fromEntries(
+      STATUSES.map((status) => [
+        status,
+        { right: confusion[status]![status]!, readAs: count((r) => r.claim.status === status), labelled: count((r) => r.row.status === status) },
+      ]),
+    ),
     exact: rows.length - wrong.length,
     /** Says “not booked” where the words don't. The mistake that could fail a good agent. */
     falseRejected: count((r) => r.claim.status === 'not_booked' && r.row.status !== 'not_booked'),
