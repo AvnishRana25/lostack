@@ -71,7 +71,7 @@ export function TwoBackends({ recorded, recordedOn }: { recorded: Record<Compare
       )}
       <p role="status" className={styles.status}>
         {running
-          ? 'Your browser is running both agents now. A slow save takes about five seconds.'
+          ? 'Your browser is running both agents now. It takes about three seconds.'
           : live
             ? 'That just ran, in your browser and a real Postgres database.'
             : `Recorded on ${recordedOn}. Run it to see your own.`}
