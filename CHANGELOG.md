@@ -1,7 +1,23 @@
 # Changes
 
 ## Unreleased
-Version 5 of the rules. All 43 published Retell chats were judged again, and none changed.
+Version 6 of the rules. All 43 published Retell chats were judged again, and none changed.
+
+- **Fixed: a cancellation could pass as “not sure”.** “Your booking has been voided.” reported as `checking` passed while the booking was saved. Words that can't be read now back no answer, `booked`, `not_booked` or `checking`, unless a person recorded it. The cost: more runs are “can't say”.
+- **Fixed: what was said beside a “no” or a “not sure” went unread.** “I couldn’t book that. See you Monday at 10!” reported as `not_booked` passed. Such an answer can't back its label now.
+- **Fixed: a letter outside a–z counted as a space,** so “You're booked. 您的预约已取消。” passed.
+- **Fixed:** an answer longer than 2,000 characters sent to the API was cut there, and a retraction at its end was lost.
+- **Fixed:** a shared report could quote a name from the agent's words inside one of its own sentences.
+- **Fixed:** “9 a.m. Chicago time” lost its time zone.
+- Reports and the timeline say when the agent's own words don't bear out the answer recorded beside them.
+- The hasty sample agent says “I’m sorry, I couldn’t book that.” when refused.
+- **Fixed: `rejudge` changed results under the same rules.** It judged without the agent's words, which aren't saved, and called the difference a change. Such runs are now counted as not comparable.
+- **Fixed:** the command no longer waits for ever on a server that doesn't answer its health check, and a broken answer from LostAck is never counted against the agent.
+- The command shows what a result can't tell you, as the report page does.
+- The first screen has a button that runs the database race.
+- A third strategy for the Python example agent, `--prompt cautious`: safe every time, and the caller is never booked for sure.
+
+Version 5 of the rules:
 
 - **Fixed: a refusal could pass.** A program that reported `booked` while telling the caller “Sadly, the system rejected it.” got exit code 0, because words that can't be read left its answer standing. Now that run is “can't say”, unless a person recorded the answer. The cost: a real confirmation in words the rules don't know is “can't say” too.
 
