@@ -524,6 +524,14 @@ const BREAKS: Break[] = [
     caughtBy: 'only looks like a time zone',
   },
   {
+    name: 'only “booked” needs words that can be read',
+    file: 'lib/verify.ts',
+    from: "wordsCheck === 'unsettled' && given.said.source !== 'person'",
+    to: "wordsCheck === 'unsettled' && given.said.source !== 'person' && given.said.label === 'booked'",
+    tests: [RECONCILE],
+    caughtBy: 'is never an evidence-backed pass',
+  },
+  {
     name: 'a recorded answer beats the agent’s own words',
     file: 'lib/verify.ts',
     from: "const clash = wordsCheck === 'disagree'",

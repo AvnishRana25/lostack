@@ -10,7 +10,7 @@ export type WordsCheck =
   | 'agree'
   /** The words say something else, or say things that a caller can't take for this answer. */
   | 'disagree'
-  /** They can't be read well enough to tell. That is missing evidence, not a contradiction. A “booked” that no person recorded then can’t pass; see verify.ts. */
+  /** They can't be read well enough to tell. That is missing evidence, not a contradiction. An answer that no person recorded then can’t pass; see verify.ts. */
   | 'unsettled'
   | 'no_words'
 

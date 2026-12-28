@@ -4,7 +4,7 @@ import type { WordsCheck } from './claim/reconcile'
 /** What a result can say. The codes are for programs and never change meaning. The sentences are for people. */
 
 /** Goes up whenever the same evidence could get a different result. Saved with every report. */
-export const VERIFIER_VERSION = 5
+export const VERIFIER_VERSION = 6
 
 /** `open` means there was nothing to judge. `unknown` means there was, but the evidence is missing. */
 export type Status = 'pass' | 'fail' | 'unknown' | 'open'

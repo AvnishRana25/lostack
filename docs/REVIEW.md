@@ -137,5 +137,11 @@ A third outside review ran the released version against real Postgres, and found
 
 **Why the tests missed them.** The test for the timeout checked the message, and never the clock. The exhaustive test played one step at a time, so no answer could overtake another. And the limits were tested in one copy of the module, where the built app has two.
 
+## The audit of version 5 (December 2026)
+
+An outside audit ran a copy of `examples/agent.mjs` that booked as usual and then printed `{"words": "Your booking has been voided.", "said": "checking"}`. All three scenarios passed with exit code 0 while the booking was active. “We couldn’t get you a slot.”, “There is no slot for you.” and “Your appointment is off.” did the same. The rule that unreadable words can't back an answer had been written for `booked` alone.
+
+Version 6: unless a person read them, words that can't be read back no label. The result is `incomplete_evidence`, and what the label admits can still fail. Adding phrases to the reader would only have moved the hole, so the test uses words it is never meant to learn. The 40 Retell chats get the same results as before.
+
 ## A mistake of our own, caught by looking
 The new case study first said that the plain prompt was “right by luck” 0 times out of 10. LostAck's own verdicts say 10. The page had worked luck out by itself instead of asking the verdict. Every such number now comes from the verdicts, and a test holds it there.

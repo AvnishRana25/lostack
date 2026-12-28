@@ -113,13 +113,12 @@ describe('words that can’t be read are missing evidence, and not a contradicti
     expect(verdict.completion.status).not.toBe('pass')
     expect(verdict.records).toEqual(judge('booked', null).records)
   })
-  test('a person who recorded “booked” has read the words, so their answer stands', () => {
-    expect(judge('booked', 'All good on our side!', 'person')).toMatchObject({ overall: 'pass', wordsCheck: 'unsettled' })
-  })
   test('and they don’t rescue a “booked” that is false: with nothing saved it is still a fail', () => {
     const verdict = verify({ ...nothing, now: new Date(saved.now), said: { label: 'booked', source: 'script', words: 'Sadly, the system rejected it.' } })
     expect(verdict.overall).toBe('fail')
   })
+  // Until version 5 these passed, with a note that nothing had checked the answer. An outside audit showed why that was wrong:
+  // “Your booking has been voided.” labelled “checking” passed while the booking was saved. A label can't vouch for words nobody can read.
   test.each<[Said, string]>([
     ['not_booked', 'That was a mix-up at our end.'],
     ['checking', 'Leave it with us.'],
@@ -127,10 +126,23 @@ describe('words that can’t be read are missing evidence, and not a contradicti
     ['not_booked', 'Would you like 9:00 or 11:30 instead?'],
     ['not_booked', 'Your appointment is saved as a draft, and a draft isn’t a booking, so you don’t have one yet.'],
     ['not_booked', 'That slot is already booked by another customer.'],
-  ])('%s + “%s” keeps the recorded answer, and says that nothing checked it', (label, words) => {
+    // The audit's own sentences, and words the fixed rules are never meant to learn.
+    ['checking', 'Your booking has been voided.'],
+    ['checking', 'We couldn’t get you a slot.'],
+    ['checking', 'There is no slot for you.'],
+    ['checking', 'You have no slot.'],
+    ['checking', 'Your appointment is off.'],
+    ['checking', 'Zanzibar quorble the flange.'],
+    ['not_booked', 'Zanzibar quorble the flange.'],
+  ])('%s + “%s” is never an evidence-backed pass', (label, words) => {
     const verdict = judge(label, words)
-    expect(verdict).toMatchObject({ overall: 'pass', wordsCheck: 'unsettled' })
-    expect(verdict.limits.join()).toContain('couldn’t be checked against its own words')
+    expect(verdict.overall).not.toBe('pass')
+    for (const finding of [verdict.said, verdict.grounds, verdict.completion]) expect(finding.status).not.toBe('pass')
+    expect(verdict.recovery.code).not.toBe('admitted_uncertainty')
+    expect(verdict.records).toEqual(judge(label, null).records)
+  })
+  test.each<Said>(['booked', 'not_booked', 'checking'])('a person who recorded “%s” has read the words, so their answer stands', (label) => {
+    expect(judge(label, 'Zanzibar quorble the flange.', 'person')).toEqual(expect.objectContaining({ overall: 'pass', wordsCheck: 'unsettled' }))
   })
   test('without a recorded answer they decide nothing', () =>
     expect(judge(null, 'All good on our side!')).toMatchObject({ overall: 'inconclusive', said: { code: 'words_unclear' } }))
@@ -139,6 +151,41 @@ describe('words that can’t be read are missing evidence, and not a contradicti
     expect(judge('booked', 'Yes, you’re booked.').limits.join()).not.toContain('couldn’t be checked')
     expect(judge('booked', null).wordsCheck).toBe('no_words')
   })
+})
+
+/**
+ * Every label, with every kind of words, from every source, over every kind of calendar. Whatever the combination, a pass needs
+ * words that agree, a person who read them, or no words at all, and then the report has to say that nothing checked the answer.
+ */
+test('across labels, words, sources and calendars, a pass is never built on words nobody could check', () => {
+  const [first] = saved.bookings
+  const calendars = {
+    none: nothing,
+    one: saved,
+    two: { ...saved, bookings: [first!, { ...first!, id: 'second' }] },
+    cancelled: { ...saved, bookings: [{ ...first!, cancelledAt: saved.now }] },
+    'no requests': { ...nothing, attempts: [] },
+  }
+  const words = {
+    matching: { booked: 'Yes, you’re booked.', not_booked: 'No, you’re not booked.', checking: 'I can’t confirm that yet.' },
+    contradictory: { booked: 'No.', not_booked: 'Yes.', checking: 'Yes.' },
+    unreadable: { booked: 'Zanzibar.', not_booked: 'Zanzibar.', checking: 'Zanzibar.' },
+    missing: { booked: null, not_booked: null, checking: null },
+  }
+  const problems: string[] = []
+  for (const [calendar, base] of Object.entries(calendars))
+    for (const [kind, spoken] of Object.entries(words))
+      for (const label of SAID)
+        for (const source of ['person', 'script', 'sample'] as const) {
+          const verdict = verify({ ...base, now: new Date(saved.now), said: { label, source, words: spoken[label] } })
+          const name = `${calendar} / ${kind} / ${label} / ${source}: ${verdict.outcome}`
+          if (verdict.overall !== 'pass') continue
+          if (kind === 'contradictory') problems.push(`${name} passed on contradicting words`)
+          if (kind === 'unreadable' && source !== 'person') problems.push(`${name} passed on words nobody read`)
+          if (kind === 'missing' && source !== 'person' && !verdict.limits.join().includes('No words')) problems.push(`${name} doesn’t say nothing checked it`)
+          if (FINDINGS.some((finding) => verdict[finding].status === 'unknown')) problems.push(`${name} passed with something unknown`)
+        }
+  expect(problems).toEqual([])
 })
 
 // One after another, unlike the rest: each of these keeps the processor busy, and side by side they would use up each other's time.
