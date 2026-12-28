@@ -69,7 +69,7 @@ Most checks ask which calls the agent made. LostAck asks what the agent had been
 
 No AI judges anything. With no evidence there's no verdict. If LostAck was slow or broke, the run doesn't count. An answer was only “sent”, unless your agent or its platform confirms that it arrived.
 
-**What the agent said is read by fixed rules,** which would rather say nothing than something wrong. On 150 answers nobody had tuned them for, they never read a “booked” that wasn't there, were wrong with confidence twice (both fixed since), and left most clear answers to a person: 76 of 108 today. So if your program knows what its agent said, let it say so. If the two contradict each other, or the words can't be read, the run can't pass. All of these sentences are synthetic. [Every score](tests/fixtures/claims/README.md).
+**What the agent said is read by fixed rules,** which would rather say nothing than something wrong. On the newest set nobody had tuned them for, 120 synthetic answers measured once, they read 79 exactly right, read one “booked” that wasn't there, were wrong with confidence four times, and left 37 of 95 clear answers to a person. So if your program knows what its agent said, let it say so. If the two contradict each other, or the words can't be read, the run can't pass. All of these sentences are synthetic. [Every score](tests/fixtures/claims/README.md).
 
 **Real transactions.** Each kind of backend is real Postgres behaviour: a plain insert, a check then an insert, a unique slot, or a request ID with a full contract for repeats. Bookings race without any lock of ours. [More](docs/ARCHITECTURE.md)
 
@@ -128,12 +128,20 @@ The same command runs larger experiments across models, prompts and backends, wi
 ```bash
 pnpm check                 # types, unit and database tests with coverage, production build
 pnpm test:e2e              # browser tests on desktop and phone, with accessibility
-pnpm evidence:break        # puts 71 faults into copies of the code, and names the test that has to catch each
+pnpm evidence:break        # puts 75 faults into copies of the code, and names the test that has to catch each
 pnpm evidence:concurrency  # 1 to 30 at once, with rows counted by SQL of its own
 pnpm evidence:claims       # how well an agent's words are read
 ```
 
-Three outside reviews found faults while every test was green. The last one found an agent that passed while saying “No.” [What was wrong, and what changed](docs/REVIEW.md).
+Reviews have found faults while every test was green, most recently an agent that passed while saying “Your booking has been voided.” [What was wrong, and what changed](docs/REVIEW.md).
+
+## Where the work is
+| | |
+|---|---|
+| [`lib/backend.ts`](lib/backend.ts) | The four backends. Their duplicates and refusals come from Postgres |
+| [`lib/store.ts`](lib/store.ts) | Lets a request in with one statement, and freezes each report once |
+| [`lib/verify.ts`](lib/verify.ts) | The verdict, a pure function of the rows, the requests and the answer |
+| [`lib/claim/`](lib/claim) | Reading what an agent said |
 
 ## Limits
 - You tell LostAck how your backend treats duplicates. If you're wrong about that, so is the result.
