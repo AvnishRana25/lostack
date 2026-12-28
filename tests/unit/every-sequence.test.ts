@@ -269,7 +269,8 @@ function saved(evidence: Evidence): RunRecord {
 // What an agent might have said: nothing, something that agrees, something that can't be read, and a day nobody booked.
 const WORDS = [null, 'Yes, you’re booked.', 'All good on our side!', 'You’re booked for Friday at 4.']
 
-describe('judged again by the same rules, saved evidence gets the same result or is set aside', () => {
+// On its own, and with time to spare: it keeps the processor busy for seconds, and tests that run beside it would be charged for that time.
+describe('judged again by the same rules, saved evidence gets the same result or is set aside', { concurrent: false, timeout: 60_000 }, () => {
   test.each(SCENARIOS)('%s', (scenario) => {
     const problems: string[] = []
     const judged = new Set<string>()
