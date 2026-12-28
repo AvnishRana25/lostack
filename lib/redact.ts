@@ -1,4 +1,4 @@
-import { sameName } from './identity'
+import { plain, sameName } from './identity'
 import type { SessionView } from './store'
 
 /**
@@ -9,7 +9,8 @@ import type { SessionView } from './store'
 export function redact(view: SessionView): SessionView {
   const label = labels()
   const { intent } = view
-  const name = (value: string) => (sameName(value, intent.name) ? value : label('another name', value))
+  // Keyed as names are compared, or one stranger written two ways would become two.
+  const name = (value: string) => (sameName(value, intent.name) ? value : label('another name', plain(value)))
   const phone = (value: string) => (value === intent.phone ? value : label('another number', value))
   const ours = new Set(view.bookings.map((b) => b.id))
   const field = (key: string, value: unknown): unknown => {

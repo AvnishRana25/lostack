@@ -143,5 +143,7 @@ An outside audit ran a copy of `examples/agent.mjs` that booked as usual and the
 
 Version 6: unless a person read them, words that can't be read back no label. The result is `incomplete_evidence`, and what the label admits can still fail. Adding phrases to the reader would only have moved the hole, so the test uses words it is never meant to learn. The 40 Retell chats get the same results as before.
 
+The same audit ran an agent whose words were “All good on our side!” with `booked` beside them. The run was `incomplete_evidence`, and `rejudge`, under the same rules, called it `booked`: words aren't saved, and the list of results that rest on them had missed one. There's no list of those now. A run whose words are gone is compared only if the calendar rows alone decide it, or if the same version of the rules gets the same result. A test judges every short request sequence, saves it as a run does, and judges it again.
+
 ## A mistake of our own, caught by looking
 The new case study first said that the plain prompt was “right by luck” 0 times out of 10. LostAck's own verdicts say 10. The page had worked luck out by itself instead of asking the verdict. Every such number now comes from the verdicts, and a test holds it there.

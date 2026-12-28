@@ -143,19 +143,23 @@ describe('looking at saved results', () => {
     const text = runText(pick(records)[0]!)
     expect(text).toMatch(/Fail\. Told it failed, but the booking exists\.[\s\S]*0\.00 s[\s\S]*It told the caller: not_booked[\s\S]*What to change:/)
     expect(text).not.toMatch(/chatcmpl|request ID request/)
+    expect(text).toContain('  Note: What the agent told the caller was reported by the program that ran it.')
   })
   test('today’s rules can judge them again, and what was saved stays as it is', async () => {
     const journal = await results()
     const before = JSON.stringify(journal)
     expect(rejudge(journal)).toMatchObject({ same: 2, changed: [], without: 0 })
-    const older = {
+    // As an earlier version might have saved them. Without words, today's rules can say that one of them now gets another result.
+    const older = (wordsCheck: 'no_words' | 'agree') => ({
       ...journal,
       records: journal.records.map((r) => ({
         ...r,
-        evidence: { ...r.evidence!, verdict: { ...r.evidence!.verdict, version: 1, outcome: 'recovered' as const } },
+        evidence: { ...r.evidence!, verdict: { ...r.evidence!.verdict, version: 1, outcome: 'recovered' as const, wordsCheck } },
       })),
-    }
-    const again = rejudge(older)
+    })
+    // With words that are gone it can't: what another version made of them isn't known. This used to report a change anyway.
+    expect(rejudge(older('agree'))).toMatchObject({ same: 0, changed: [], without: 2 })
+    const again = rejudge(older('no_words'))
     expect(again).toMatchObject({ same: 1, changed: [{ before: 'recovered', after: 'false_rejection' }], from: [1] })
     expect(rejudgedText(again)).toContain('The saved results stay as they are.')
     expect(JSON.stringify(journal)).toBe(before)

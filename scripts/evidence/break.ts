@@ -532,6 +532,14 @@ const BREAKS: Break[] = [
     caughtBy: 'is never an evidence-backed pass',
   },
   {
+    name: 'rejudge compares results that rested on words it no longer has',
+    file: 'cli/inspect.ts',
+    from: '      !hadWords(evidence.verdict) ||',
+    to: '      true ||',
+    tests: ['tests/unit/every-sequence.test.ts'],
+    caughtBy: 'saved evidence gets the same result or is set aside',
+  },
+  {
     name: 'a recorded answer beats the agent’s own words',
     file: 'lib/verify.ts',
     from: "const clash = wordsCheck === 'disagree'",
