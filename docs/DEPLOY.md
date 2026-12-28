@@ -2,7 +2,7 @@
 
 > **Status:** live at <https://lostack-production.up.railway.app> since 25 December 2026, on Railway's 30-day trial. All 9 outside checks passed.
 >
-> **It runs commit `f1b91b2`**, version 5 of the rules, since 28 December 2026. The last version 4 deployment is `45922d8d`. Change this line after each deploy.
+> **It runs commit `dcfc502`**, version 5 of the rules, since 28 December 2026 (formatting and two dependency fixes on top of `f1b91b2`, deployment `742115da`). The last version 4 deployment is `45922d8d`. Change this line after each deploy.
 
 **To update it:** wait for CI, or run `pnpm check` and `pnpm test:e2e`. Then say which commit it is, deploy, and check from outside that this commit is the one that answers:
 ```bash
