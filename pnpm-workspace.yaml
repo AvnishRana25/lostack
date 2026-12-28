@@ -2,3 +2,7 @@ allowBuilds:
   '@prisma/engines': true
   esbuild: true
   prisma: true
+# Prisma 7.10.1 pins versions with known advisories. Remove once its own pins are past them.
+overrides:
+  effect: ^3.22.1
+  mysql2: ^3.25.0
