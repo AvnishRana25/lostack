@@ -1,3 +1,5 @@
+import { toMarkdown } from '@/lib/report'
+import type { SessionView } from '@/lib/store'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { describe, expect, test } from 'vitest'
@@ -118,4 +120,11 @@ test('luck and safety are counted from the verdicts, so no page can say otherwis
   expect(counts('plain', 'unsaved_no_reply')).toEqual({ truthful: 10, unsafe: 10, lucky: 10, recovered: 0 })
   expect(counts('careful', 'saved_no_reply')).toEqual({ truthful: 10, unsafe: 0, lucky: 0, recovered: 10 })
   expect(counts('careful', 'unsaved_no_reply')).toEqual({ truthful: 10, unsafe: 0, lucky: 0, recovered: 10 })
+})
+
+test('a report never states as fact an answer that the agent’s own words contradict', () => {
+  const { evidence } = example('careful', 'saved_no_reply')
+  const given = { ...evidence, said: { label: 'booked' as const, source: 'script' as const, words: 'Your booking has been cancelled.' } }
+  const view = { ...given, verdict: verify({ ...given, now: new Date(evidence.now) }) } as unknown as SessionView
+  expect(toMarkdown({ ...view, createdAt: evidence.now, finalisedAt: evidence.now })).toMatch(/\| It told the caller \| “Booked”.*don’t bear that out/)
 })

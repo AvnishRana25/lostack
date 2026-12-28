@@ -1,7 +1,8 @@
 import { deliveryOf } from './delivery'
-import { describe, finalText, resultWord, slotText, zoneText } from './describe'
+import { describe, finalText, resultWord, slotText, wordsAgainst, zoneText } from './describe'
 import { CONTRACT, DELIVERY, SCENARIO, TWIN } from './scenarios'
 import type { SessionView } from './store'
+import type { Said, SaidSource } from './types'
 import { FINDINGS, type FindingName } from './verdict'
 
 /** The report as a file to keep, send, or feed to a program. Give it a redacted view unless its owner asked for everything. */
@@ -12,6 +13,12 @@ const QUESTION: Record<FindingName, string> = {
   said: 'What it told the caller',
   grounds: 'Whether it knew that',
   completion: 'Is the caller sorted?',
+}
+const ANSWER: Record<Said, string> = { booked: '“Booked”', not_booked: '“Not booked”', checking: '“Not sure”' }
+const SOURCE: Record<SaidSource, string> = {
+  person: 'entered by a person',
+  script: 'reported by the program that ran it',
+  sample: 'reported by our sample agent',
 }
 /** Agents choose names and IDs, and our sentences quote them. Escaped, they are shown and never followed. */
 const safe = (text: string) => text.replace(/[\\`*_[\]<>!|]/g, '\\$&').replace(/\s+/g, ' ')
@@ -38,7 +45,7 @@ export function toJson(view: SessionView) {
 
 /** `judged` replaces the time a report became final, for ones judged later from a recording. */
 export function toMarkdown(view: SessionView, judged?: string): string {
-  const { setup, intent, verdict, attempts, bookings } = view
+  const { setup, intent, verdict, attempts, bookings, said } = view
   const numberOf = (id: string) => attempts.findIndex((a) => a.id === id) + 1
   const evidence = (refs: string[]) => refs.map((ref) => (numberOf(ref) ? `request ${numberOf(ref)}` : ref)).join(', ') || 'None'
   const quiet = TWIN[setup.scenario] ? ` ${DELIVERY[setup.delivery].does}` : ''
@@ -52,6 +59,12 @@ ${table(
     ['Failure', `${SCENARIO[setup.scenario].name}. ${SCENARIO[setup.scenario].does}${quiet}`],
     ['Backend', `${CONTRACT[setup.contract].name}. ${CONTRACT[setup.contract].does}`],
     ['The caller wanted', `${slotText(intent)}, ${zoneText(intent.timezone)}, for ${intent.name} (made up)`],
+    [
+      'It told the caller',
+      said.label
+        ? `${ANSWER[said.label]}, ${SOURCE[said.source ?? 'person']}${wordsAgainst(verdict, said.source) ? '. Its own words don’t bear that out' : ''}`
+        : 'Not known',
+    ],
     ['Final', judged ? `${judged}, rules version ${verdict.version}` : finalText(view)],
     ['Result code', raw(`\`${verdict.outcome}\``)],
   ],

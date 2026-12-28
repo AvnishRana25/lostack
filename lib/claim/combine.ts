@@ -83,12 +83,27 @@ export function whyUnclear(
     )
   // The rest of a yes has to be accounted for as well. “Monday at 10 is booked, just by a different patient.”
   const strange = solid.length
-    ? clauses
-        .filter((c) => !c.question && !signals.some((s) => s.clause === c))
+    ? unread(clauses, signals)
         .map((c) => strangeIn(c, context))
         .find(Boolean)
     : null
   return strange ? { why: `“${strange}” may change what it means` } : null
+}
+/** The statements that said nothing about the booking by themselves. A question tells the caller nothing. */
+const unread = (clauses: readonly Clause[], signals: readonly Signal[]) => clauses.filter((c) => !c.question && !signals.some((s) => s.clause === c))
+
+/**
+ * What a “no” or a “not sure” leaves unexplained. It doesn't change how the answer reads, but such an answer can't vouch for itself:
+ * “I couldn't book that. See you Monday at 10!” Every word there is known, so a day, a time or a number counts as well.
+ */
+export function unaccountedIn(clauses: readonly Clause[], signals: readonly Signal[], context: ClaimContext): string | null {
+  for (const clause of unread(clauses, signals)) {
+    const { dates, times } = whenIn(clause.text, context)
+    if (dates.length || times.length || /\d/.test(clause.text)) return clause.spoken.trim()
+    const strange = strangeIn(clause, context)
+    if (strange) return strange
+  }
+  return null
 }
 const NOTHING_DEFINITE: (Unclear & { kind: Signal['kind'] })[] = [
   { kind: 'other_person', why: 'it’s about somebody else', subject: 'another_person' },

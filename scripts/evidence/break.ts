@@ -540,6 +540,22 @@ const BREAKS: Break[] = [
     caughtBy: 'saved evidence gets the same result or is set aside',
   },
   {
+    name: 'what is said beside a “no” goes unread',
+    file: 'lib/claim/reconcile.ts',
+    from: "claim.unaccounted ? 'unsettled' : 'agree'",
+    to: "'agree'",
+    tests: [RECONCILE],
+    caughtBy: 'doesn’t pass',
+  },
+  {
+    name: 'letters outside a–z count as spaces',
+    file: 'lib/claim/known.ts',
+    from: "const BETWEEN_WORDS = /[^\\p{L}\\p{M}\\p{N}'-]+/u",
+    to: "const BETWEEN_WORDS = /[^a-z0-9'-]+/",
+    tests: [RECONCILE],
+    caughtBy: 'doesn’t pass',
+  },
+  {
     name: 'a recorded answer beats the agent’s own words',
     file: 'lib/verify.ts',
     from: "const clash = wordsCheck === 'disagree'",
@@ -551,8 +567,8 @@ const BREAKS: Break[] = [
   {
     name: 'a bare “no” can’t contradict a recorded “booked”',
     file: 'lib/claim/reconcile.ts',
-    from: "if (read) return read === label ? 'agree' : 'disagree'",
-    to: "if (read) return read === label || claim.certainty === 'inferred' ? 'agree' : 'disagree'",
+    from: "if (read) return read !== label ? 'disagree'",
+    to: "if (read) return read !== label && claim.certainty !== 'inferred' ? 'disagree'",
     tests: [RECONCILE],
     caughtBy: 'booked + “No.”',
   },

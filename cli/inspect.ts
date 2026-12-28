@@ -1,4 +1,4 @@
-import { describe, resultWord } from '../lib/describe'
+import { describe, resultWord, wordsAgainst } from '../lib/describe'
 import { FINDINGS, VERIFIER_VERSION, type OutcomeCode, type Verdict } from '../lib/verdict'
 import { verify } from '../lib/verify'
 import { latest, type RunRecord } from './execute'
@@ -23,7 +23,7 @@ export function runText({ id, evidence, error, failure }: RunRecord): string {
       return `  ${`${((Date.parse(a.receivedAt) - start) / 1000).toFixed(2)} s`.padStart(8)}  ${asked}\n            ${did} The agent got: ${got}`
     }),
     ...(attempts.length ? [''] : []),
-    `  It told the caller: ${said.label ?? 'not known'}`,
+    `  It told the caller: ${said.label ?? 'not known'}${said.label && wordsAgainst(verdict, said.source) ? ' (its own words don’t bear that out)' : ''}`,
     ...FINDINGS.map((name) => `  ${NAME[name].padEnd(9)} ${verdict[name].status.padEnd(8)} ${verdict[name].text}`),
     ...verdict.limits.filter((line) => !line.startsWith('This is one run')).map((line) => `  Note: ${line}`),
     ...(verdict.fix ? ['', `  What to change: ${verdict.fix}`] : []),

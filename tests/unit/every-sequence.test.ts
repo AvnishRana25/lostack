@@ -293,6 +293,14 @@ describe('judged again by the same rules, saved evidence gets the same result or
     expect(compared).toBeGreaterThan(100)
     expect(judged.size).toBeGreaterThan(5)
   })
+  test('a shared report never repeats what the agent said, not even inside a sentence of ours', () => {
+    const { evidence } = play('saved_no_reply', 'request_key', ['look'], null)
+    for (const words of ['You’re all set, Margaret.', 'Fernandez will see you.']) {
+      const given = { ...evidence, said: { label: null, source: null, words } }
+      const shared = JSON.stringify(redact({ ...given, verdict: verify(given) } as unknown as SessionView))
+      expect(shared.toLowerCase()).not.toMatch(/margaret|fernandez/)
+    }
+  })
   test('a name written in other capitals stays one name once it’s redacted', () => {
     const { evidence } = play('saved_no_reply', 'request_key', ['look'], 'checking')
     const [book, look] = evidence.attempts

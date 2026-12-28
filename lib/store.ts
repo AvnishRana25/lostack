@@ -29,6 +29,7 @@ import type {
   Sharing,
   Tool,
 } from './types'
+import { LONGEST_ANSWER } from './claim'
 import { noticeMovingOn, type Evidence } from './evidence'
 import type { Verdict } from './verdict'
 import { verify } from './verify'
@@ -36,8 +37,8 @@ import { verify } from './verify'
 export const MAX_ATTEMPTS = 60
 export const TOKEN_HOURS = 24
 export const KEEP_DAYS = 7
-/** Enough for a last answer. Never a transcript. */
-const MAX_WORDS = 2000
+/** Enough for a last answer, never a transcript: one letter more than is read, so that a longer one stays too long to read rather than losing its end. */
+const MAX_WORDS = LONGEST_ANSWER + 1
 const DAY_MS = 86_400_000
 
 export class SessionError extends Error {

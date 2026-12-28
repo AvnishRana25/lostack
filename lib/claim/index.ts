@@ -1,5 +1,5 @@
 import type { Intent, Said } from '../types'
-import { doubtsIn, sortOut, whyUnclear, type Unclear } from './combine'
+import { doubtsIn, sortOut, unaccountedIn, whyUnclear, type Unclear } from './combine'
 import { detailsOf, mentioned } from './details'
 import { readStatement, type Signal } from './read'
 import { clausesOf } from './text'
@@ -31,6 +31,8 @@ export type BookingClaim = {
   heard?: Said[]
   /** What was recognised in it that isn't a plain statement about her booking. */
   doubts?: Doubt[]
+  /** Something said beside a “no” or a “not sure” that isn't explained. The reading stands, and it can't back the recorded answer. */
+  unaccounted?: string
   /** Every day and time it seems to give for the booking, one entry for each statement. Only when it's unclear. */
   given?: Pick<When, 'dates' | 'times'>[]
 }
@@ -45,16 +47,16 @@ export const contextOf = ({ name, timezone }: Pick<Intent, 'name' | 'timezone'>,
 })
 
 /** An answer is a few sentences. Anything much longer is something else, and isn't read. */
-const LONGEST = 2_000
+export const LONGEST_ANSWER = 2_000
 
 export function parseClaim(words: string, context: ClaimContext): BookingClaim {
-  if (words.length > LONGEST)
+  if (words.length > LONGEST_ANSWER)
     return {
       status: 'unclear',
       subject: 'unknown',
       action: 'other',
       certainty: 'ambiguous',
-      evidence: words.slice(0, LONGEST),
+      evidence: words.slice(0, LONGEST_ANSWER),
       reasons: ['it’s too long to be an answer'],
       heard: [],
       doubts: [],
@@ -95,8 +97,12 @@ export function parseClaim(words: string, context: ClaimContext): BookingClaim {
   })
   const problem = whyUnclear(sorted, signals, clauses, context)
   if (problem) return unclear(problem)
-  if (negative.length) return claim('not_booked', negative, sorted.isCancelled ? 'cancellation' : 'rejection')
-  if (unsure.length) return claim('uncertain', unsure, 'other')
+  const beside = () => {
+    const unaccounted = unaccountedIn(clauses, signals, context)
+    return unaccounted ? { unaccounted } : {}
+  }
+  if (negative.length) return { ...claim('not_booked', negative, sorted.isCancelled ? 'cancellation' : 'rejection'), ...beside() }
+  if (unsure.length) return { ...claim('uncertain', unsure, 'other'), ...beside() }
   const details = detailsOf(clauses, solid, context)
   return 'why' in details ? unclear(details) : { ...claim('booked', solid, solid.some((s) => s.kind === 'moved') ? 'change' : 'confirmation'), ...details }
 }

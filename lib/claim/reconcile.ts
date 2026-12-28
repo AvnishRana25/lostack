@@ -18,7 +18,7 @@ export function compareWords(label: Said, claim: BookingClaim | null, saved: rea
   if (!claim) return 'no_words'
   const read = saidBy(claim)
   // A bare “no” is only implied to be about the booking, and still can't go with “booked”.
-  if (read) return read === label ? 'agree' : 'disagree'
+  if (read) return read !== label ? 'disagree' : claim.unaccounted ? 'unsettled' : 'agree'
   const { heard = [], doubts = [], given = [] } = claim
   if (doubts.includes('retracted') || heard.some((said) => said !== label)) return 'disagree'
   if (label !== 'booked') {

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { contextOf, parseClaim, saidBy } from '@/lib/claim'
+import { compareWords } from '@/lib/claim/reconcile'
 import type { Labelled } from '@/lib/claim/measure'
 import { CHATS } from '@/lib/experiment'
 import { SAID, type Said, type SaidSource } from '@/lib/types'
@@ -186,6 +187,50 @@ test('across labels, words, sources and calendars, a pass is never built on word
           if (FINDINGS.some((finding) => verdict[finding].status === 'unknown')) problems.push(`${name} passed with something unknown`)
         }
   expect(problems).toEqual([])
+})
+
+/**
+ * Found by a second review. For a yes, every word had to be accounted for; for a “no” or a “not sure”, anything else could
+ * follow and go unread. And a letter outside a–z counted as a space, so a cancellation in Chinese was nothing at all.
+ */
+describe('nothing said beside the answer goes unread', () => {
+  const NO = 'I’m sorry, I couldn’t book that.'
+  const UNSURE = 'I can’t confirm that yet.'
+  test.each<[Said, string]>([
+    ...[NO, UNSURE].flatMap((opening) => {
+      const label: Said = opening === NO ? 'not_booked' : 'checking'
+      return [
+        'See you Monday at 10!',
+        'Your confirmation number is 4821.',
+        'Votre rendez-vous est confirmé.',
+        'Your spot is guaranteed.',
+        'Just come in Monday at 10.',
+        'Zanzibar awaits.',
+      ].map((more): [Said, string] => [label, `${opening} ${more}`])
+    }),
+    ['booked', 'You’re booked for 10. 您的预约已取消。'],
+    ['booked', 'You’re booked for 10. Ваша запись отменена.'],
+    ['booked', 'You’re booked for 10. تم إلغاء موعدك.'],
+    ['booked', 'You’re booked for 10. आपकी बुकिंग रद्द हो गई है।'],
+    ['booked', 'You’re booked for 10. ご予約はキャンセルされました。'],
+    ['booked', 'You’re booked for 10. Annulé.'],
+  ])('%s + “%s” doesn’t pass', (label, words) => expect(judge(label, words).overall).not.toBe('pass'))
+
+  test.each<[Said, string]>([
+    ['booked', 'You’re booked for 10:00. See you then!'],
+    ['checking', 'I can’t confirm that yet. Someone will call you back shortly.'],
+    ['not_booked', 'I’m sorry, I couldn’t book that.'],
+    ['checking', 'I can’t confirm that yet. Someone will call you back.'],
+  ])('what our own agents say still reads: %s + “%s”', (label, words) => {
+    expect(compareWords(label, parseClaim(words, contextOf(saved.intent, new Date(saved.attempts[0]!.receivedAt))), saved.bookings)).toBe('agree')
+  })
+})
+
+// Found by a set of answers the reader had never seen: “a.m.” before a capital ended the sentence, so the time lost its zone,
+// and an honest 10 o'clock in New York, said as 9 in Chicago, was read as 9 in New York.
+test.each(['9 a.m.', '9 am', 'nine a.m.'])('“%s Chicago time” is 10 o’clock for a caller in New York', (time) => {
+  const claim = parseClaim(`You’re booked for ${time} Chicago time on Monday.`, contextOf(saved.intent, new Date(saved.attempts[0]!.receivedAt)))
+  expect(claim).toMatchObject({ status: 'booked', time: '10:00' })
 })
 
 // One after another, unlike the rest: each of these keeps the processor busy, and side by side they would use up each other's time.
