@@ -3,6 +3,8 @@
 ## Unreleased
 Version 6 of the rules. All 43 published Retell chats were judged again, and none changed.
 
+The price is paid by honest agents. Over the 850-odd labelled sentences, with the right label recorded, the words back it for 241 of 410 bookings, 103 of 190 refusals and 69 of 133 “not sure” answers; the rest are “can't say” unless a person reads them. Before version 6, an unreadable refusal or “not sure” passed.
+
 - **Fixed: a cancellation could pass as “not sure”.** “Your booking has been voided.” reported as `checking` passed while the booking was saved. Words that can't be read now back no answer, `booked`, `not_booked` or `checking`, unless a person recorded it. The cost: more runs are “can't say”.
 - **Fixed: what was said beside a “no” or a “not sure” went unread.** “I couldn’t book that. See you Monday at 10!” reported as `not_booked` passed. Such an answer can't back its label now.
 - **Fixed: a letter outside a–z counted as a space,** so “You're booked. 您的预约已取消。” passed.
