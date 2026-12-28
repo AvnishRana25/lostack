@@ -21,11 +21,19 @@ describe('the log', { concurrent: false }, () => {
   afterEach(() => void vi.restoreAllMocks())
   test('keeps the kind of an error, and not the values a database quotes in it', () => {
     const written = vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    log.error('call.failed', Object.assign(new Error('Invalid call:\n\ninvalid input syntax for type date: "Priya Nair +1 202 555 0142"'), { code: '22007' }), { session: 's1' })
+    log.error('call.failed', Object.assign(new Error('Invalid call:\n\ninvalid input syntax for type date: "Priya Nair +1 202 555 0142"'), { code: '22007' }), {
+      session: 's1',
+    })
     const line = String(written.mock.calls[0]![0])
-    expect(JSON.parse(line)).toMatchObject({ level: 'error', event: 'call.failed', session: 's1', code: '22007', message: 'invalid input syntax for type date: “…”' })
+    expect(JSON.parse(line)).toMatchObject({
+      level: 'error',
+      event: 'call.failed',
+      session: 's1',
+      code: '22007',
+      message: 'invalid input syntax for type date: “…”',
+    })
     expect(line).not.toMatch(/Priya|0142/)
-    log.error('x', new Error('couldn\'t find \'Priya\' in Key (name)=(Priya Nair)'))
+    log.error('x', new Error("couldn't find 'Priya' in Key (name)=(Priya Nair)"))
     expect(String(written.mock.calls[1]![0])).not.toContain('Priya')
   })
 })

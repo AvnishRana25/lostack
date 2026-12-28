@@ -13,10 +13,14 @@ test('slow saves can use up their own connections, and everything else still wor
   const { token } = await session()
   let busy = 0
   const hogs = Array.from({ length: SLOW_CONNECTIONS + 5 }, () =>
-    slowDb().$transaction(async (tx) => {
-      busy += 1
-      await tx.$queryRaw`SELECT 1 FROM pg_sleep(2)`
-    }, { timeout: 10_000, maxWait: 10_000 }))
+    slowDb().$transaction(
+      async (tx) => {
+        busy += 1
+        await tx.$queryRaw`SELECT 1 FROM pg_sleep(2)`
+      },
+      { timeout: 10_000, maxWait: 10_000 },
+    ),
+  )
   await vi.waitFor(() => expect(busy).toBe(SLOW_CONNECTIONS), { timeout: 5_000 })
 
   const from = Date.now()
@@ -48,10 +52,14 @@ test('health says which build this is and how many servers share the database, a
 
 describe('when the database can’t be reached', { concurrent: false }, () => {
   test('our API says that it’s our problem and when to try again, and gives nothing else away', async () => {
-    const broken = vi.spyOn(db().session, 'create').mockRejectedValue(Object.assign(new Error('Can’t reach database server at "db.internal.example" for user "lostack"'), { code: 'P1001' }))
+    const broken = vi
+      .spyOn(db().session, 'create')
+      .mockRejectedValue(Object.assign(new Error('Can’t reach database server at "db.internal.example" for user "lostack"'), { code: 'P1001' }))
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     try {
-      const response = await startSession(new Request('http://test.local', { method: 'POST', body: JSON.stringify({ scenario: 'none', contract: 'no_protection', origin: 'agent' }) }))
+      const response = await startSession(
+        new Request('http://test.local', { method: 'POST', body: JSON.stringify({ scenario: 'none', contract: 'no_protection', origin: 'agent' }) }),
+      )
       expect([response.status, response.headers.get('retry-after')]).toEqual([503, '5'])
       expect(await response.json()).toEqual({ code: 'unavailable', error: 'LostAck has a problem right now. It isn’t your agent. Try again in a moment.' })
       const line = String(logged.mock.calls.at(-1)![0])
@@ -74,7 +82,9 @@ test('every refusal of our API has the same shape', async () => {
 
 test('Postgres itself enforces the time limits, on every kind of connection', async () => {
   for (const client of [db(), callDb(), slowDb()]) {
-    const [limits] = await client.$queryRaw<object[]>`SELECT current_setting('statement_timeout') AS statement, current_setting('idle_in_transaction_session_timeout') AS idle`
+    const [limits] = await client.$queryRaw<
+      object[]
+    >`SELECT current_setting('statement_timeout') AS statement, current_setting('idle_in_transaction_session_timeout') AS idle`
     expect(limits).toEqual({ statement: '20s', idle: '30s' })
   }
 })

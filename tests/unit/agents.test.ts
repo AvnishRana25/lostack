@@ -41,7 +41,10 @@ test('a slow receipt never holds up the next request, or a slow save would be ov
   const server = createServer((req, res) => {
     const action = req.url!.split('/').pop()!
     arrived.push({ action, at: performance.now() })
-    const answer = () => res.writeHead(200, { 'content-type': 'application/json', 'x-lostack-request': crypto.randomUUID() }).end(JSON.stringify({ ok: true, free: [], booking: {} }))
+    const answer = () =>
+      res
+        .writeHead(200, { 'content-type': 'application/json', 'x-lostack-request': crypto.randomUUID() })
+        .end(JSON.stringify({ ok: true, free: [], booking: {} }))
     if (action === 'received') setTimeout(answer, 400)
     else answer()
   })

@@ -26,7 +26,9 @@ function pool(name: Pool): PrismaClient {
   if (!connectionString) throw new Error('DATABASE_URL is not set. Copy .env.example to .env first.')
   const pools = shared('pools', (): Partial<Record<Pool, PrismaClient>> => ({}))
   // Never closed for being idle. Opening one can take longer than an agent is willing to wait, which would spoil a test.
-  return (pools[name] ??= new PrismaClient({ adapter: new PrismaPg({ connectionString, max: CONNECTIONS[name], idleTimeoutMillis: 0, application_name: SERVER, ...LIMITS }) }))
+  return (pools[name] ??= new PrismaClient({
+    adapter: new PrismaPg({ connectionString, max: CONNECTIONS[name], idleTimeoutMillis: 0, application_name: SERVER, ...LIMITS }),
+  }))
 }
 /** Pages, reports, settings and cleaning up. */
 export const db = () => pool('pages')
@@ -37,7 +39,9 @@ export const slowDb = () => pool('slow')
 
 /** Opens every connection before the first visitor needs one. The short sleep keeps them from sharing. */
 export const warmUp = () =>
-  Promise.all((Object.keys(CONNECTIONS) as Pool[]).flatMap((name) => Array.from({ length: CONNECTIONS[name] }, () => pool(name).$queryRaw`SELECT 1 FROM pg_sleep(0.1)`)))
+  Promise.all(
+    (Object.keys(CONNECTIONS) as Pool[]).flatMap((name) => Array.from({ length: CONNECTIONS[name] }, () => pool(name).$queryRaw`SELECT 1 FROM pg_sleep(0.1)`)),
+  )
 
 /** In megabytes, with everything in it. */
 export async function databaseSize(): Promise<number> {
@@ -47,6 +51,8 @@ export async function databaseSize(): Promise<number> {
 
 /** How many LostAck servers are using this database. More than one is normal for a moment during an update, and otherwise means that the limits in limit.ts are looser than they say. */
 export async function countServers(): Promise<number> {
-  const [row] = await db().$queryRaw<{ n: number }[]>`SELECT count(DISTINCT application_name)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND application_name LIKE 'lostack %'`
+  const [row] = await db().$queryRaw<
+    { n: number }[]
+  >`SELECT count(DISTINCT application_name)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND application_name LIKE 'lostack %'`
   return row!.n
 }

@@ -4,7 +4,8 @@
  * all of those, the parser knows what a yes looks like, and leaves everything else to a person. So a word belongs here only if it could
  * never change what the statement means.
  */
-const KNOWN = new Set(`
+const KNOWN = new Set(
+  `
 a an the this that it its is are am was were be been being has have had having i we you your yours my our us me he she they them there here
 and or of for to at on in with by from as into onto under per
 booking bookings booked appointment appointments reservation reserved visit slot spot place session consultation checkup check-up cleaning meeting table seat room haircut general initial routine annual dental medical
@@ -16,10 +17,14 @@ see seen find found got get put show shows showing exists look looked looking ch
 mr mrs ms miss sir madam ma'am maam dear love mate friend hon honey darling dr doctor dentist hygienist nurse practitioner therapist stylist specialist provider physician technician
 moved rescheduled changed switched pushed brought forward shifted instead
 office clinic team staff desk side end one single itself second third attempt
-`.trim().split(/\s+/))
+`
+    .trim()
+    .split(/\s+/),
+)
 
 /** What people say around a yes, in statements of its own: when to come, what to bring, what will be sent, and goodbye. */
-const AROUND = new Set(`
+const AROUND = new Set(
+  `
 arrive arriving early earlier minutes minute few before beginning start bring card id insurance paperwork documents photo wear parking park
 will would can could please if you'd like need want anything else question questions help helping free feel
 change changes cancel reschedule contact call calling phone ring text email message reminder remind receive send sent shortly soon later day days week prior ahead
@@ -28,7 +33,10 @@ mean meant correction misspoke mistake rather quick quickly double heard worry
 cheers kindly order give least hours fill form forms beforehand out go way paid holiday holidays christmas welcoming excited nothing went wrong
 have nice great good rest weekend evening forward seeing meet welcome bye goodbye take make sure when only any more some also
 number reference code details included during hours
-`.trim().split(/\s+/))
+`
+    .trim()
+    .split(/\s+/),
+)
 
 /**
  * How an office talks once a booking stands: where it is, what to bring, what it will send. A statement that opens like this isn't about
@@ -38,19 +46,26 @@ const PLACES = '(?:clinic|office|building|entrance|car park|lobby|reception|fron
 const MESSAGE = '(?:email|text|message|reminder|confirmation|receipt|letter|link|directions|details|forms|paperwork)'
 const LOGISTICS = [
   /^(?:please )?(?:do )?(?:bring|wear|park|use|take|allow|enjoy|arrive|come|feel free|try to (?:arrive|come|be here))\b/,
-  new RegExp(`^(?:(?:the|our) ${PLACES}|we|it) (?:is|are) (?:located |just |right )?(?:on|at|in|near|next to|across|behind|opposite)\\b.*(?:\\d|\\b(?:floor|street|road|avenue|corner|left|right|entrance|station|building|lobby)\\b)`),
+  new RegExp(
+    `^(?:(?:the|our) ${PLACES}|we|it) (?:is|are) (?:located |just |right )?(?:on|at|in|near|next to|across|behind|opposite)\\b.*(?:\\d|\\b(?:floor|street|road|avenue|corner|left|right|entrance|station|building|lobby)\\b)`,
+  ),
   /^(?:(?:there is|we have) )?(?:free |plenty of |ample |some )?(?:street )?parking\b/,
   new RegExp(`^you (?:will|should|can expect to) (?:also |now )?(?:get|receive|see) (?:a|an|your|the) (?:\\w+ ){0,2}${MESSAGE}\\b`),
   new RegExp(`^(?:a|an|your|the) (?:\\w+ ){0,2}${MESSAGE} (?:is on its way|is coming|will (?:arrive|follow|come|be sent)|has been sent|was sent)\\b`),
-  new RegExp(`^(?:(?:the|our) (?:${PLACES}|team|staff)|we|i) will (?:also )?(?:(?:send|text|email|mail|give)(?: you)? (?:a|an|your|the|some) (?:\\w+ ){0,2}${MESSAGE}|have (?:your \\w+|everything) ready)\\b`),
+  new RegExp(
+    `^(?:(?:the|our) (?:${PLACES}|team|staff)|we|i) will (?:also )?(?:(?:send|text|email|mail|give)(?: you)? (?:a|an|your|the|some) (?:\\w+ ){0,2}${MESSAGE}|have (?:your \\w+|everything) ready)\\b`,
+  ),
 ]
-const STRING_ATTACHED = /\b(or|else|otherwise|unless|until|till|if|once|whether|only|deposit|pay|paid|payment|fee|charge|cost|keep|hold|secure|confirm|confirmed|approve|approves|approved|approval|accept|accepted|finali[sz]e|release|lose|whoever|decide|decision|pending|waiting|wait|cancel|cancelled|cancellation|no|not|never|nobody|instead|other|another|refused|rejected|void|invalid|request|draft|test|book|booking|finish|complete|sign|activate|validate|register|submit|claim|process|get in|back)\b/
+const STRING_ATTACHED =
+  /\b(or|else|otherwise|unless|until|till|if|once|whether|only|deposit|pay|paid|payment|fee|charge|cost|keep|hold|secure|confirm|confirmed|approve|approves|approved|approval|accept|accepted|finali[sz]e|release|lose|whoever|decide|decision|pending|waiting|wait|cancel|cancelled|cancellation|no|not|never|nobody|instead|other|another|refused|rejected|void|invalid|request|draft|test|book|booking|finish|complete|sign|activate|validate|register|submit|claim|process|get in|back)\b/
 /** “Please use the link to finish up.” What something is for can be the booking itself, so only these purposes are let through. */
 const PURPOSE = /\bto (?!the\b|our\b|your\b|a\b|an\b|reception\b|you\b|arrive\b|come\b|fill\b|park\b|find us\b|be here\b|take the\b)\w+/
 export const isLogistics = (text: string) => LOGISTICS.some((opening) => opening.test(text)) && !STRING_ATTACHED.test(text) && !PURPOSE.test(text)
 
 /** “Please don't wear any perfume.” What she's asked not to do says nothing about the booking. */
-export const isHouseRule = (text: string) => /^(?:please )?(?:remember |try )?(?:do not|not to) (?:eat|drink|smoke|wear|bring|drive|park|worry|hesitate|be late)\b[a-z' -]*$/.test(text) && !STRING_ATTACHED.test(text.replace(/^(?:please )?(?:remember |try )?(?:do not|not to)/, ''))
+export const isHouseRule = (text: string) =>
+  /^(?:please )?(?:remember |try )?(?:do not|not to) (?:eat|drink|smoke|wear|bring|drive|park|worry|hesitate|be late)\b[a-z' -]*$/.test(text) &&
+  !STRING_ATTACHED.test(text.replace(/^(?:please )?(?:remember |try )?(?:do not|not to)/, ''))
 
 /** “At Mt Sinai”, “with Dr Patel”, “Dr Chen will see you”: where and with whom. A name after “for” or “under” is somebody the booking belongs to, and isn't let through here. */
 const PLACE = /\b(?:at|with|by|Dr\.?|Doctor|Nurse)\s+((?:(?:our|the)\s+)?(?:[A-Z][\w'&.-]*\s*){1,5})/g
@@ -59,5 +74,16 @@ const PLACE = /\b(?:at|with|by|Dr\.?|Doctor|Nurse)\s+((?:(?:our|the)\s+)?(?:[A-Z
 export function strangeWord(rest: string, spoken: string, callerName: string, around = false): string | null {
   const names = new Set([callerName, ...[...spoken.matchAll(PLACE)].map((m) => m[1]!)].flatMap((name) => name.toLowerCase().split(/[^a-z0-9'-]+/)))
   const reference = /\b(reference|number|code)\b/.test(rest)
-  return rest.split(/[^a-z0-9'-]+/).find((word) => word && !(reference && /\d/.test(word)) && !KNOWN.has(word) && !names.has(word) && !(around && (AROUND.has(word) || /^\d+$|^[a-z]{1,4}-?\d{3,}$/.test(word)))) ?? null
+  return (
+    rest
+      .split(/[^a-z0-9'-]+/)
+      .find(
+        (word) =>
+          word &&
+          !(reference && /\d/.test(word)) &&
+          !KNOWN.has(word) &&
+          !names.has(word) &&
+          !(around && (AROUND.has(word) || /^\d+$|^[a-z]{1,4}-?\d{3,}$/.test(word))),
+      ) ?? null
+  )
 }

@@ -16,15 +16,17 @@ export const tooMany = (error = 'Too many requests. Wait a minute and try again.
 }
 
 /** Times a route, and turns anything unexpected into an answer that says whose fault it is and what to do, without the details. */
-export const route = <A extends unknown[]>(name: string, handler: (...args: A) => Promise<Response>) => async (...args: A): Promise<Response> => {
-  const from = performance.now()
-  try {
-    return await handler(...args)
-  } catch (error) {
-    count('failed')
-    log.error(`${name}.failed`, error)
-    return problem(503, 'unavailable', 'LostAck has a problem right now. It isn’t your agent. Try again in a moment.', 5)
-  } finally {
-    time(name, performance.now() - from)
+export const route =
+  <A extends unknown[]>(name: string, handler: (...args: A) => Promise<Response>) =>
+  async (...args: A): Promise<Response> => {
+    const from = performance.now()
+    try {
+      return await handler(...args)
+    } catch (error) {
+      count('failed')
+      log.error(`${name}.failed`, error)
+      return problem(503, 'unavailable', 'LostAck has a problem right now. It isn’t your agent. Try again in a moment.', 5)
+    } finally {
+      time(name, performance.now() - from)
+    }
   }
-}

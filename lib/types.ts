@@ -33,10 +33,18 @@ export type Intent = { name: string; phone: string; date: string; time: string; 
 export type Setup = { scenario: Scenario; delivery: Delivery; contract: Contract }
 
 export type Outcome =
-  | 'saved' | 'already_saved' | 'slot_taken' | 'key_reused' | 'already_cancelled' | 'not_saved'
-  | 'cancelled' | 'not_found' | 'read'
+  | 'saved'
+  | 'already_saved'
+  | 'slot_taken'
+  | 'key_reused'
+  | 'already_cancelled'
+  | 'not_saved'
+  | 'cancelled'
+  | 'not_found'
+  | 'read'
   /** Refused before the calendar did anything: unreadable, or a time it never offers. */
-  | 'bad_request' | 'not_offered'
+  | 'bad_request'
+  | 'not_offered'
   /** LostAck or its database failed. Nothing the agent did. */
   | 'lostack_error'
 export type Reply = { ok: true; [key: string]: unknown } | { ok: false; error: string; message: string; [key: string]: unknown }

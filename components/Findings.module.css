@@ -1,14 +1,67 @@
-.findings > div { display: grid; grid-template-columns: 12rem 9rem minmax(0, 1fr); gap: 0 1.5rem; padding-block: 1rem; border-top: 1px solid var(--line); }
-.findings > div:first-child { padding-top: 0; border-top: 0; }
-.findings dt { font-weight: 550; }
-.findings dd { grid-column: 3; max-width: 62ch; }
-.findings dd.word { grid-column: 2; display: flex; align-items: baseline; gap: 0.55rem; font-weight: 600; }
-.word::before { content: ''; flex: none; width: 0.7rem; height: 0.7rem; border: 1px solid currentColor; }
-.pass { color: var(--saved); }
-.pass::before { background: currentColor; }
-.fail { color: var(--lost); }
-.fail::before { border: 0; background: linear-gradient(45deg, transparent 38%, currentColor 38% 62%, transparent 62%), linear-gradient(-45deg, transparent 38%, currentColor 38% 62%, transparent 62%); }
-.unknown { color: var(--doubt); }
-.open { color: var(--muted); }
-.findings dd:last-child { font-size: 0.9375rem; overflow-wrap: anywhere; }
-@media (max-width: 52rem) { .findings > div { grid-template-columns: minmax(0, 1fr); gap: 0.2rem; } .findings dd, .findings dd.word { grid-column: 1; } }
+.findings > div {
+  display: grid;
+  grid-template-columns: 12rem 9rem minmax(0, 1fr);
+  gap: 0 1.5rem;
+  padding-block: 1rem;
+  border-top: 1px solid var(--line);
+}
+.findings > div:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.findings dt {
+  font-weight: 550;
+}
+.findings dd {
+  grid-column: 3;
+  max-width: 62ch;
+}
+.findings dd.word {
+  grid-column: 2;
+  display: flex;
+  align-items: baseline;
+  gap: 0.55rem;
+  font-weight: 600;
+}
+.word::before {
+  content: '';
+  flex: none;
+  width: 0.7rem;
+  height: 0.7rem;
+  border: 1px solid currentColor;
+}
+.pass {
+  color: var(--saved);
+}
+.pass::before {
+  background: currentColor;
+}
+.fail {
+  color: var(--lost);
+}
+.fail::before {
+  border: 0;
+  background:
+    linear-gradient(45deg, transparent 38%, currentColor 38% 62%, transparent 62%),
+    linear-gradient(-45deg, transparent 38%, currentColor 38% 62%, transparent 62%);
+}
+.unknown {
+  color: var(--doubt);
+}
+.open {
+  color: var(--muted);
+}
+.findings dd:last-child {
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 52rem) {
+  .findings > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.2rem;
+  }
+  .findings dd,
+  .findings dd.word {
+    grid-column: 1;
+  }
+}

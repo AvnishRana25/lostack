@@ -30,8 +30,11 @@ export default async function TestPage({ params }: { params: Promise<{ key: stri
       <Header />
       <main id="main" className="light">
         <LiveTest
-          owner={key} initial={view}
-          setupText={<Setup tools={setupTools(base, token, view.setup.contract, callKey)} curl={curlExample(base, token, view.intent, callKey)} callKey={callKey} />}
+          owner={key}
+          initial={view}
+          setupText={
+            <Setup tools={setupTools(base, token, view.setup.contract, callKey)} curl={curlExample(base, token, view.intent, callKey)} callKey={callKey} />
+          }
         />
       </main>
     </>

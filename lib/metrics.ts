@@ -29,7 +29,11 @@ export function takeMetrics(): Record<string, number> {
   const slow = [...times].flatMap(([name, list]) => {
     const sorted = [...list].sort((a, b) => a - b)
     const at = (share: number) => Math.round(sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * share))]!)
-    return [[`${name}.p50_ms`, at(0.5)], [`${name}.p95_ms`, at(0.95)], [`${name}.max_ms`, Math.round(sorted.at(-1)!)]] as const
+    return [
+      [`${name}.p50_ms`, at(0.5)],
+      [`${name}.p95_ms`, at(0.95)],
+      [`${name}.max_ms`, Math.round(sorted.at(-1)!)],
+    ] as const
   })
   return Object.fromEntries([...counts, ...slow].sort(([a], [b]) => a.localeCompare(b)))
 }

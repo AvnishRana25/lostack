@@ -30,7 +30,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   if (!mayAsk(token, request.headers) || !mayCall(token)) return tooBusy('Too many requests. Wait a few seconds.')
 
   const read = await readText(request, MAX_BODY_BYTES)
-  if ('problem' in read) return read.problem === 'busy' ? tooBusy('LostAck is busy. Wait a few seconds.') : read.problem === 'too_large' ? refuse(413, 'That request is too large.') : refuse(408, 'The request took too long to arrive.')
+  if ('problem' in read)
+    return read.problem === 'busy'
+      ? tooBusy('LostAck is busy. Wait a few seconds.')
+      : read.problem === 'too_large'
+        ? refuse(413, 'That request is too large.')
+        : refuse(408, 'The request took too long to arrive.')
   let body: unknown
   try {
     body = JSON.parse(read.text)
@@ -59,7 +64,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
       await closeExchange(ids, { abandonedAt: leftAt })
       return new Response(null, { status: 499 })
     }
-    const answer = silence?.delivery === 'error' ? NO_ANSWER : writeResponse(incoming.platform, handled.map((h) => ({ toolCallId: h.toolCallId, ...h.result })))
+    const answer =
+      silence?.delivery === 'error'
+        ? NO_ANSWER
+        : writeResponse(
+            incoming.platform,
+            handled.map((h) => ({ toolCallId: h.toolCallId, ...h.result })),
+          )
     await closeExchange(ids, { answeredAt: new Date() }, answer.status)
     // The caller may have hung up while that was being written down. Then nothing is handed over after all.
     const leftMeanwhile = caller.leftAt()
@@ -86,10 +97,14 @@ function watch(signal: AbortSignal) {
   let at: Date | undefined = signal.aborted ? new Date() : undefined
   const left = new Promise<void>((resolve) => {
     if (at) return resolve()
-    signal.addEventListener('abort', () => {
-      at = new Date()
-      resolve()
-    }, { once: true })
+    signal.addEventListener(
+      'abort',
+      () => {
+        at = new Date()
+        resolve()
+      },
+      { once: true },
+    )
   })
   return {
     leftAt: () => at,

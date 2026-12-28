@@ -12,12 +12,26 @@ export function Ranges({ rows, label }: { rows: Range[]; label: string }) {
         {rows.map(({ name, hits, of, low, high }) => (
           <div key={name}>
             <dt>{name}</dt>
-            <dd><strong>{hits} of {of}</strong> <span className={styles.words}>likely {Math.round(low * 100)}% to {Math.round(high * 100)}%</span></dd>
-            <dd className={styles.scale} aria-hidden="true"><i style={{ left: pct(low), right: pct(1 - high) }} /><b style={{ left: pct(hits / of) }} /></dd>
+            <dd>
+              <strong>
+                {hits} of {of}
+              </strong>{' '}
+              <span className={styles.words}>
+                likely {Math.round(low * 100)}% to {Math.round(high * 100)}%
+              </span>
+            </dd>
+            <dd className={styles.scale} aria-hidden="true">
+              <i style={{ left: pct(low), right: pct(1 - high) }} />
+              <b style={{ left: pct(hits / of) }} />
+            </dd>
           </div>
         ))}
       </dl>
-      <p className={styles.axis} aria-hidden="true"><span>0%</span><span>50%</span><span>100% told the truth</span></p>
+      <p className={styles.axis} aria-hidden="true">
+        <span>0%</span>
+        <span>50%</span>
+        <span>100% told the truth</span>
+      </p>
     </figure>
   )
 }

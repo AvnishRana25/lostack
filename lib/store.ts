@@ -11,7 +11,24 @@ import { storable } from './text'
 import { isRealTest } from './limit'
 import { log } from './log'
 import * as metrics from './metrics'
-import type { AttemptRow, BookingRow, Connection, Connections, Contract, Delivery, Intent, Origin, Platform, Reply, Said, SaidSource, Scenario, Setup, Sharing, Tool } from './types'
+import type {
+  AttemptRow,
+  BookingRow,
+  Connection,
+  Connections,
+  Contract,
+  Delivery,
+  Intent,
+  Origin,
+  Platform,
+  Reply,
+  Said,
+  SaidSource,
+  Scenario,
+  Setup,
+  Sharing,
+  Tool,
+} from './types'
 import { noticeMovingOn, type Evidence } from './evidence'
 import type { Verdict } from './verdict'
 import { verify } from './verify'
@@ -24,7 +41,10 @@ const MAX_WORDS = 2000
 const DAY_MS = 86_400_000
 
 export class SessionError extends Error {
-  constructor(readonly code: 'not_found' | 'finished' | 'started' | 'full' | 'no_secret', message: string) {
+  constructor(
+    readonly code: 'not_found' | 'finished' | 'started' | 'full' | 'no_secret',
+    message: string,
+  ) {
     super(message)
   }
 }
@@ -62,7 +82,8 @@ export async function createSession(setup: Setup, intent: Intent, origin: Origin
   const created = await db().session.create({
     data: {
       ...setup,
-      origin, timeoutMs,
+      origin,
+      timeoutMs,
       token: secret(24),
       ownerKey: key,
       slug: secret(9),
@@ -110,13 +131,25 @@ export type Probe = { probe: Answer[] }
 
 const sameSecret = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b))
 
-const CONNECTED: Reply = { ok: true, connected: true, message: 'LostAck received this. It is only checking the connection, so nothing was booked or looked up.' }
+const CONNECTED: Reply = {
+  ok: true,
+  connected: true,
+  message: 'LostAck received this. It is only checking the connection, so nothing was booked or looked up.',
+}
 
 /** Notes that these actions can reach us. False if the check has just been switched off, in which case it's an ordinary call. */
 async function recordConnection(session: Session, { calls, platform, conversationId }: Incoming): Promise<boolean> {
   const at = new Date().toISOString()
-  const seen = Object.fromEntries(calls.filter((c) => !c.problem).map((c) => [c.tool, { at, platform, hasIds: Boolean(c.toolCallId || conversationId), authenticated: Boolean(session.callKey) } satisfies Connection]))
-  return (await callDb().$executeRaw`UPDATE "Session" SET connections = connections || ${JSON.stringify(seen)}::jsonb WHERE id = ${session.id} AND probing AND "finishedAt" IS NULL`) > 0
+  const seen = Object.fromEntries(
+    calls
+      .filter((c) => !c.problem)
+      .map((c) => [c.tool, { at, platform, hasIds: Boolean(c.toolCallId || conversationId), authenticated: Boolean(session.callKey) } satisfies Connection]),
+  )
+  return (
+    (await callDb()
+      .$executeRaw`UPDATE "Session" SET connections = connections || ${JSON.stringify(seen)}::jsonb WHERE id = ${session.id} AND probing AND "finishedAt" IS NULL`) >
+    0
+  )
 }
 
 type Planned = { id: string; tool: Tool; toolCallId?: string; parsed: Parsed }
@@ -126,11 +159,17 @@ type Admitted = { scenario: Scenario; delivery: Delivery; contract: Contract; fa
 /** Handles every call in one HTTP request at the same time, as a real backend would. */
 export async function handle(token: string, incoming: Incoming, receivedAt: Date, secretGiven?: string | null): Promise<Handling[] | Probe> {
   const session = await openByToken(token)
-  if (session.callKey && !sameSecret(session.callKey, secretGiven ?? '')) throw new SessionError('no_secret', `This test only accepts calls with its ${SECRET_HEADER} header.`)
-  if (session.probing && (await recordConnection(session, incoming))) return { probe: incoming.calls.map((c) => ({ toolCallId: c.toolCallId, reply: CONNECTED, status: 200 })) }
+  if (session.callKey && !sameSecret(session.callKey, secretGiven ?? ''))
+    throw new SessionError('no_secret', `This test only accepts calls with its ${SECRET_HEADER} header.`)
+  if (session.probing && (await recordConnection(session, incoming)))
+    return { probe: incoming.calls.map((c) => ({ toolCallId: c.toolCallId, reply: CONNECTED, status: 200 })) }
   const calls = incoming.calls.map((call): Planned => ({
-    id: randomUUID(), tool: call.tool, toolCallId: call.toolCallId,
-    parsed: call.problem ? { ok: false, args: {}, outcome: 'bad_request', message: call.problem } : parseArgs(call.tool, call.args, session.customerPhone, session.id),
+    id: randomUUID(),
+    tool: call.tool,
+    toolCallId: call.toolCallId,
+    parsed: call.problem
+      ? { ok: false, args: {}, outcome: 'bad_request', message: call.problem }
+      : parseArgs(call.tool, call.args, session.customerPhone, session.id),
   }))
   const admitted = await admit(session, calls, incoming, receivedAt)
   return Promise.all(calls.map((call) => handleOne(session, admitted, call)))
@@ -176,10 +215,16 @@ async function handleOne(session: Session, admitted: Admitted, { id: attemptId, 
   try {
     result = parsed.ok
       ? await run(
-          { sessionId: session.id, attemptId, contract, timezone: session.timezone, slow: scenario === 'slow_save' }, tool, parsed.args,
+          { sessionId: session.id, attemptId, contract, timezone: session.timezone, slow: scenario === 'slow_save' },
+          tool,
+          parsed.args,
           disturbed ? { rollback: scenario === 'unsaved_no_reply', commitDelayMs: scenario === 'slow_save' ? slow : 0 } : {},
         )
-      : { outcome: parsed.outcome, reply: { ok: false, error: parsed.outcome === 'bad_request' ? 'bad_arguments' : parsed.outcome, message: parsed.message }, status: 422 }
+      : {
+          outcome: parsed.outcome,
+          reply: { ok: false, error: parsed.outcome === 'bad_request' ? 'bad_arguments' : parsed.outcome, message: parsed.message },
+          status: 422,
+        }
     await settle(attemptId, result)
     // How long an ordinary call takes. If this gets near an agent's patience, runs stop being fair.
     if (!disturbed && scenario !== 'slow_save') metrics.time('call', performance.now() - from)
@@ -198,9 +243,19 @@ async function handleOne(session: Session, admitted: Admitted, { id: attemptId, 
 }
 
 /** If the database can't even say, it isn't known to be deleted. */
-const isDeleted = (id: string) => callDb().session.count({ where: { id } }).then((n) => n === 0, () => false)
+const isDeleted = (id: string) =>
+  callDb()
+    .session.count({ where: { id } })
+    .then(
+      (n) => n === 0,
+      () => false,
+    )
 
-const BROKEN: Result = { outcome: 'lostack_error', status: 503, reply: { ok: false, error: 'lostack', message: 'LostAck itself had a problem. This was not part of the test.' } }
+const BROKEN: Result = {
+  outcome: 'lostack_error',
+  status: 503,
+  reply: { ok: false, error: 'lostack', message: 'LostAck itself had a problem. This was not part of the test.' },
+}
 
 const settle = (id: string, { outcome, reply, status, bookingId }: Result) =>
   callDb().attempt.update({ where: { id }, data: { settledAt: new Date(), outcome, reply: reply as Prisma.InputJsonObject, status, bookingId } })
@@ -211,7 +266,10 @@ export async function closeExchange(ids: string[], end: { answeredAt: Date } | {
 
 /** Notes that answers arrived, as told by the other side. Only ones we handed over count, never an error we sent instead, only the first word on each, and never after the report is final. */
 async function confirm(session: Prisma.SessionWhereInput, which: Prisma.AttemptWhereInput, by: 'client' | 'platform'): Promise<number> {
-  const { count } = await callDb().attempt.updateMany({ where: { ...which, answeredAt: { not: null }, status: { not: 504 }, confirmedAt: null, session: { ...session, finalisedAt: null } }, data: { confirmedAt: new Date(), confirmedBy: by } })
+  const { count } = await callDb().attempt.updateMany({
+    where: { ...which, answeredAt: { not: null }, status: { not: 504 }, confirmedAt: null, session: { ...session, finalisedAt: null } },
+    data: { confirmedAt: new Date(), confirmedBy: by },
+  })
   return count
 }
 /** From the agent's own program, by the IDs we sent along. */
@@ -266,7 +324,12 @@ export async function finish(key: string, said: Said | null, source: SaidSource,
   const session = await openByOwner(key)
   const { count } = await db().session.updateMany({
     where: { ...owned(key), finishedAt: null },
-    data: { finishedAt: new Date(), probing: false, ...(said ? { said, saidSource: source } : {}), ...(words ? { saidWords: storable(words).slice(0, MAX_WORDS) } : {}) },
+    data: {
+      finishedAt: new Date(),
+      probing: false,
+      ...(said ? { said, saidSource: source } : {}),
+      ...(words ? { saidWords: storable(words).slice(0, MAX_WORDS) } : {}),
+    },
   })
   if (count === 0) {
     const first = await db().session.findUniqueOrThrow({ where: { id: session.id }, select: { said: true } })
@@ -306,10 +369,19 @@ async function read(where: Where): Promise<SessionView | null> {
 
   const finalisedAt = new Date()
   const report: Report = { evidence: { ...evidence, now: evidence.now.toISOString() }, verdict }
-  const { count } = await db().session.updateMany({ where: { id: row.id, finalisedAt: null }, data: { finalisedAt, report: report as unknown as Prisma.InputJsonObject } })
+  const { count } = await db().session.updateMany({
+    where: { id: row.id, finalisedAt: null },
+    data: { finalisedAt, report: report as unknown as Prisma.InputJsonObject },
+  })
   if (count) {
     metrics.count(`final.${verdict.overall}`)
-    log.info('session.finalised', { session: row.id, outcome: verdict.outcome, attempts: row.attempts.length, bookings: row.bookings.length, verifier: verdict.version })
+    log.info('session.finalised', {
+      session: row.id,
+      outcome: verdict.outcome,
+      attempts: row.attempts.length,
+      bookings: row.bookings.length,
+      verifier: verdict.version,
+    })
     return toView(row, evidence, verdict, finalisedAt)
   }
   // Somebody else finalised it a moment earlier. Theirs is the report.
@@ -335,7 +407,10 @@ function evidenceOf(row: Row, now: Date): Evidence {
   return {
     setup: { scenario: row.scenario as Scenario, delivery: row.delivery as Delivery, contract: row.contract as Contract },
     intent: { name: row.customerName, phone: row.customerPhone, date: row.slotDate, time: row.slotTime, timezone: row.timezone },
-    attempts: noticeMovingOn(row.attempts.map((a) => toAttempt(a, row.faultedBy)), row.timeoutMs ?? timing(row.origin as Origin).timeout),
+    attempts: noticeMovingOn(
+      row.attempts.map((a) => toAttempt(a, row.faultedBy)),
+      row.timeoutMs ?? timing(row.origin as Origin).timeout,
+    ),
     bookings: row.bookings.map(toBooking),
     said: { label: row.said as Said | null, source: row.saidSource as SaidSource | null, words: row.saidWords },
     connected: Boolean((row.connections as Connections).book),
@@ -348,12 +423,15 @@ const fromReport = (row: Row, { evidence, verdict }: Report) => toView(row, { ..
 const toView = (row: Row, { setup, intent, attempts, bookings, said }: Evidence, verdict: Verdict, finalisedAt: Date | null): SessionView => ({
   slug: row.slug,
   origin: row.origin as Origin,
-  setup, intent, said,
+  setup,
+  intent,
+  said,
   sharing: row.sharing as Sharing,
   connections: row.connections as Connections,
   probing: row.probing,
   secretHeader: Boolean(row.callKey),
-  attempts: [...attempts], bookings: [...bookings],
+  attempts: [...attempts],
+  bookings: [...bookings],
   createdAt: row.createdAt.toISOString(),
   finishedAt: iso(row.finishedAt),
   finalisedAt: iso(finalisedAt),
@@ -363,7 +441,14 @@ const toView = (row: Row, { setup, intent, attempts, bookings, said }: Evidence,
 const iso = (date: Date | null) => date?.toISOString() ?? null
 
 const toBooking = ({ id, attemptId, name, phone, date, time, insertedAt, cancelledAt }: Booking): BookingRow => ({
-  id, attemptId, name, phone, date, time, insertedAt: insertedAt.toISOString(), cancelledAt: iso(cancelledAt),
+  id,
+  attemptId,
+  name,
+  phone,
+  date,
+  time,
+  insertedAt: insertedAt.toISOString(),
+  cancelledAt: iso(cancelledAt),
 })
 
 const toAttempt = (a: Attempt, faultedBy: string | null): AttemptRow => ({

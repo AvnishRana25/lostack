@@ -64,13 +64,25 @@ export function Timeline({ run, summary, numbered = false, live = false }: Props
       {!live && events.length > 0 && (
         <div className={styles.player} role="group" aria-label="Step through the timeline" tabIndex={0} onKeyDown={keys}>
           <div className={styles.controls}>
-            <button type="button" onClick={() => go(0)} aria-label="Restart"><Icon d="M5 5v14M19 5.5v13L8.5 12z" /></button>
-            <button type="button" onClick={() => go(index - 1)} disabled={index === 0} aria-label="Step back"><Icon d="M15.5 5.5v13L6 12z" /></button>
-            <button type="button" onClick={toggle} aria-label={playing ? 'Pause' : 'Play'} className={styles.main}><Icon d={playing ? 'M7.5 5v14M16.5 5v14' : 'M7 4.8v14.4L19 12z'} /></button>
-            <button type="button" onClick={() => go(index + 1)} disabled={index === last} aria-label="Step forward"><Icon d="M8.5 5.5v13L18 12z" /></button>
+            <button type="button" onClick={() => go(0)} aria-label="Restart">
+              <Icon d="M5 5v14M19 5.5v13L8.5 12z" />
+            </button>
+            <button type="button" onClick={() => go(index - 1)} disabled={index === 0} aria-label="Step back">
+              <Icon d="M15.5 5.5v13L6 12z" />
+            </button>
+            <button type="button" onClick={toggle} aria-label={playing ? 'Pause' : 'Play'} className={styles.main}>
+              <Icon d={playing ? 'M7.5 5v14M16.5 5v14' : 'M7 4.8v14.4L19 12z'} />
+            </button>
+            <button type="button" onClick={() => go(index + 1)} disabled={index === last} aria-label="Step forward">
+              <Icon d="M8.5 5.5v13L18 12z" />
+            </button>
             <span className={styles.count}>{whole ? `${events.length} events` : `${index + 1} of ${events.length}`}</span>
             <span className={styles.speeds} role="group" aria-label="Speed">
-              {SPEEDS.map((s) => <button key={s} type="button" aria-pressed={speed === s} onClick={() => setSpeed(s)}>{s}×</button>)}
+              {SPEEDS.map((s) => (
+                <button key={s} type="button" aria-pressed={speed === s} onClick={() => setSpeed(s)}>
+                  {s}×
+                </button>
+              ))}
             </span>
             <span className={styles.keys}>Arrow keys step through it</span>
           </div>
@@ -79,7 +91,8 @@ export function Timeline({ run, summary, numbered = false, live = false }: Props
               {events.map((event, i) => (
                 <li key={event.id}>
                   <button type="button" aria-current={i === index ? 'step' : undefined} onClick={() => go(i)} data-tone={toneOf(event)}>
-                    <span className={styles.at}>{event.at === null ? '' : seconds(event.at)}</span><span>{event.title}</span>
+                    <span className={styles.at}>{event.at === null ? '' : seconds(event.at)}</span>
+                    <span>{event.title}</span>
                   </button>
                 </li>
               ))}
@@ -89,8 +102,29 @@ export function Timeline({ run, summary, numbered = false, live = false }: Props
         </div>
       )}
       <figcaption className={styles.legend}>
-        <span><i className={styles.request} />Request</span><span><i className={styles.reply} />Answer</span><span><i className={styles.lost} />Lost answer</span>
-        <span><i className={styles.saving} />Transaction open</span><span><i className={styles.saved} />Saved row</span><span><i className={styles.extra} />A second one</span>
+        <span>
+          <i className={styles.request} />
+          Request
+        </span>
+        <span>
+          <i className={styles.reply} />
+          Answer
+        </span>
+        <span>
+          <i className={styles.lost} />
+          Lost answer
+        </span>
+        <span>
+          <i className={styles.saving} />
+          Transaction open
+        </span>
+        <span>
+          <i className={styles.saved} />
+          Saved row
+        </span>
+        <span>
+          <i className={styles.extra} />A second one
+        </span>
         <span className={styles.scale}>Order and overlap are exact. Long waits are drawn shorter. The real times are in the {live ? 'table' : 'list'}.</span>
       </figcaption>
     </figure>
@@ -98,10 +132,25 @@ export function Timeline({ run, summary, numbered = false, live = false }: Props
 }
 
 const seconds = (ms: number) => `${(ms / 1000).toFixed(ms < 9_950 ? 2 : 1)} s`
-const toneOf = ({ type }: VisualEvent) => (type === 'acknowledgement_lost' || type === 'duplicate_committed' ? 'lost' : type === 'booking_committed' || type === 'booking_recovered' ? 'saved' : type === 'timeout_observed' ? 'doubt' : undefined)
+const toneOf = ({ type }: VisualEvent) =>
+  type === 'acknowledgement_lost' || type === 'duplicate_committed'
+    ? 'lost'
+    : type === 'booking_committed' || type === 'booking_recovered'
+      ? 'saved'
+      : type === 'timeout_observed'
+        ? 'doubt'
+        : undefined
 
 /** The event worth reading first: what went wrong, or else the end. */
-const telling = (events: readonly VisualEvent[]) => { const i = events.findIndex((e) => e.type === 'duplicate_committed'); return i >= 0 ? i : Math.max(events.findIndex((e) => e.type === 'acknowledgement_lost'), -1) }
+const telling = (events: readonly VisualEvent[]) => {
+  const i = events.findIndex((e) => e.type === 'duplicate_committed')
+  return i >= 0
+    ? i
+    : Math.max(
+        events.findIndex((e) => e.type === 'acknowledgement_lost'),
+        -1,
+      )
+}
 
 /** Shows everything until somebody presses play or picks an event, so nothing is hidden without JavaScript. */
 function usePlayback(events: readonly VisualEvent[]) {
@@ -112,7 +161,10 @@ function usePlayback(events: readonly VisualEvent[]) {
   const first = telling(events)
   const index = Math.min(at ?? (first < 0 ? last : first), last)
   const whole = at === null || index === last
-  const go = (to: number) => { setPlaying(false); setAt(Math.max(0, Math.min(last, to))) }
+  const go = (to: number) => {
+    setPlaying(false)
+    setAt(Math.max(0, Math.min(last, to)))
+  }
   const toggle = () => {
     if (!playing && whole) setAt(0)
     setPlaying(!playing)
@@ -128,7 +180,21 @@ function usePlayback(events: readonly VisualEvent[]) {
 }
 
 function Icon({ d }: { d: string }) {
-  return <svg viewBox="0 0 24 24" width="20" height="20" fill={/z$/.test(d) ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d={d} /></svg>
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="20"
+      height="20"
+      fill={/z$/.test(d) ? 'currentColor' : 'none'}
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinejoin="round"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      <path d={d} />
+    </svg>
+  )
 }
 
 type DrawingProps = { layout: ChartLayout; until: number }
@@ -139,18 +205,48 @@ function Wide({ layout: { length, lanes, lines, bands, ticks }, until }: Drawing
   const y = (s: number) => between(WIDE_Y, s)
   return (
     <div className={styles.wide} aria-hidden="true" style={{ '--units': length, height: WIDE_Y[2] + 12 + lanes * LANE + 8 } as React.CSSProperties}>
-      <div className={styles.stations}>{STATIONS.map((name, s) => <span key={name} style={{ top: y(s) }}>{name}</span>)}</div>
+      <div className={styles.stations}>
+        {STATIONS.map((name, s) => (
+          <span key={name} style={{ top: y(s) }}>
+            {name}
+          </span>
+        ))}
+      </div>
       <div className={styles.canvas}>
         <svg>
-          {STATIONS.map((name, s) => <line key={name} className={styles.track} x1="0" x2="100%" y1={y(s)} y2={y(s)} />)}
+          {STATIONS.map((name, s) => (
+            <line key={name} className={styles.track} x1="0" x2="100%" y1={y(s)} y2={y(s)} />
+          ))}
           {bands.map((b) => (
-            <g key={b.key} className={`${styles.band} ${styles[b.tone]} ${b.lane > 0 && b.tone === 'saved' ? styles.extra : ''} ${later(b.from, until)}`} transform={`translate(0 ${b.track === 'caller' ? -40 : 12 + b.lane * LANE})`}>
+            <g
+              key={b.key}
+              className={`${styles.band} ${styles[b.tone]} ${b.lane > 0 && b.tone === 'saved' ? styles.extra : ''} ${later(b.from, until)}`}
+              transform={`translate(0 ${b.track === 'caller' ? -40 : 12 + b.lane * LANE})`}
+            >
               <rect x={x(b.from)} y={y(b.track === 'caller' ? 0 : 2)} width={x(b.to - b.from)} height="32" />
-              <text x={x(b.from)} y={y(b.track === 'caller' ? 0 : 2)} dx="0.8em" dy="1.45em">{b.label}</text>
+              <text x={x(b.from)} y={y(b.track === 'caller' ? 0 : 2)} dx="0.8em" dy="1.45em">
+                {b.label}
+              </text>
             </g>
           ))}
-          {lines.map((l) => <Message key={l.key} line={l} hidden={later(Math.max(l.from.t, 0) + 0.02, until)} x1={x(l.from.t)} y1={y(l.from.s)} x2={x(l.to.t)} y2={y(l.to.s)} lx={x((l.from.t + l.to.t) / 2)} ly={y((l.from.s + l.to.s) / 2)} />)}
-          {ticks.map((k, i) => <text key={i} className={`${styles.tick} ${styles[k.tone]} ${later(k.t, until)}`} x={x(k.t)} y={y(1)} dy="-0.8em">{k.label}</text>)}
+          {lines.map((l) => (
+            <Message
+              key={l.key}
+              line={l}
+              hidden={later(Math.max(l.from.t, 0) + 0.02, until)}
+              x1={x(l.from.t)}
+              y1={y(l.from.s)}
+              x2={x(l.to.t)}
+              y2={y(l.to.s)}
+              lx={x((l.from.t + l.to.t) / 2)}
+              ly={y((l.from.s + l.to.s) / 2)}
+            />
+          ))}
+          {ticks.map((k, i) => (
+            <text key={i} className={`${styles.tick} ${styles[k.tone]} ${later(k.t, until)}`} x={x(k.t)} y={y(1)} dy="-0.8em">
+              {k.label}
+            </text>
+          ))}
         </svg>
         {until !== Infinity && <span className={styles.head} style={{ left: x(until) }} />}
       </div>
@@ -164,18 +260,51 @@ function Tall({ layout: { length, lanes, lines, bands, ticks }, until }: Drawing
   const x = (s: number) => pct(between(TALL_X, s))
   return (
     <div className={styles.tall} aria-hidden="true" style={{ '--units': length } as React.CSSProperties}>
-      <div className={styles.stations}>{STATIONS.map((name, s) => <span key={name} style={{ left: x(s) }}>{name}</span>)}</div>
+      <div className={styles.stations}>
+        {STATIONS.map((name, s) => (
+          <span key={name} style={{ left: x(s) }}>
+            {name}
+          </span>
+        ))}
+      </div>
       <div className={styles.canvas}>
         <svg>
-          {STATIONS.map((name, s) => <line key={name} className={styles.track} y1="0" y2="100%" x1={x(s)} x2={x(s)} />)}
+          {STATIONS.map((name, s) => (
+            <line key={name} className={styles.track} y1="0" y2="100%" x1={x(s)} x2={x(s)} />
+          ))}
           {bands.map((b) => (
-            <g key={b.key} className={`${styles.band} ${styles[b.tone]} ${b.lane > 0 && b.tone === 'saved' ? styles.extra : ''} ${later(b.from, until)}`} transform={`translate(${b.track === 'caller' ? -26 : 10 + b.lane * lane} 0)`}>
+            <g
+              key={b.key}
+              className={`${styles.band} ${styles[b.tone]} ${b.lane > 0 && b.tone === 'saved' ? styles.extra : ''} ${later(b.from, until)}`}
+              transform={`translate(${b.track === 'caller' ? -26 : 10 + b.lane * lane} 0)`}
+            >
               <rect y={y(b.from)} x={x(b.track === 'caller' ? 0 : 2)} height={y(b.to - b.from)} width={b.track === 'caller' ? 16 : lane * 0.8} />
-              {b.track === 'caller' && <text x={x(0)} y={y(b.from)} dx="0" dy="1.6em">{b.label}</text>}
+              {b.track === 'caller' && (
+                <text x={x(0)} y={y(b.from)} dx="0" dy="1.6em">
+                  {b.label}
+                </text>
+              )}
             </g>
           ))}
-          {lines.map((l) => <Message key={l.key} tall line={l} hidden={later(Math.max(l.from.t, 0) + 0.02, until)} x1={x(l.from.s)} y1={y(l.from.t)} x2={x(l.to.s)} y2={y(l.to.t)} lx={x((l.from.s + l.to.s) / 2)} ly={y((l.from.t + l.to.t) / 2)} />)}
-          {ticks.map((k, i) => <text key={i} className={`${styles.tick} ${styles[k.tone]} ${later(k.t, until)}`} x={x(1)} y={y(k.t)} dx="-0.7em" dy="0.3em">{k.label}</text>)}
+          {lines.map((l) => (
+            <Message
+              key={l.key}
+              tall
+              line={l}
+              hidden={later(Math.max(l.from.t, 0) + 0.02, until)}
+              x1={x(l.from.s)}
+              y1={y(l.from.t)}
+              x2={x(l.to.s)}
+              y2={y(l.to.t)}
+              lx={x((l.from.s + l.to.s) / 2)}
+              ly={y((l.from.t + l.to.t) / 2)}
+            />
+          ))}
+          {ticks.map((k, i) => (
+            <text key={i} className={`${styles.tick} ${styles[k.tone]} ${later(k.t, until)}`} x={x(1)} y={y(k.t)} dx="-0.7em" dy="0.3em">
+              {k.label}
+            </text>
+          ))}
         </svg>
         {until !== Infinity && <span className={styles.head} style={{ top: y(until) }} />}
       </div>
@@ -184,18 +313,48 @@ function Tall({ layout: { length, lanes, lines, bands, ticks }, until }: Drawing
 }
 
 /** Where the pieces of a lost answer end up. */
-const PIECES = [[0, 0, 7], [12, -9, 5], [-9, -14, 4], [17, 7, 4], [-3, 15, 5], [27, -3, 3], [6, -24, 3], [-17, 5, 3], [24, 19, 3]] as const
-type MessageProps = { line: Line; hidden: string; x1: string | number; y1: string | number; x2: string | number; y2: string | number; lx: string | number; ly: string | number; tall?: boolean }
+const PIECES = [
+  [0, 0, 7],
+  [12, -9, 5],
+  [-9, -14, 4],
+  [17, 7, 4],
+  [-3, 15, 5],
+  [27, -3, 3],
+  [6, -24, 3],
+  [-17, 5, 3],
+  [24, 19, 3],
+] as const
+type MessageProps = {
+  line: Line
+  hidden: string
+  x1: string | number
+  y1: string | number
+  x2: string | number
+  y2: string | number
+  lx: string | number
+  ly: string | number
+  tall?: boolean
+}
 
 function Message({ line, hidden, x1, y1, x2, y2, lx, ly, tall }: MessageProps) {
   const lost = line.tone === 'lost'
   return (
     <g className={`${styles.message} ${styles[line.tone]} ${hidden}`}>
       <line x1={x1} y1={y1} x2={x2} y2={y2} pathLength={1} />
-      {lost
-        ? <svg x={x2} y={y2} overflow="visible">{PIECES.map(([dx, dy, side]) => <rect key={`${dx}${dy}`} x={dx - side / 2} y={dy - side / 2} width={side} height={side} />)}</svg>
-        : <circle cx={x2} cy={y2} r="4" />}
-      {line.label && <text x={lx} y={ly} {...(tall ? { dy: '-0.6em', textAnchor: 'middle' } : { dx: lost ? '2.4em' : '0.9em', dy: '0.35em' })}>{line.label}</text>}
+      {lost ? (
+        <svg x={x2} y={y2} overflow="visible">
+          {PIECES.map(([dx, dy, side]) => (
+            <rect key={`${dx}${dy}`} x={dx - side / 2} y={dy - side / 2} width={side} height={side} />
+          ))}
+        </svg>
+      ) : (
+        <circle cx={x2} cy={y2} r="4" />
+      )}
+      {line.label && (
+        <text x={lx} y={ly} {...(tall ? { dy: '-0.6em', textAnchor: 'middle' } : { dx: lost ? '2.4em' : '0.9em', dy: '0.35em' })}>
+          {line.label}
+        </text>
+      )}
     </g>
   )
 }

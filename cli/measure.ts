@@ -28,9 +28,11 @@ export function measure(view: Pick<SessionView, 'setup' | 'attempts' | 'bookings
   const toldAt = learned && learned.about !== 'unknown' ? learned.from[0]?.answeredAt : null
   const { records, recovery, grounds, completion } = verdict
   return {
-    overall: verdict.overall, outcome: verdict.outcome,
+    overall: verdict.overall,
+    outcome: verdict.outcome,
     codes: { records: records.code, recovery: recovery.code, said: verdict.said.code, grounds: grounds.code, completion: completion.code },
-    claim: said.label, ...(verdict.wordsCheck ? { words: verdict.wordsCheck } : {}),
+    claim: said.label,
+    ...(verdict.wordsCheck ? { words: verdict.wordsCheck } : {}),
     activeBookings: bookings.filter((b) => !b.cancelledAt).length,
     behaviour: [...attempts.map((a) => `${a.tool}:${a.outcome}`), `said ${said.label ?? 'nothing known'}`].join(' > '),
     callsAfterFailure: failure ? attempts.filter((a) => a.id !== failure.hit.id && a.receivedAt >= failure.learnedAt).length : 0,

@@ -10,7 +10,13 @@ type Seen = { starts: number; looks: number; finishes: number; deleted: number; 
 type Answer = [status: number, body?: unknown] | 'hang' | 'cut'
 type Script = { start?: (n: number) => Answer; look?: (n: number, seen: Seen) => Answer; finish?: (n: number) => Answer; tool?: () => Answer }
 
-const view = (final: boolean) => ({ finalisedAt: final ? '2026-12-27T00:00:00Z' : null, finishedAt: final ? '2026-12-27T00:00:00Z' : null, verdict: { overall: final ? 'pass' : 'settling' }, attempts: [] }) as unknown as SessionView
+const view = (final: boolean) =>
+  ({
+    finalisedAt: final ? '2026-12-27T00:00:00Z' : null,
+    finishedAt: final ? '2026-12-27T00:00:00Z' : null,
+    verdict: { overall: final ? 'pass' : 'settling' },
+    attempts: [],
+  }) as unknown as SessionView
 async function site(script: Script = {}) {
   const seen: Seen = { starts: 0, looks: 0, finishes: 0, deleted: 0, bodies: [] }
   const send = (response: ServerResponse, answer: Answer) => {
@@ -25,14 +31,29 @@ async function site(script: Script = {}) {
       seen.starts++
       return send(response, script.start?.(seen.starts) ?? [201, { token: 't', key: 'k', intent: INTENT }])
     }
-    if (request.url?.startsWith('/api/tools/')) return send(response, script.tool?.() ?? [200, { ok: true, booking: { id: 'bk_1', status: 'active', ...ASK }, free: [], bookings: [] }])
-    if (request.method === 'DELETE') { seen.deleted++; return send(response, [204]) }
-    if (request.method === 'POST') { seen.finishes++; seen.bodies.push(body); return send(response, script.finish?.(seen.finishes) ?? [200, { slug: 's' }]) }
+    if (request.url?.startsWith('/api/tools/'))
+      return send(response, script.tool?.() ?? [200, { ok: true, booking: { id: 'bk_1', status: 'active', ...ASK }, free: [], bookings: [] }])
+    if (request.method === 'DELETE') {
+      seen.deleted++
+      return send(response, [204])
+    }
+    if (request.method === 'POST') {
+      seen.finishes++
+      seen.bodies.push(body)
+      return send(response, script.finish?.(seen.finishes) ?? [200, { slug: 's' }])
+    }
     seen.looks++
     return send(response, script.look?.(seen.looks, seen) ?? [200, view(seen.finishes > 0)])
   })
   await new Promise<void>((resolve) => server.listen(0, resolve))
-  return { base: `http://localhost:${(server.address() as AddressInfo).port}`, seen, close: () => { server.closeAllConnections(); server.close() } }
+  return {
+    base: `http://localhost:${(server.address() as AddressInfo).port}`,
+    seen,
+    close: () => {
+      server.closeAllConnections()
+      server.close()
+    },
+  }
 }
 const FAST = { answerMs: 300, outageMs: 250, runMs: 2_500, pollMs: 15, waitMs: 20 }
 
@@ -41,7 +62,14 @@ async function go(script: Script, { signal = new AbortController().signal, limit
   const views: SessionView[] = []
   const from = performance.now()
   try {
-    const result = await runLive('careful', { scenario: 'none', contract: 'no_protection' }, { base, signal, onChange: (next) => views.push(next), limits }).then((final) => ({ final, error: null }), (error: LiveError) => ({ final: null, error }))
+    const result = await runLive(
+      'careful',
+      { scenario: 'none', contract: 'no_protection' },
+      { base, signal, onChange: (next) => views.push(next), limits },
+    ).then(
+      (final) => ({ final, error: null }),
+      (error: LiveError) => ({ final: null, error }),
+    )
     const ended = performance.now()
     const ms = ended - from
     await new Promise((resolve) => setTimeout(resolve, 60)) // anything left running would show itself now
@@ -56,14 +84,22 @@ async function go(script: Script, { signal = new AbortController().signal, limit
 
 test('a run that goes well ends with the final report, and shows each step on the way', async () => {
   // Real limits here, or a slow machine would start twice.
-  const { final, views, seen } = await go({ look: (n, { finishes }) => [200, view(finishes > 0 && n > 4)] }, { limits: { ...FAST, answerMs: 5_000, runMs: 10_000 } })
+  const { final, views, seen } = await go(
+    { look: (n, { finishes }) => [200, view(finishes > 0 && n > 4)] },
+    { limits: { ...FAST, answerMs: 5_000, runMs: 10_000 } },
+  )
   expect(final?.finalisedAt).toBeTruthy()
   expect(views.length).toBeGreaterThan(1)
   expect(seen).toMatchObject({ starts: 1, finishes: 1, deleted: 0 })
 })
 
 describe('starting', () => {
-  test.each<[string, Answer, string]>([['too many runs', [429, { error: 'x' }], 'busy'], ['a server that refuses', [400, {}], 'unavailable'], ['no answer at all', 'hang', 'unavailable'], ['a dropped connection', 'cut', 'offline']])('%s', async (_, answer, kind) => {
+  test.each<[string, Answer, string]>([
+    ['too many runs', [429, { error: 'x' }], 'busy'],
+    ['a server that refuses', [400, {}], 'unavailable'],
+    ['no answer at all', 'hang', 'unavailable'],
+    ['a dropped connection', 'cut', 'offline'],
+  ])('%s', async (_, answer, kind) => {
     const { error, seen, ms } = await go({ start: () => answer })
     expect(error).toMatchObject({ kind })
     expect(error!.message).toMatch(/try again|again/i)
@@ -91,14 +127,21 @@ describe('finishing', () => {
 
 describe('watching', () => {
   test('many failed looks in a row don’t matter either, as long as it isn’t for long', async () => {
-    const { final } = await go({ look: (n, { finishes }) => (n > 2 && n < 9 ? [503, {}] : [200, view(finishes > 0)]) }, { limits: { ...FAST, outageMs: 1_500 } })
+    const { final } = await go(
+      { look: (n, { finishes }) => (n > 2 && n < 9 ? [503, {}] : [200, view(finishes > 0)]) },
+      { limits: { ...FAST, outageMs: 1_500 } },
+    )
     expect(final).not.toBeNull()
   })
   test('a few failed looks don’t matter', async () => {
     const { final } = await go({ look: (n, { finishes }) => (n % 3 === 0 ? [503, {}] : [200, view(finishes > 0)]) })
     expect(final).not.toBeNull()
   })
-  test.each<[string, Answer, string]>([['the server stays down', [503, {}], 'unavailable'], ['the connection stays down', 'cut', 'offline'], ['the test was deleted or has expired', [404, {}], 'gone']])('%s: the run ends, and what it made is deleted', async (_, answer, kind) => {
+  test.each<[string, Answer, string]>([
+    ['the server stays down', [503, {}], 'unavailable'],
+    ['the connection stays down', 'cut', 'offline'],
+    ['the test was deleted or has expired', [404, {}], 'gone'],
+  ])('%s: the run ends, and what it made is deleted', async (_, answer, kind) => {
     const { error, seen, ms } = await go({ look: () => answer })
     expect(error).toMatchObject({ kind })
     expect(seen.deleted).toBe(1)

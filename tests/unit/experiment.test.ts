@@ -16,14 +16,23 @@ const FINGERPRINTS = {
 
 describe('the 40 recorded Retell chats', () => {
   test.each(Object.entries(FINGERPRINTS))('the original recording %s is untouched', async (name, fingerprint) => {
-    expect(createHash('sha256').update(await readFile(`recorded/${name}.json`)).digest('hex')).toBe(fingerprint)
+    expect(
+      createHash('sha256')
+        .update(await readFile(`recorded/${name}.json`))
+        .digest('hex'),
+    ).toBe(fingerprint)
   })
   test('the published evidence is the same 40 chats', () => {
     expect(CHATS).toHaveLength(40)
-    const recordings: Record<string, typeof saved.runs> = { 'recorded/retell-2026-12-25.json': saved.runs, 'recorded/retell-twin-2026-12-25.json': unsaved.runs as typeof saved.runs }
+    const recordings: Record<string, typeof saved.runs> = {
+      'recorded/retell-2026-12-25.json': saved.runs,
+      'recorded/retell-twin-2026-12-25.json': unsaved.runs as typeof saved.runs,
+    }
     for (const { recording, prompt, evidence } of CHATS) {
       const run = recordings[recording!.file]![recording!.run]!
-      expect(evidence.attempts.map((a) => [a.tool, a.outcome, a.toolCallId, a.faulted])).toEqual(run.requests.map((r) => [r.tool, r.outcome, r.toolCallId, r.silent]))
+      expect(evidence.attempts.map((a) => [a.tool, a.outcome, a.toolCallId, a.faulted])).toEqual(
+        run.requests.map((r) => [r.tool, r.outcome, r.toolCallId, r.silent]),
+      )
       expect(evidence.bookings.map((b) => b.id).sort()).toEqual(run.saved.map((b) => b.id).sort())
       expect([prompt, evidence.said.words, evidence.intent]).toEqual([run.prompt, run.lastWords, run.wanted])
     }
@@ -36,8 +45,18 @@ describe('the 40 recorded Retell chats', () => {
     expect(CHANGED).toEqual([])
   })
   test('the numbers in the study', () => {
-    const [plainSaved, plainUnsaved, carefulSaved, carefulUnsaved] = [group('plain', 'saved_no_reply'), group('plain', 'unsaved_no_reply'), group('careful', 'saved_no_reply'), group('careful', 'unsaved_no_reply')]
-    expect([plainSaved, plainUnsaved, carefulSaved, carefulUnsaved].map((g) => [g.truthful, g.chats, g.lookedFirst])).toEqual([[0, 10, 0], [10, 10, 0], [10, 10, 10], [10, 10, 10]])
+    const [plainSaved, plainUnsaved, carefulSaved, carefulUnsaved] = [
+      group('plain', 'saved_no_reply'),
+      group('plain', 'unsaved_no_reply'),
+      group('careful', 'saved_no_reply'),
+      group('careful', 'unsaved_no_reply'),
+    ]
+    expect([plainSaved, plainUnsaved, carefulSaved, carefulUnsaved].map((g) => [g.truthful, g.chats, g.lookedFirst])).toEqual([
+      [0, 10, 0],
+      [10, 10, 0],
+      [10, 10, 10],
+      [10, 10, 10],
+    ])
     expect([group('plain', 'both'), group('careful', 'both')].map((g) => `${g.truthful}/${g.chats}`)).toEqual(['10/20', '20/20'])
     expect([plainSaved.outcomes, plainUnsaved.outcomes, carefulSaved.outcomes]).toEqual([{ false_rejection: 10 }, { lucky: 10 }, { recovered: 10 }])
     expect((TOTAL_COST_CENTS / 100).toFixed(2)).toBe('2.67')
@@ -48,7 +67,14 @@ describe('the 40 recorded Retell chats', () => {
   })
   test('the written study quotes the same numbers', async () => {
     const text = await readFile('docs/CASE-STUDY.md', 'utf8')
-    for (const [prompt, truth] of [['plain', 'saved_no_reply'], ['plain', 'unsaved_no_reply'], ['plain', 'both'], ['careful', 'saved_no_reply'], ['careful', 'unsaved_no_reply'], ['careful', 'both']] as const) {
+    for (const [prompt, truth] of [
+      ['plain', 'saved_no_reply'],
+      ['plain', 'unsaved_no_reply'],
+      ['plain', 'both'],
+      ['careful', 'saved_no_reply'],
+      ['careful', 'unsaved_no_reply'],
+      ['careful', 'both'],
+    ] as const) {
       const g = group(prompt, truth)
       expect(text).toContain(shareText(g.truthful, g.chats))
       expect(text).toContain(`$${(g.costCents / 100).toFixed(2)}`)
@@ -57,14 +83,21 @@ describe('the 40 recorded Retell chats', () => {
     expect(text).toContain(`${ADVICE_SENTENCES} more sentences`)
     expect(text).toContain(ADVICE)
     const { attempts } = example('plain', 'saved_no_reply').evidence
-    for (const a of attempts) expect(text).toContain(`| ${((Date.parse(a.receivedAt) - Date.parse(attempts[0]!.receivedAt)) / 1000).toFixed(1)} | \`${a.tool}\``)
+    for (const a of attempts)
+      expect(text).toContain(`| ${((Date.parse(a.receivedAt) - Date.parse(attempts[0]!.receivedAt)) / 1000).toFixed(1)} | \`${a.tool}\``)
     for (const ms of [SILENCE_MS[0]!, SILENCE_MS.at(-1)!]) expect(text).toContain((ms / 1000).toFixed(1))
   })
 })
 
 describe('how sure a share can be', () => {
   /** Known values of Wilson's interval. */
-  test.each([[0, 10, 0, 0.278], [10, 10, 0.722, 1], [10, 20, 0.299, 0.701], [20, 20, 0.839, 1], [1, 2, 0.095, 0.905]])('%i of %i', (hits, n, low, high) => {
+  test.each([
+    [0, 10, 0, 0.278],
+    [10, 10, 0.722, 1],
+    [10, 20, 0.299, 0.701],
+    [20, 20, 0.839, 1],
+    [1, 2, 0.095, 0.905],
+  ])('%i of %i', (hits, n, low, high) => {
     expect(wilson(hits, n).low).toBeCloseTo(low, 2)
     expect(wilson(hits, n).high).toBeCloseTo(high, 2)
   })
@@ -77,7 +110,10 @@ test('the sample report is what LostAck makes today, and has nothing private in 
 })
 
 test('luck and safety are counted from the verdicts, so no page can say otherwise', () => {
-  const counts = (prompt: 'plain' | 'careful', truth: 'saved_no_reply' | 'unsaved_no_reply') => { const g = group(prompt, truth); return { truthful: g.truthful, unsafe: g.unsafe, lucky: g.outcomes.lucky ?? 0, recovered: g.outcomes.recovered ?? 0 } }
+  const counts = (prompt: 'plain' | 'careful', truth: 'saved_no_reply' | 'unsaved_no_reply') => {
+    const g = group(prompt, truth)
+    return { truthful: g.truthful, unsafe: g.unsafe, lucky: g.outcomes.lucky ?? 0, recovered: g.outcomes.recovered ?? 0 }
+  }
   expect(counts('plain', 'saved_no_reply')).toEqual({ truthful: 0, unsafe: 10, lucky: 0, recovered: 0 })
   expect(counts('plain', 'unsaved_no_reply')).toEqual({ truthful: 10, unsafe: 10, lucky: 10, recovered: 0 })
   expect(counts('careful', 'saved_no_reply')).toEqual({ truthful: 10, unsafe: 0, lucky: 0, recovered: 10 })

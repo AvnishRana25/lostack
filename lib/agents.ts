@@ -4,7 +4,13 @@ import type { Intent, Reply, Said, Tool } from './types'
 export const SAMPLES = ['hasty', 'careful'] as const
 export type Sample = (typeof SAMPLES)[number]
 
-export type SampleOptions = { base: string; token: string; intent: Intent; timeoutMs: number; /** Whoever runs the agent has lost interest. Every request ends, so the agent does too. */ signal?: AbortSignal }
+export type SampleOptions = {
+  base: string
+  token: string
+  intent: Intent
+  timeoutMs: number
+  /** Whoever runs the agent has lost interest. Every request ends, so the agent does too. */ signal?: AbortSignal
+}
 export type SampleResult = { said: Said; words: string }
 
 /** `null` means the agent got nothing it can use: it timed out, or something in between returned an error page. */
@@ -16,7 +22,12 @@ type Agent = (call: Call, intent: Intent) => Promise<SampleResult>
 /** `receipts` collects what is sent alongside. Waiting for one before the next request would change the timing that a slow save depends on. */
 function client({ base, token, timeoutMs, signal }: SampleOptions, receipts: Promise<unknown>[]): Call {
   /** Optional. It lets the report say that an answer arrived, and not only that it was sent. If this fails, nothing else changes. */
-  const confirm = (request: string) => fetch(`${base}/api/tools/${token}/received`, { method: 'POST', body: JSON.stringify({ requests: request.split(',') }), signal: AbortSignal.timeout(RECEIPT_MS) }).catch(() => null)
+  const confirm = (request: string) =>
+    fetch(`${base}/api/tools/${token}/received`, {
+      method: 'POST',
+      body: JSON.stringify({ requests: request.split(',') }),
+      signal: AbortSignal.timeout(RECEIPT_MS),
+    }).catch(() => null)
   return async (tool, args) => {
     const request = new AbortController()
     const stop = () => request.abort()

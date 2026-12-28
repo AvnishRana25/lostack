@@ -21,7 +21,10 @@ beforeAll(async () => {
 afterAll(() => [origin, proxy].forEach((server) => server.close()))
 
 const call = (to: Server) =>
-  fetch(`http://localhost:${port(to)}`, { method: 'POST' }).then((r) => `HTTP ${r.status}`, (e: Error) => String((e.cause as { code?: string }).code))
+  fetch(`http://localhost:${port(to)}`, { method: 'POST' }).then(
+    (r) => `HTTP ${r.status}`,
+    (e: Error) => String((e.cause as { code?: string }).code),
+  )
 
 test('a dropped connection is only visible with nothing in between', async () => {
   expect(await call(origin)).toBe('ECONNRESET')

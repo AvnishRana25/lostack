@@ -1,10 +1,55 @@
-.choice legend { padding: 0; margin-bottom: 0.55rem; color: var(--muted); font-size: 0.9375rem; }
-.choice > div { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-.choice label { position: relative; }
-.choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.choice span { display: flex; align-items: center; min-height: 2.75rem; padding: 0.4rem 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: transparent; font-size: 0.9375rem; transition: background var(--quick), border-color var(--quick), color var(--quick); }
-.choice label:hover span { border-color: var(--control); }
-.choice input:checked + span { background: var(--text); border-color: var(--text); color: var(--ground); }
-.choice input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 3px; }
-.choice:disabled label { opacity: 0.6; }
-.choice:disabled input { cursor: not-allowed; }
+.choice legend {
+  padding: 0;
+  margin-bottom: 0.55rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+.choice > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.choice label {
+  position: relative;
+}
+.choice input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.choice span {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0.4rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: transparent;
+  font-size: 0.9375rem;
+  transition:
+    background var(--quick),
+    border-color var(--quick),
+    color var(--quick);
+}
+.choice label:hover span {
+  border-color: var(--control);
+}
+.choice input:checked + span {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--ground);
+}
+.choice input:focus-visible + span {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+.choice:disabled label {
+  opacity: 0.6;
+}
+.choice:disabled input {
+  cursor: not-allowed;
+}

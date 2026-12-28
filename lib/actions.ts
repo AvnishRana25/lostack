@@ -6,7 +6,8 @@ import type { Outcome, Tool } from './types'
 export const OPEN_TIMES = ['09:00', '10:00', '11:30', '14:00', '15:30', '16:30'] as const
 const text = z.string().trim().min(1).max(120).refine(isStorable, 'text can’t contain control characters')
 /** A model often fills an optional field with "" or null. That means "not given". */
-const optional = (type: z.ZodType<string>) => z.preprocess((value) => (value === null || (typeof value === 'string' && !value.trim()) ? undefined : value), type.optional())
+const optional = (type: z.ZodType<string>) =>
+  z.preprocess((value) => (value === null || (typeof value === 'string' && !value.trim()) ? undefined : value), type.optional())
 
 /** Real calendar days only, leap years included. */
 const date = z.iso.date('date must be a real day, like 2027-01-14')
@@ -31,7 +32,12 @@ export function parseArgs(tool: Tool, input: unknown, madeUp: string, salt: stri
   const given = Object.fromEntries(Object.entries(result.data).filter(([, value]) => value !== undefined)) as Args
   const args = given.phone ? { ...given, phone: storedPhone(given.phone, madeUp, salt) } : given
   if (tool === 'book' && !OPEN_TIMES.some((open) => open === args.time)) {
-    return { ok: false, args, outcome: 'not_offered', message: `There is no ${args.time} appointment. Nothing was booked. The times are ${OPEN_TIMES.join(', ')}.` }
+    return {
+      ok: false,
+      args,
+      outcome: 'not_offered',
+      message: `There is no ${args.time} appointment. Nothing was booked. The times are ${OPEN_TIMES.join(', ')}.`,
+    }
   }
   return { ok: true, args }
 }

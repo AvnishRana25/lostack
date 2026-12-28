@@ -20,5 +20,9 @@ export function StartTest({ label = 'Test your agent', setup, className = 'butto
 
 function Submit({ label, className }: { label: string; className: string }) {
   const { pending } = useFormStatus()
-  return <button className={className} disabled={pending}>{pending ? 'Starting…' : label}</button>
+  return (
+    <button className={className} disabled={pending}>
+      {pending ? 'Starting…' : label}
+    </button>
+  )
 }

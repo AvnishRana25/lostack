@@ -47,8 +47,15 @@ type Signal = keyof typeof STOPPED
 type ExitCode = 0 | 1 | 2 | (typeof STOPPED)[Signal]
 
 const OPTIONS = {
-  'dry-run': { type: 'boolean' }, resume: { type: 'boolean' }, revision: { type: 'string' }, url: { type: 'string' }, out: { type: 'string' },
-  baseline: { type: 'string' }, spend: { type: 'string' }, backend: { type: 'string' }, json: { type: 'boolean' },
+  'dry-run': { type: 'boolean' },
+  resume: { type: 'boolean' },
+  revision: { type: 'string' },
+  url: { type: 'string' },
+  out: { type: 'string' },
+  baseline: { type: 'string' },
+  spend: { type: 'string' },
+  backend: { type: 'string' },
+  json: { type: 'boolean' },
 } as const
 const say = (text: string) => process.stderr.write(`${text}\n`)
 const print = (text: string) => process.stdout.write(`${text}\n`)
@@ -56,7 +63,15 @@ const print = (text: string) => process.stdout.write(`${text}\n`)
 class Stop extends Error {}
 
 /** A normal booking, and the same silence with both truths. Quick, because the silence is an immediate error 504. */
-const TRY = { version: 1, name: 'try', agent: 'your-program', scenarios: ['none', 'saved_no_reply', 'unsaved_no_reply'], silence: 'error', concurrency: 1, stop_after_seconds: 60 }
+const TRY = {
+  version: 1,
+  name: 'try',
+  agent: 'your-program',
+  scenarios: ['none', 'saved_no_reply', 'unsaved_no_reply'],
+  silence: 'error',
+  concurrency: 1,
+  stop_after_seconds: 60,
+}
 const NEXT = {
   0: 'Next: put it in a file, add slow_save, and repeat each case. examples/reliability.yaml is one to copy.',
   1: 'Each run above says what to change. Agents vary, so repeat each case in a file: examples/reliability.yaml is one to copy.',
@@ -64,7 +79,10 @@ const NEXT = {
 } as const
 
 async function main(): Promise<ExitCode> {
-  const { values: options, positionals: [command, file, text] } = parseArgs({ options: OPTIONS, allowPositionals: true })
+  const {
+    values: options,
+    positionals: [command, file, text],
+  } = parseArgs({ options: OPTIONS, allowPositionals: true })
   if (!command || !file || !['try', 'run', 'report', 'show', 'rejudge'].includes(command)) {
     print(HELP)
     return 2
@@ -75,7 +93,9 @@ async function main(): Promise<ExitCode> {
     // Variables may be set directly.
   }
   const isTry = command === 'try'
-  const spec = isTry ? readSpec({ ...TRY, run: file, backend: options.backend ?? 'request_key' }, 'try') : readSpec(parse(await readFile(file, 'utf8')), basename(file).replace(/\.ya?ml$/, ''))
+  const spec = isTry
+    ? readSpec({ ...TRY, run: file, backend: options.backend ?? 'request_key' }, 'try')
+    : readSpec(parse(await readFile(file, 'utf8')), basename(file).replace(/\.ya?ml$/, ''))
   const runs = plan(spec)
   const limitCents = spendLimit(options.spend)
   if (command === 'run' || isTry) say(planText(spec, runs, limitCents))
@@ -90,7 +110,8 @@ async function main(): Promise<ExitCode> {
   const folder = options.out ?? (startsNew ? join(root, stamp()) : await newest(root))
   if (!folder) throw new Stop(`There are no results in ${root} yet.`)
   const results = join(folder, RESULTS)
-  if (startsNew && await readJournal(results)) throw new Stop(`${folder} already holds results, and they are never overwritten. Choose another folder, leave out --out, or add --resume to continue them.`)
+  if (startsNew && (await readJournal(results)))
+    throw new Stop(`${folder} already holds results, and they are never overwritten. Choose another folder, leave out --out, or add --resume to continue them.`)
 
   const url = options.url ?? process.env.LOSTACK_URL ?? 'http://localhost:3100'
   const started = command === 'run' || isTry ? await run(spec, folder, { url, limitCents, resume: Boolean(options.resume), revision: options.revision }) : null
@@ -112,7 +133,11 @@ async function main(): Promise<ExitCode> {
   }
   const summary = summarise(spec, runs, journal, { invocation: started?.invocation ?? null, baseline })
   await writeFile(join(folder, 'summary.json'), `${JSON.stringify(summary, null, 2)}\n`)
-  say(isTry ? `\n${latest(journal.records).map(runText).join('\n\n')}\n\n${summary.verdict} ${NEXT[summary.exit]}\nSaved in ${folder}` : `\n${summaryText(summary)}\nSaved in ${folder}`)
+  say(
+    isTry
+      ? `\n${latest(journal.records).map(runText).join('\n\n')}\n\n${summary.verdict} ${NEXT[summary.exit]}\nSaved in ${folder}`
+      : `\n${summaryText(summary)}\nSaved in ${folder}`,
+  )
   if (options.json) print(JSON.stringify(summary, null, 2))
   return summary.exit
 }
@@ -122,30 +147,45 @@ type RunOptions = { url: string; limitCents: number | null; resume: boolean; rev
 /** `invocation` is the ID of this start, so that only what it made counts as new. */
 async function run(spec: Spec, folder: string, { url, limitCents, resume, revision }: RunOptions): Promise<{ invocation: string; stoppedBy: Signal | null }> {
   const paid = spec.agents.some((a) => kindOf(a) === 'live')
-  if (paid && limitCents === null) throw new Stop('This file uses a paid platform. Add --spend with the most it may cost, in dollars, or --dry-run to see the plan.')
+  if (paid && limitCents === null)
+    throw new Stop('This file uses a paid platform. Add --spend with the most it may cost, in dollars, or --dry-run to see the plan.')
   const { PUBLIC_URL: publicUrl, RETELL_API_KEY: retell, VAPI_API_KEY: vapi, RETELL_URL: retellUrl, VAPI_URL: vapiUrl } = process.env
   if (paid && !publicUrl) throw new Stop('Set PUBLIC_URL to an address the platform can reach LostAck at.')
   const missing = [...new Set(spec.agents.map((a) => a.driver))].filter((d) => (d === 'retell' && !retell) || (d === 'vapi' && !vapi))
   if (missing.length) throw new Stop(`Set ${missing.map((d) => `${d.toUpperCase()}_API_KEY`).join(' and ')} first.`)
-  const provenance: Provenance = await identify(spec, await reach(url), { revision, platforms: { ...(retellUrl ? { retell: retellUrl } : {}), ...(vapiUrl ? { vapi: vapiUrl } : {}) } })
+  const provenance: Provenance = await identify(spec, await reach(url), {
+    revision,
+    platforms: { ...(retellUrl ? { retell: retellUrl } : {}), ...(vapiUrl ? { vapi: vapiUrl } : {}) },
+  })
 
   const results = join(folder, RESULTS)
   const release = await lock(folder)
   const stopping = listenForStop()
   try {
     const { invocation, notRun, spentCents } = await execute(spec, results, driver(url, { publicUrl, retell, vapi, retellUrl, vapiUrl }), {
-      provenance, resume, limitCents: limitCents ?? 0, interrupted: stopping.signal,
+      provenance,
+      resume,
+      limitCents: limitCents ?? 0,
+      interrupted: stopping.signal,
       onRun: (r, done, total) => say(`${String(done).padStart(4)}/${total}  ${r.measures ? r.measures.outcome : `FAILED: ${r.error}`}  ${r.id}`),
     })
     const records = latest((await readJournal(results))!.records)
     const stoppedBy = stopping.by()
     if (stoppedBy) {
       const unnamed = provenance.agents.some((a) => a.driver === 'command' && !a.revision)
-      say(`Stopped. ${records.filter((r) => r.measures).length} of ${plan(spec).length} runs have a result, saved in ${folder}. ${unnamed
-        ? 'They can’t be continued, because nobody said which version of the agent this is. Next time, pass --revision.' : `To continue: the same command with --resume --out ${folder}`}`)
+      say(
+        `Stopped. ${records.filter((r) => r.measures).length} of ${plan(spec).length} runs have a result, saved in ${folder}. ${
+          unnamed
+            ? 'They can’t be continued, because nobody said which version of the agent this is. Next time, pass --revision.'
+            : `To continue: the same command with --resume --out ${folder}`
+        }`,
+      )
       return { invocation, stoppedBy }
     }
-    if (notRun.length) say(`Stopped at the spending limit, after $${(spentCents / 100).toFixed(2)}. ${notRun.length} runs are left, about $${(notRun.reduce((all, r) => all + centsFor(r), 0) / 100).toFixed(2)} more. To continue, add --resume and a higher --spend.`)
+    if (notRun.length)
+      say(
+        `Stopped at the spending limit, after $${(spentCents / 100).toFixed(2)}. ${notRun.length} runs are left, about $${(notRun.reduce((all, r) => all + centsFor(r), 0) / 100).toFixed(2)} more. To continue, add --resume and a higher --spend.`,
+      )
     const broken = records.filter((r) => r.error).length
     if (broken) say(`${broken} runs failed for technical reasons. Add --resume to retry only those.`)
     return { invocation, stoppedBy: null }
@@ -173,10 +213,20 @@ function listenForStop() {
   return { signal: controller.signal, by: () => by }
 }
 
-const Health = z.object({ ok: z.literal(true), version: z.string().nullable().default(null), verifier: z.number().nullable().default(null), build: z.string().nullable().default(null) })
+const Health = z.object({
+  ok: z.literal(true),
+  version: z.string().nullable().default(null),
+  verifier: z.number().nullable().default(null),
+  build: z.string().nullable().default(null),
+})
 /** Which LostAck this is. An older one doesn't say, and that's kept as “not known”. */
 async function reach(url: string): Promise<Target> {
-  const answer = await fetch(`${url}/api/health`).then((r) => r.json() as Promise<unknown>, () => null).catch(() => null)
+  const answer = await fetch(`${url}/api/health`)
+    .then(
+      (r) => r.json() as Promise<unknown>,
+      () => null,
+    )
+    .catch(() => null)
   const health = Health.safeParse(answer)
   if (!health.success) throw new Stop(`LostAck isn’t answering at ${url}. Start it, or pass --url.`)
   return { url: new URL(url).origin, version: health.data.version, verifier: health.data.verifier, build: health.data.build }

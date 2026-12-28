@@ -26,22 +26,36 @@ export function useLiveRuns<Name extends string>() {
     setLive(null)
     setError('')
   }, [])
-  useEffect(() => () => {
-    current.current?.abort()
-    current.current = null
-  }, [])
+  useEffect(
+    () => () => {
+      current.current?.abort()
+      current.current = null
+    },
+    [],
+  )
 
   const start = useCallback(async (key: string, jobs: readonly Job<Name>[]) => {
     if (current.current) return
     const mine = new AbortController()
     current.current = mine
-    const ifCurrent = (change: () => void) => { if (current.current === mine && !mine.signal.aborted) change() }
+    const ifCurrent = (change: () => void) => {
+      if (current.current === mine && !mine.signal.aborted) change()
+    }
     setError('')
     setLive({ key, views: {}, state: 'running' })
     try {
-      await Promise.all(jobs.map(({ name, sample, scenario, contract }) => runLive(sample, { scenario, contract }, {
-        signal: mine.signal, onChange: (view) => ifCurrent(() => setLive((now) => now && { ...now, views: { ...now.views, [name]: view } })),
-      })))
+      await Promise.all(
+        jobs.map(({ name, sample, scenario, contract }) =>
+          runLive(
+            sample,
+            { scenario, contract },
+            {
+              signal: mine.signal,
+              onChange: (view) => ifCurrent(() => setLive((now) => now && { ...now, views: { ...now.views, [name]: view } })),
+            },
+          ),
+        ),
+      )
       ifCurrent(() => setLive((now) => now && { ...now, state: 'done' }))
     } catch (problem) {
       ifCurrent(() => {

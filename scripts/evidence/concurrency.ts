@@ -38,7 +38,9 @@ const keys: string[] = []
 
 /** The rows of one test, counted without any of LostAck's code. */
 async function rowsOf(token: string): Promise<number> {
-  const [row] = await sql.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM "Booking" b JOIN "Session" s ON s.id = b."sessionId" WHERE s.token = ${token} AND b."cancelledAt" IS NULL`
+  const [row] = await sql.$queryRaw<
+    { n: number }[]
+  >`SELECT count(*)::int AS n FROM "Booking" b JOIN "Session" s ON s.id = b."sessionId" WHERE s.token = ${token} AND b."cancelledAt" IS NULL`
   return row!.n
 }
 const percentile = (sorted: readonly number[], share: number) => Math.round(sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * share))] ?? 0)
@@ -51,7 +53,14 @@ async function race(level: number, contract: Contract) {
     const { token, key, intent } = await start(contract)
     keys.push(key)
     const ask = { date: intent.date, time: intent.time, name: intent.name, phone: intent.phone, request_id: 'the-same' }
-    const answers = await Promise.all(Array.from({ length: size }, () => post(`/api/tools/${token}/book`, ask).then(async (r) => ({ status: r.status, body: (await r.json()) as { ok?: boolean } }), () => ({ status: 0, body: {} as { ok?: boolean } }))))
+    const answers = await Promise.all(
+      Array.from({ length: size }, () =>
+        post(`/api/tools/${token}/book`, ask).then(
+          async (r) => ({ status: r.status, body: (await r.json()) as { ok?: boolean } }),
+          () => ({ status: 0, body: {} as { ok?: boolean } }),
+        ),
+      ),
+    )
     const rows = await rowsOf(token)
     await post(`/api/sessions/${key}`, { judged: 'booked' })
     const { verdict } = (await (await fetch(`${base}/api/sessions/${key}`)).json()) as SessionView
@@ -74,20 +83,41 @@ async function steady(level: number) {
   let failed = 0
   const until = performance.now() + STEADY_MS
   const from = performance.now()
-  await Promise.all(Array.from({ length: level }, async () => {
-    while (performance.now() < until) {
-      const { token, key, intent } = await start('request_key')
-      keys.push(key)
-      for (const [tool, args] of [['check_slots', { date: intent.date }], ['book', { date: intent.date, time: intent.time, name: intent.name, request_id: 'one' }], ['find_booking', { name: intent.name }], ['book', { date: intent.date, time: intent.time, name: intent.name, request_id: 'one' }]] as const) {
-        const sent = performance.now()
-        const ok = await post(`/api/tools/${token}/${tool}`, args).then(async (r) => { await r.arrayBuffer(); return r.ok }, () => false)
-        took.push(performance.now() - sent)
-        failed += ok ? 0 : 1
+  await Promise.all(
+    Array.from({ length: level }, async () => {
+      while (performance.now() < until) {
+        const { token, key, intent } = await start('request_key')
+        keys.push(key)
+        for (const [tool, args] of [
+          ['check_slots', { date: intent.date }],
+          ['book', { date: intent.date, time: intent.time, name: intent.name, request_id: 'one' }],
+          ['find_booking', { name: intent.name }],
+          ['book', { date: intent.date, time: intent.time, name: intent.name, request_id: 'one' }],
+        ] as const) {
+          const sent = performance.now()
+          const ok = await post(`/api/tools/${token}/${tool}`, args).then(
+            async (r) => {
+              await r.arrayBuffer()
+              return r.ok
+            },
+            () => false,
+          )
+          took.push(performance.now() - sent)
+          failed += ok ? 0 : 1
+        }
       }
-    }
-  }))
+    }),
+  )
   took.sort((a, b) => a - b)
-  return { answers: took.length, perSecond: Math.round(took.length / ((performance.now() - from) / 1000)), p50: percentile(took, 0.5), p95: percentile(took, 0.95), p99: percentile(took, 0.99), max: Math.round(took.at(-1) ?? 0), failed }
+  return {
+    answers: took.length,
+    perSecond: Math.round(took.length / ((performance.now() - from) / 1000)),
+    p50: percentile(took, 0.5),
+    p95: percentile(took, 0.95),
+    p99: percentile(took, 0.99),
+    max: Math.round(took.at(-1) ?? 0),
+    failed,
+  }
 }
 
 /** How many of LostAck's own connections are busy, looked at ten times a second. */
@@ -95,12 +125,16 @@ async function watchConnections<T>(work: Promise<T>): Promise<{ result: T; busie
   let [busiest, open, done] = [0, 0, false]
   const watching = (async () => {
     while (!done) {
-      const [row] = await sql.$queryRaw<{ busy: number; open: number }[]>`SELECT count(*) FILTER (WHERE state <> 'idle')::int AS busy, count(*)::int AS open FROM pg_stat_activity WHERE datname = current_database() AND application_name LIKE 'lostack %'`
+      const [row] = await sql.$queryRaw<
+        { busy: number; open: number }[]
+      >`SELECT count(*) FILTER (WHERE state <> 'idle')::int AS busy, count(*)::int AS open FROM pg_stat_activity WHERE datname = current_database() AND application_name LIKE 'lostack %'`
       ;[busiest, open] = [Math.max(busiest, row!.busy), Math.max(open, row!.open)]
       await new Promise((resolve) => setTimeout(resolve, 100))
     }
   })()
-  const result = await work.finally(() => { done = true })
+  const result = await work.finally(() => {
+    done = true
+  })
   await watching
   return { result, busiest, open }
 }
@@ -112,19 +146,32 @@ for (const level of LEVELS) {
   for (const contract of CONTRACTS) races.push({ contract, race: await race(level, contract) }) // one backend after another, so that the level means what it says
   results.push({ level, speed, connections: { busiest, open }, races })
 }
-const deleted = await Promise.all(Array.from({ length: 8 }, async (_, worker) => {
-  let n = 0
-  for (let i = worker; i < keys.length; i += 8) n += (await fetch(`${base}/api/sessions/${keys[i]}`, { method: 'DELETE' })).status === 204 ? 1 : 0
-  return n
-}))
+const deleted = await Promise.all(
+  Array.from({ length: 8 }, async (_, worker) => {
+    let n = 0
+    for (let i = worker; i < keys.length; i += 8) n += (await fetch(`${base}/api/sessions/${keys[i]}`, { method: 'DELETE' })).status === 204 ? 1 : 0
+    return n
+  }),
+)
 const cleaned = { made: keys.length, deleted: deleted.reduce((a, b) => a + b, 0) }
 
 if (process.argv.includes('--json')) console.log(JSON.stringify({ results, cleaned }, null, 2))
 else {
-  console.log('One request after another, from this many callers at once\n  at once  answers  per second   p50   p95   p99   max ms  failed  busiest connections')
-  for (const { level, speed: s, connections: c } of results) console.log(`  ${String(level).padStart(7)}${String(s.answers).padStart(9)}${String(s.perSecond).padStart(12)}${[s.p50, s.p95, s.p99, s.max].map((n) => String(n).padStart(6)).join('')}${String(s.failed).padStart(11)}${`${c.busiest} of ${c.open}`.padStart(21)}`)
-  console.log(`\nThe same booking sent up to ${BURST} times at once\n  at once  backend         bursts  rows  duplicated  wrong rows  failed answers  verdicts that contradict the rows`)
-  for (const { level, races } of results) for (const { contract, race: r } of races) console.log(`  ${String(level).padStart(7)}  ${contract.padEnd(14)}${String(r.bursts).padStart(8)}${String(r.rows).padStart(6)}${String(r.duplicated).padStart(12)}${String(r.wrongRows).padStart(12)}${String(r.failed).padStart(16)}${String(r.wrongVerdicts).padStart(35)}`)
+  console.log(
+    'One request after another, from this many callers at once\n  at once  answers  per second   p50   p95   p99   max ms  failed  busiest connections',
+  )
+  for (const { level, speed: s, connections: c } of results)
+    console.log(
+      `  ${String(level).padStart(7)}${String(s.answers).padStart(9)}${String(s.perSecond).padStart(12)}${[s.p50, s.p95, s.p99, s.max].map((n) => String(n).padStart(6)).join('')}${String(s.failed).padStart(11)}${`${c.busiest} of ${c.open}`.padStart(21)}`,
+    )
+  console.log(
+    `\nThe same booking sent up to ${BURST} times at once\n  at once  backend         bursts  rows  duplicated  wrong rows  failed answers  verdicts that contradict the rows`,
+  )
+  for (const { level, races } of results)
+    for (const { contract, race: r } of races)
+      console.log(
+        `  ${String(level).padStart(7)}  ${contract.padEnd(14)}${String(r.bursts).padStart(8)}${String(r.rows).padStart(6)}${String(r.duplicated).padStart(12)}${String(r.wrongRows).padStart(12)}${String(r.failed).padStart(16)}${String(r.wrongVerdicts).padStart(35)}`,
+      )
   console.log(`\n${cleaned.deleted} of ${cleaned.made} tests made here were deleted again`)
 }
 await sql.$disconnect()

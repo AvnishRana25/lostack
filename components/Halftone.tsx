@@ -17,7 +17,9 @@ export function Halftone({ from, to, flip = false }: { from: string; to: string;
           </pattern>
         ))}
       </defs>
-      {ROWS.map((side, row) => <rect key={side} y={row * TILE} width="100%" height={TILE} fill={`url(#${id}${row})`} />)}
+      {ROWS.map((side, row) => (
+        <rect key={side} y={row * TILE} width="100%" height={TILE} fill={`url(#${id}${row})`} />
+      ))}
     </svg>
   )
 }

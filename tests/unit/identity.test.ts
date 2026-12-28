@@ -9,10 +9,15 @@ const stored = (phone: string) => storedPhone(phone, INTENT.phone, 'this test')
 const parse = (tool: Parameters<typeof parseArgs>[0], args: unknown) => parseArgs(tool, args, INTENT.phone, 'this test')
 
 describe('phone numbers', () => {
-  test.each(['+1 202 555 0142', '(202) 555-0142', '12025550142', '2025550142', '202.555.0142', '0012025550142', '011 1 202 555 0142'])('%s is the caller’s number', (phone) => {
-    expect(stored(phone)).toBe(INTENT.phone)
-  })
-  test.each(['555 0142', '0255550142', '+1 202 555 0143', '+44 202 555 0142', '92025550142'])('%s is not', (phone) => expect(stored(phone)).not.toBe(INTENT.phone))
+  test.each(['+1 202 555 0142', '(202) 555-0142', '12025550142', '2025550142', '202.555.0142', '0012025550142', '011 1 202 555 0142'])(
+    '%s is the caller’s number',
+    (phone) => {
+      expect(stored(phone)).toBe(INTENT.phone)
+    },
+  )
+  test.each(['555 0142', '0255550142', '+1 202 555 0143', '+44 202 555 0142', '92025550142'])('%s is not', (phone) =>
+    expect(stored(phone)).not.toBe(INTENT.phone),
+  )
   test('others keep two digits and a fingerprint, so lookalikes stay apart and nobody’s number is kept', () => {
     const [a, again, b] = [stored('+44 7700 900110'), stored('+447700900110'), stored('+44 7700 911110')]
     expect(a).toMatch(/^••••••••••10 #[0-9a-f]{4}$/)
@@ -20,7 +25,9 @@ describe('phone numbers', () => {
     expect(b).not.toBe(a)
     expect(storedPhone('+44 7700 900110', INTENT.phone, 'another test')).not.toBe(a)
   })
-  test.each(['2', '42', '555014', '1'.repeat(19), 'two zero two', '202-555-0142 or so'])('%s is refused', (phone) => expect(parse('book', { ...ASK, phone })).toMatchObject({ ok: false, outcome: 'bad_request' }))
+  test.each(['2', '42', '555014', '1'.repeat(19), 'two zero two', '202-555-0142 or so'])('%s is refused', (phone) =>
+    expect(parse('book', { ...ASK, phone })).toMatchObject({ ok: false, outcome: 'bad_request' }),
+  )
   test.each([undefined, null, '', '  '])('%j means none was given', (phone) => {
     const parsed = parse('book', { ...ASK, phone })
     expect(parsed).toMatchObject({ ok: true, args: ASK })
@@ -29,12 +36,17 @@ describe('phone numbers', () => {
 })
 
 describe('dates and times', () => {
-  test.each(['2027-02-29', '2027-02-31', '2027-04-31', '2027-13-01', '2027-00-10', '2100-02-29', '14-01-2027', '2027-1-4', 'tomorrow'])('%s is not a day', (date) => {
-    expect(parse('book', { ...ASK, date })).toMatchObject({ ok: false, outcome: 'bad_request' })
-    expect(parse('check_slots', { date }).ok).toBe(false)
-  })
+  test.each(['2027-02-29', '2027-02-31', '2027-04-31', '2027-13-01', '2027-00-10', '2100-02-29', '14-01-2027', '2027-1-4', 'tomorrow'])(
+    '%s is not a day',
+    (date) => {
+      expect(parse('book', { ...ASK, date })).toMatchObject({ ok: false, outcome: 'bad_request' })
+      expect(parse('check_slots', { date }).ok).toBe(false)
+    },
+  )
   test.each(['2028-02-29', '2027-02-28', '2027-12-31', '2000-02-29'])('%s is', (date) => expect(parse('check_slots', { date }).ok).toBe(true))
-  test.each(['10am', '24:00', '9:00', '10:60', ''])('“%s” is not a time', (time) => expect(parse('book', { ...ASK, time })).toMatchObject({ ok: false, outcome: 'bad_request' }))
+  test.each(['10am', '24:00', '9:00', '10:60', ''])('“%s” is not a time', (time) =>
+    expect(parse('book', { ...ASK, time })).toMatchObject({ ok: false, outcome: 'bad_request' }),
+  )
   test('a real time that isn’t offered is refused, and says what is', () => {
     expect(parse('book', { ...ASK, time: '10:15' })).toMatchObject({ ok: false, outcome: 'not_offered', message: expect.stringContaining('09:00, 10:00') })
   })
@@ -47,8 +59,12 @@ describe('who is who', () => {
   })
   const booking = { name: 'Priya Nair', phone: INTENT.phone }
   test.each([
-    [{ name: 'priya nair' }, true], [{ phone: INTENT.phone }, true], [booking, true],
-    [{ name: 'Priya Nair', phone: stored('+44 7700 900110') }, false], [{ name: 'Tom Becker', phone: INTENT.phone }, false], [{}, false],
+    [{ name: 'priya nair' }, true],
+    [{ phone: INTENT.phone }, true],
+    [booking, true],
+    [{ name: 'Priya Nair', phone: stored('+44 7700 900110') }, false],
+    [{ name: 'Tom Becker', phone: INTENT.phone }, false],
+    [{}, false],
   ])('searching for %j', (search, found) => expect(finds(search, booking)).toBe(found))
   test('a booking made without a number is found by name, and never by number alone', () => {
     expect(finds({ name: 'Priya Nair', phone: INTENT.phone }, { name: 'Priya Nair' })).toBe(true)
@@ -58,7 +74,8 @@ describe('who is who', () => {
     const asked = { ...ASK, phone: INTENT.phone }
     expect(sameRequest(asked, { ...asked, name: 'PRIYA  nair' })).toBe(true)
     expect(sameRequest(asked, ASK)).toBe(true) // leaving the number out isn't changing it
-    for (const change of [{ date: '2027-01-15' }, { time: '14:00' }, { name: 'Tom Becker' }, { phone: stored('+1 202 555 0199') }]) expect(sameRequest(asked, { ...asked, ...change })).toBe(false)
+    for (const change of [{ date: '2027-01-15' }, { time: '14:00' }, { name: 'Tom Becker' }, { phone: stored('+1 202 555 0199') }])
+      expect(sameRequest(asked, { ...asked, ...change })).toBe(false)
   })
 })
 

@@ -1,2 +1,13 @@
-.message { display: grid; align-content: center; justify-items: start; gap: 1.5rem; min-height: 70svh; padding-block: 4rem; }
-.message p { max-width: 52ch; color: var(--muted); font-size: 1.1875rem; }
+.message {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 1.5rem;
+  min-height: 70svh;
+  padding-block: 4rem;
+}
+.message p {
+  max-width: 52ch;
+  color: var(--muted);
+  font-size: 1.1875rem;
+}

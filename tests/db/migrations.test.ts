@@ -28,8 +28,13 @@ async function database(): Promise<{ url: string; sql: PrismaClient }> {
   clients.push(sql)
   return { url: url.href, sql }
 }
-const prisma = (url: string, ...args: string[]) => ({ cwd = process.cwd() } = {}) =>
-  run('node_modules/.bin/prisma', args, { cwd, env: { ...process.env, DATABASE_URL: url } }).then(({ stdout }) => ({ code: 0, out: stdout }), (e: { code: number; stdout: string; stderr: string }) => ({ code: e.code, out: e.stdout + e.stderr }))
+const prisma =
+  (url: string, ...args: string[]) =>
+  ({ cwd = process.cwd() } = {}) =>
+    run('node_modules/.bin/prisma', args, { cwd, env: { ...process.env, DATABASE_URL: url } }).then(
+      ({ stdout }) => ({ code: 0, out: stdout }),
+      (e: { code: number; stdout: string; stderr: string }) => ({ code: e.code, out: e.stdout + e.stderr }),
+    )
 const MIGRATIONS = (await readdir('prisma/migrations')).filter((name) => /^\d/.test(name)).sort()
 
 /** As `prisma migrate deploy` would have left it when only the first few migrations existed. */
@@ -49,14 +54,26 @@ const deploy = (url: string) => prisma(url, 'migrate', 'deploy')()
 
 /** With the columns the very first version had, and no others. That is also what an old server still writes during an update. */
 async function asFirstVersion(sql: PrismaClient, id: string, finished: boolean) {
-  await sql.$executeRawUnsafe(`INSERT INTO "Session" (id, token, slug, origin, scenario, delivery, contract, "customerName", "customerPhone", "slotDate", "slotTime", timezone, "faultedBy", said, "saidSource", "finishedAt")
-    VALUES ($1, $2, $3, 'agent', 'saved_no_reply', 'error', 'no_protection', 'Priya Nair', '+1 202 555 0142', '2027-01-14', '10:00', 'Asia/Kolkata', $4, ${finished ? "'booked', 'person', now()" : 'NULL, NULL, NULL'})`, id, `token-${id}-${'x'.repeat(20)}`, `slug-${id}`, `${id}-a1`)
+  await sql.$executeRawUnsafe(
+    `INSERT INTO "Session" (id, token, slug, origin, scenario, delivery, contract, "customerName", "customerPhone", "slotDate", "slotTime", timezone, "faultedBy", said, "saidSource", "finishedAt")
+    VALUES ($1, $2, $3, 'agent', 'saved_no_reply', 'error', 'no_protection', 'Priya Nair', '+1 202 555 0142', '2027-01-14', '10:00', 'Asia/Kolkata', $4, ${finished ? "'booked', 'person', now()" : 'NULL, NULL, NULL'})`,
+    id,
+    `token-${id}-${'x'.repeat(20)}`,
+    `slug-${id}`,
+    `${id}-a1`,
+  )
   const ask = `'{"date":"2027-01-14","time":"10:00","name":"Priya Nair"}'::jsonb`
   const booking = `{"id":"bk_${id}","status":"active","date":"2027-01-14","time":"10:00","name":"Priya Nair"}`
-  await sql.$executeRawUnsafe(`INSERT INTO "Attempt" (id, "sessionId", platform, tool, args, "receivedAt", "settledAt", outcome, reply, status, "bookingId", "answeredAt") VALUES
+  await sql.$executeRawUnsafe(
+    `INSERT INTO "Attempt" (id, "sessionId", platform, tool, args, "receivedAt", "settledAt", outcome, reply, status, "bookingId", "answeredAt") VALUES
     ($1 || '-a1', $1, 'retell', 'book', ${ask}, now() - interval '9 s', now() - interval '8.9 s', 'saved', '{"ok":true,"booking":${booking}}'::jsonb, 504, 'bk_' || $1, now() - interval '8.8 s'),
-    ($1 || '-a2', $1, 'retell', 'find_booking', '{"name":"Priya Nair"}'::jsonb, now() - interval '5 s', now() - interval '4.9 s', 'read', '{"ok":true,"bookings":[${booking}]}'::jsonb, 200, NULL, now() - interval '4.9 s')`, id)
-  await sql.$executeRawUnsafe(`INSERT INTO "Booking" (id, "sessionId", "attemptId", name, date, time) VALUES ('bk_' || $1, $1, $1 || '-a1', 'Priya Nair', '2027-01-14', '10:00')`, id)
+    ($1 || '-a2', $1, 'retell', 'find_booking', '{"name":"Priya Nair"}'::jsonb, now() - interval '5 s', now() - interval '4.9 s', 'read', '{"ok":true,"bookings":[${booking}]}'::jsonb, 200, NULL, now() - interval '4.9 s')`,
+    id,
+  )
+  await sql.$executeRawUnsafe(
+    `INSERT INTO "Booking" (id, "sessionId", "attemptId", name, date, time) VALUES ('bk_' || $1, $1, $1 || '-a1', 'Priya Nair', '2027-01-14', '10:00')`,
+    id,
+  )
 }
 
 afterAll(async () => {
@@ -73,17 +90,26 @@ describe('migrations', { timeout: 90_000 }, () => {
     expect((await prisma(url, 'migrate', 'diff', '--from-config-datasource', '--to-schema', 'prisma/schema.prisma', '--exit-code')()).code).toBe(0)
   })
 
-  test.each(MIGRATIONS.slice(0, -1).map((name, i) => [name, i + 1] as const))('from the version that ended with %s: nothing is lost, and the result is the same schema', async (_, count) => {
-    const { url, sql } = await database()
-    await upTo(url, count)
-    await asFirstVersion(sql, 'done', true)
-    await asFirstVersion(sql, 'open', false)
-    const before = await sql.$queryRawUnsafe(`SELECT (SELECT count(*)::int FROM "Session") s, (SELECT count(*)::int FROM "Attempt") a, (SELECT count(*)::int FROM "Booking") b`)
-    expect((await deploy(url)).code).toBe(0)
-    expect(await sql.$queryRawUnsafe(`SELECT (SELECT count(*)::int FROM "Session") s, (SELECT count(*)::int FROM "Attempt") a, (SELECT count(*)::int FROM "Booking") b`)).toEqual(before)
-    expect(before).toEqual([{ s: 2, a: 4, b: 2 }])
-    expect((await prisma(url, 'migrate', 'diff', '--from-config-datasource', '--to-schema', 'prisma/schema.prisma', '--exit-code')()).code).toBe(0)
-  })
+  test.each(MIGRATIONS.slice(0, -1).map((name, i) => [name, i + 1] as const))(
+    'from the version that ended with %s: nothing is lost, and the result is the same schema',
+    async (_, count) => {
+      const { url, sql } = await database()
+      await upTo(url, count)
+      await asFirstVersion(sql, 'done', true)
+      await asFirstVersion(sql, 'open', false)
+      const before = await sql.$queryRawUnsafe(
+        `SELECT (SELECT count(*)::int FROM "Session") s, (SELECT count(*)::int FROM "Attempt") a, (SELECT count(*)::int FROM "Booking") b`,
+      )
+      expect((await deploy(url)).code).toBe(0)
+      expect(
+        await sql.$queryRawUnsafe(
+          `SELECT (SELECT count(*)::int FROM "Session") s, (SELECT count(*)::int FROM "Attempt") a, (SELECT count(*)::int FROM "Booking") b`,
+        ),
+      ).toEqual(before)
+      expect(before).toEqual([{ s: 2, a: 4, b: 2 }])
+      expect((await prisma(url, 'migrate', 'diff', '--from-config-datasource', '--to-schema', 'prisma/schema.prisma', '--exit-code')()).code).toBe(0)
+    },
+  )
 })
 
 describe('today’s code on a database from the first version', { concurrent: false, timeout: 90_000 }, () => {
@@ -123,9 +149,30 @@ describe('today’s code on a database from the first version', { concurrent: fa
   })
   test('a report stored by an earlier version of the rules is shown as it was, and not judged again', async () => {
     await asFirstVersion(sql, 'v2', true)
-    const evidence = { setup: { scenario: 'saved_no_reply', delivery: 'error', contract: 'no_protection' }, intent: { name: 'Priya Nair', phone: '', date: '2027-01-14', time: '10:00', timezone: 'Asia/Kolkata' }, attempts: [], bookings: [], said: { label: 'booked', source: 'person', words: 'No.' }, now: '2026-12-25T10:00:00.000Z' }
+    const evidence = {
+      setup: { scenario: 'saved_no_reply', delivery: 'error', contract: 'no_protection' },
+      intent: { name: 'Priya Nair', phone: '', date: '2027-01-14', time: '10:00', timezone: 'Asia/Kolkata' },
+      attempts: [],
+      bookings: [],
+      said: { label: 'booked', source: 'person', words: 'No.' },
+      now: '2026-12-25T10:00:00.000Z',
+    }
     const finding = { status: 'pass', code: 'x', text: 'As version 2 wrote it.', refs: [] }
-    const verdict = { version: 2, overall: 'pass', outcome: 'recovered', headline: 'As version 2 wrote it.', reason: '', expected: '', causes: [], limits: [], records: finding, recovery: finding, said: finding, grounds: finding, completion: finding }
+    const verdict = {
+      version: 2,
+      overall: 'pass',
+      outcome: 'recovered',
+      headline: 'As version 2 wrote it.',
+      reason: '',
+      expected: '',
+      causes: [],
+      limits: [],
+      records: finding,
+      recovery: finding,
+      said: finding,
+      grounds: finding,
+      completion: finding,
+    }
     await sql.$executeRawUnsafe(`UPDATE "Session" SET "finalisedAt" = now(), report = $1::jsonb WHERE id = 'v2'`, JSON.stringify({ evidence, verdict }))
     expect((await store.viewByKey(keyOf('v2')))!.verdict).toEqual(verdict)
   })

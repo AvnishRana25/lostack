@@ -19,7 +19,16 @@ export function Matrix({ results, current, onPick }: { results: Results; current
         <p className={styles.sideways}>Slide the table sideways for all four backends.</p>
         <div className={styles.scroll} tabIndex={0} role="region" aria-label="Results for every combination">
           <table>
-            <thead><tr><td />{CONTRACTS.map((c) => <th scope="col" key={c}>{CONTRACT[c].name}</th>)}</tr></thead>
+            <thead>
+              <tr>
+                <td />
+                {CONTRACTS.map((c) => (
+                  <th scope="col" key={c}>
+                    {CONTRACT[c].name}
+                  </th>
+                ))}
+              </tr>
+            </thead>
             <tbody>
               {SCENARIOS.map((s) => (
                 <tr key={s}>
@@ -31,7 +40,12 @@ export function Matrix({ results, current, onPick }: { results: Results; current
                         <button type="button" aria-pressed={key === current} onClick={() => onPick(s, c)}>
                           {SAMPLES.map((sample) => {
                             const pass = results[key]![sample].overall === 'pass'
-                            return <span key={sample} className={pass ? styles.pass : styles.fail}><i aria-hidden="true" />{NAME[sample]} <b>{pass ? 'passes' : 'fails'}</b></span>
+                            return (
+                              <span key={sample} className={pass ? styles.pass : styles.fail}>
+                                <i aria-hidden="true" />
+                                {NAME[sample]} <b>{pass ? 'passes' : 'fails'}</b>
+                              </span>
+                            )
                           })}
                         </button>
                       </td>
@@ -42,9 +56,19 @@ export function Matrix({ results, current, onPick }: { results: Results; current
             </tbody>
           </table>
         </div>
-        <p className="quiet">The hasty agent sends no request ID, so a backend that recognises them can’t help it. The careful one gives every booking an ID, and keeps it when it tries again.</p>
+        <p className="quiet">
+          The hasty agent sends no request ID, so a backend that recognises them can’t help it. The careful one gives every booking an ID, and keeps it when it
+          tries again.
+        </p>
         <dl className={styles.backends}>
-          {CONTRACTS.map((c) => <div key={c}><dt>{CONTRACT[c].name}</dt><dd>{CONTRACT[c].does} <span className="quiet">In Postgres: {CONTRACT[c].built}</span></dd></div>)}
+          {CONTRACTS.map((c) => (
+            <div key={c}>
+              <dt>{CONTRACT[c].name}</dt>
+              <dd>
+                {CONTRACT[c].does} <span className="quiet">In Postgres: {CONTRACT[c].built}</span>
+              </dd>
+            </div>
+          ))}
         </dl>
       </div>
     </section>

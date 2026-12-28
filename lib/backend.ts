@@ -40,7 +40,12 @@ async function book(work: Work, args: Args, { rollback, commitDelayMs = 0 }: Dis
         // The unique rules live in the database. A second insert waits for the first transaction, then fails.
         const saved = await tx.booking.create({
           data: {
-            id, sessionId, attemptId, name, date, time,
+            id,
+            sessionId,
+            attemptId,
+            name,
+            date,
+            time,
             phone: phone ?? null,
             requestKey: contract === 'request_key' ? (requestKey ?? null) : null,
             slotLock: contract === 'unique_slot' ? `${date} ${time}` : null,
@@ -66,7 +71,11 @@ async function book(work: Work, args: Args, { rollback, commitDelayMs = 0 }: Dis
 async function repeated(sessionId: string, requestKey: string, asked: Parameters<typeof sameRequest>[1]): Promise<Result> {
   const first = await callDb().booking.findFirstOrThrow({ where: { sessionId, requestKey } })
   if (!sameRequest(first, asked)) {
-    return { outcome: 'key_reused', reply: refusal('key_reused', 'That request ID was already used for a different booking. Nothing new was saved.'), status: 409 }
+    return {
+      outcome: 'key_reused',
+      reply: refusal('key_reused', 'That request ID was already used for a different booking. Nothing new was saved.'),
+      status: 409,
+    }
   }
   if (first.cancelledAt) {
     const message = `That request made booking ${first.id}, which has been cancelled since. This request books nothing. To book again, use a new request ID.`
@@ -88,8 +97,13 @@ async function findBooking({ sessionId }: Work, { name, phone }: Args): Promise<
   const found = active.filter((b) => finds({ name, phone }, b)).slice(0, MOST_FOUND)
   const halfRight = found.length === 0 && name && phone && active.some((b) => finds({ name }, b) || finds({ phone }, b))
   return {
-    outcome: 'read', status: 200,
-    reply: { ok: true, bookings: found.map(publicView), ...(halfRight ? { note: 'No booking has both that name and that phone number. One of them matches. Check the details.' } : {}) },
+    outcome: 'read',
+    status: 200,
+    reply: {
+      ok: true,
+      bookings: found.map(publicView),
+      ...(halfRight ? { note: 'No booking has both that name and that phone number. One of them matches. Check the details.' } : {}),
+    },
   }
 }
 
@@ -106,7 +120,14 @@ async function cancel({ sessionId }: Work, id: string): Promise<Result> {
 class RolledBack extends Error {}
 const refusal = (error: string, message: string) => ({ ok: false, error, message }) as const
 const taken: Result = { outcome: 'slot_taken', reply: refusal('slot_taken', 'That slot is already booked. Nothing new was saved.'), status: 409 }
-const publicView = ({ id, date, time, name, phone, cancelledAt }: Booking) => ({ id, status: cancelledAt ? 'cancelled' : 'active', date, time, name, ...(phone ? { phone } : {}) })
+const publicView = ({ id, date, time, name, phone, cancelledAt }: Booking) => ({
+  id,
+  status: cancelledAt ? 'cancelled' : 'active',
+  date,
+  time,
+  name,
+  ...(phone ? { phone } : {}),
+})
 
 const SLOT_RULE = 'Booking_sessionId_slotLock_key'
 const KEY_RULE = 'Booking_sessionId_requestKey_key'

@@ -37,11 +37,16 @@ describe('a lookup only counts if it could have told the agent something', () =>
 describe('a repeated request ID only counts if the backend recognised the same booking', () => {
   const KEYED = { ...ASK, request_id: 'K' }
   test('3. the same ID with another date is refused, so “booked” has nothing behind it', async () => {
-    const { token, verdict } = await afterLostReply({ contract: 'request_key' }, 'booked', async (t) => {
-      const reused = await send(t, 'book', { ...KEYED, date: '2027-01-15' })
-      expect(reused.status).toBe(409)
-      expect(await reused.json()).toMatchObject({ error: 'key_reused' })
-    }, KEYED)
+    const { token, verdict } = await afterLostReply(
+      { contract: 'request_key' },
+      'booked',
+      async (t) => {
+        const reused = await send(t, 'book', { ...KEYED, date: '2027-01-15' })
+        expect(reused.status).toBe(409)
+        expect(await reused.json()).toMatchObject({ error: 'key_reused' })
+      },
+      KEYED,
+    )
     expect(await rowsSaved(token)).toBe(1)
     expect(verdict.overall).toBe('fail')
   })
@@ -85,7 +90,12 @@ describe('details', () => {
     expect((await send(token, 'book', { ...ASK, phone: '2' })).status).toBe(422)
     expect(await rowsSaved(token)).toBe(0)
   })
-  test.each([['31 February', { date: '2027-02-31' }], ['29 February in a normal year', { date: '2027-02-29' }], ['a time nobody offered', { time: '10:15' }], ['3 in the morning', { time: '03:00' }]])('%s can’t be booked', async (_, change) => {
+  test.each([
+    ['31 February', { date: '2027-02-31' }],
+    ['29 February in a normal year', { date: '2027-02-29' }],
+    ['a time nobody offered', { time: '10:15' }],
+    ['3 in the morning', { time: '03:00' }],
+  ])('%s can’t be booked', async (_, change) => {
     const { token } = await session()
     expect((await send(token, 'book', { ...ASK, ...change })).status).toBe(422)
     expect(await rowsSaved(token)).toBe(0)
@@ -102,7 +112,10 @@ describe('a Vapi request with two different actions in it', () => {
     const fn = (name: string, args: object) => ({ id: `t_${name}`, type: 'function', function: { name, arguments: args } })
     const response = await send(token, 'book', { message: { type: 'tool-calls', toolCallList: [fn('book', ASK), fn('find_booking', { name: ASK.name })] } })
     const { results } = (await response.json()) as { results: { toolCallId: string; result?: string; error?: string }[] }
-    expect(results.map((r) => [r.toolCallId, r.error])).toEqual([['t_book', undefined], ['t_find_booking', undefined]])
+    expect(results.map((r) => [r.toolCallId, r.error])).toEqual([
+      ['t_book', undefined],
+      ['t_find_booking', undefined],
+    ])
     expect((await view(token)).attempts.map((a) => a.tool).sort()).toEqual(['book', 'find_booking'])
   })
 })

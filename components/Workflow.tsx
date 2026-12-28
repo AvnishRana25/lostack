@@ -17,23 +17,63 @@ export function Workflow({ file, command, outputs }: { file: string; command: st
       <div className={`wrap ${styles.workflow}`}>
         <div className={styles.words}>
           <h2 id="workflow-title">Make it part of every change</h2>
-          <p className="lead">One file says what to test and which rules hold. One command runs it against your agent, from nothing, every time. Old results never stand in for new ones.</p>
+          <p className="lead">
+            One file says what to test and which rules hold. One command runs it against your agent, from nothing, every time. Old results never stand in for
+            new ones.
+          </p>
           <dl className={styles.codes}>
-            <div><dt><code>0</code></dt><dd>Every case kept the rules</dd></div>
-            <div><dt><code>1</code></dt><dd>A case broke one, or got worse than your baseline beyond chance</dd></div>
-            <div><dt><code>2</code></dt><dd>It can’t be said. Too few results is never a pass</dd></div>
+            <div>
+              <dt>
+                <code>0</code>
+              </dt>
+              <dd>Every case kept the rules</dd>
+            </div>
+            <div>
+              <dt>
+                <code>1</code>
+              </dt>
+              <dd>A case broke one, or got worse than your baseline beyond chance</dd>
+            </div>
+            <div>
+              <dt>
+                <code>2</code>
+              </dt>
+              <dd>It can’t be said. Too few results is never a pass</dd>
+            </div>
           </dl>
-          <p className={styles.links}><a href={`${GUIDE}#test-it-in-ci`}>Read the guide</a><a href={`${source('examples')}`}>See the examples</a></p>
+          <p className={styles.links}>
+            <a href={`${GUIDE}#test-it-in-ci`}>Read the guide</a>
+            <a href={`${source('examples')}`}>See the examples</a>
+          </p>
         </div>
         <div className={styles.code}>
-          <Choice legend="The same agent, on a backend with" name="workflow" value={backend} onChange={setBackend} options={[['request_key', 'Request IDs: exit 0'], ['no_protection', 'No protection: exit 1']]} />
+          <Choice
+            legend="The same agent, on a backend with"
+            name="workflow"
+            value={backend}
+            onChange={setBackend}
+            options={[
+              ['request_key', 'Request IDs: exit 0'],
+              ['no_protection', 'No protection: exit 1'],
+            ]}
+          />
           <figure>
-            <figcaption><code>examples/reliability.yaml</code><Copy text={shown} label="Copy" /></figcaption>
-            <pre tabIndex={0} aria-label="examples/reliability.yaml">{shown}</pre>
+            <figcaption>
+              <code>examples/reliability.yaml</code>
+              <Copy text={shown} label="Copy" />
+            </figcaption>
+            <pre tabIndex={0} aria-label="examples/reliability.yaml">
+              {shown}
+            </pre>
           </figure>
           <figure>
-            <figcaption><code>{command}</code><Copy text={command} label="Copy" /></figcaption>
-            <pre tabIndex={0} aria-label="What it printed" className={styles.output}>{outputs[backend]}</pre>
+            <figcaption>
+              <code>{command}</code>
+              <Copy text={command} label="Copy" />
+            </figcaption>
+            <pre tabIndex={0} aria-label="What it printed" className={styles.output}>
+              {outputs[backend]}
+            </pre>
           </figure>
         </div>
       </div>

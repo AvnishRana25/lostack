@@ -48,14 +48,20 @@ describe('an owner’s key is a piece of text, and nothing else', () => {
 })
 
 describe('text nobody can store', () => {
-  test.each([['a NUL', 'Priya\u0000Nair'], ['half a character', 'Priya\ud800'], ['a control character', 'Priya\u0007']])('%s is refused and recorded, not lost', async (_, name) => {
+  test.each([
+    ['a NUL', 'Priya\u0000Nair'],
+    ['half a character', 'Priya\ud800'],
+    ['a control character', 'Priya\u0007'],
+  ])('%s is refused and recorded, not lost', async (_, name) => {
     const { token } = await session()
     expect((await send(token, 'book', { ...ASK, name })).status).toBe(422)
     expect((await view(token)).attempts).toMatchObject([{ outcome: 'bad_request' }])
   })
   test('in an ID it’s dropped, and in the agent’s words it’s removed', async () => {
     const { token } = await session()
-    await send(token, 'book', { message: { type: 'tool-calls', call: { id: 'c\u0000' }, toolCallList: [{ id: 'bad\ud800id', function: { name: 'book', arguments: ASK } }] } })
+    await send(token, 'book', {
+      message: { type: 'tool-calls', call: { id: 'c\u0000' }, toolCallList: [{ id: 'bad\ud800id', function: { name: 'book', arguments: ASK } }] },
+    })
     await finishByToken(token, 'booked', 'person', 'You’re\u0000 booked.')
     expect(await view(token)).toMatchObject({ attempts: [{ toolCallId: null, conversationId: null, outcome: 'saved' }], said: { words: 'You’re booked.' } })
   })
@@ -85,7 +91,8 @@ describe('what an agent sends can’t do anything in a report', () => {
 })
 
 test('stalled uploads are cut off, and only so many are read at once', { concurrent: false }, async () => {
-  const stalled = () => readText(new Request('http://test.local', { method: 'POST', body: new ReadableStream({ start() {} }), duplex: 'half' } as RequestInit), 1_000, 300)
+  const stalled = () =>
+    readText(new Request('http://test.local', { method: 'POST', body: new ReadableStream({ start() {} }), duplex: 'half' } as RequestInit), 1_000, 300)
   const results = await Promise.all(Array.from({ length: 210 }, stalled))
   expect(results.filter((r) => 'problem' in r && r.problem === 'busy')).toHaveLength(10)
   expect(results.filter((r) => 'problem' in r && r.problem === 'too_slow')).toHaveLength(200)
@@ -95,7 +102,15 @@ test('stalled uploads are cut off, and only so many are read at once', { concurr
 describe('one person can’t use up what everybody needs', { concurrent: false }, () => {
   test('with every slow save taken, other tests still book', async () => {
     let busy = 0
-    const hogs = Array.from({ length: SLOW_CONNECTIONS }, () => slowDb().$transaction(async (tx) => { busy++; await tx.$queryRaw`SELECT 1 FROM pg_sleep(1.5)` }, { timeout: 10_000, maxWait: 10_000 }))
+    const hogs = Array.from({ length: SLOW_CONNECTIONS }, () =>
+      slowDb().$transaction(
+        async (tx) => {
+          busy++
+          await tx.$queryRaw`SELECT 1 FROM pg_sleep(1.5)`
+        },
+        { timeout: 10_000, maxWait: 10_000 },
+      ),
+    )
     await vi.waitFor(() => expect(busy).toBe(SLOW_CONNECTIONS), { timeout: 5_000 })
     const { token } = await session({ contract: 'unique_slot' })
     const from = Date.now()

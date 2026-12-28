@@ -27,7 +27,9 @@
     "evidence:claims": "tsx scripts/evidence/claims.ts",
     "evidence:break": "tsx scripts/evidence/break.ts",
     "evidence:stress": "tsx scripts/evidence/stress.ts",
-    "evidence:concurrency": "tsx scripts/evidence/concurrency.ts"
+    "evidence:concurrency": "tsx scripts/evidence/concurrency.ts",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
@@ -47,6 +49,7 @@
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.188.0",
     "@vitest/coverage-v8": "^5.1.2",
+    "prettier": "3.10.3",
     "railway": "3.26.0",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",

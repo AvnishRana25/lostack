@@ -25,9 +25,15 @@ const findIn = (text: string, file = '') => [
 ]
 
 test('no file that Git tracks holds a credential', () => {
-  const files = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' }).split('\0').filter((f) => f && f !== 'pnpm-lock.yaml')
+  const files = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' })
+    .split('\0')
+    .filter((f) => f && f !== 'pnpm-lock.yaml')
   expect(files.length).toBeGreaterThan(100)
-  const found = files.flatMap((file) => readFileSync(file, 'utf8').split('\n').flatMap((line, i) => findIn(line, file).map((what) => `${file}:${i + 1} ${what}`)))
+  const found = files.flatMap((file) =>
+    readFileSync(file, 'utf8')
+      .split('\n')
+      .flatMap((line, i) => findIn(line, file).map((what) => `${file}:${i + 1} ${what}`)),
+  )
   expect(found).toEqual([])
 })
 
@@ -44,6 +50,13 @@ test.each<[string, string, string?]>([
 ])('it would notice %s', (what, text, file) => expect(findIn(text, file)).toContain(what))
 
 test('it lets empty settings and ordinary code through', () => {
-  for (const line of ['RETELL_API_KEY=""', 'postgresql://lostack@localhost:55432/lostack', "error: 'key_reused'", 'const apiKey = process.env.RETELL_API_KEY', 'http://localhost:3100/@x']) expect(findIn(line)).toEqual([])
+  for (const line of [
+    'RETELL_API_KEY=""',
+    'postgresql://lostack@localhost:55432/lostack',
+    "error: 'key_reused'",
+    'const apiKey = process.env.RETELL_API_KEY',
+    'http://localhost:3100/@x',
+  ])
+    expect(findIn(line)).toEqual([])
   expect(findIn('const { RETELL_API_KEY: retell } = process.env', 'cli/main.ts')).toEqual([])
 })

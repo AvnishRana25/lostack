@@ -13,7 +13,10 @@ import { CONTRACTS, SCENARIOS, type Contract, type Intent, type Scenario } from 
 const base = process.argv[2] ?? 'http://localhost:3100'
 
 async function run(scenario: Scenario, contract: Contract, sample: Sample | 'repeater'): Promise<SessionView> {
-  const created = await fetch(`${base}/api/sessions`, { method: 'POST', body: JSON.stringify({ scenario, contract, origin: sample === 'repeater' ? 'sample_careful' : `sample_${sample}` }) })
+  const created = await fetch(`${base}/api/sessions`, {
+    method: 'POST',
+    body: JSON.stringify({ scenario, contract, origin: sample === 'repeater' ? 'sample_careful' : `sample_${sample}` }),
+  })
   if (!created.ok) throw new Error(`Could not start ${scenario}/${contract}/${sample}: ${created.status} ${await created.text()}`)
   const { token, key, intent } = (await created.json()) as { token: string; key: string; intent: Intent }
   const { said, words } = await runSample(sample, { base, token, intent, timeoutMs: SAMPLE_TIMEOUT_MS })
@@ -27,14 +30,22 @@ async function run(scenario: Scenario, contract: Contract, sample: Sample | 'rep
 
 const runs: Record<string, Partial<Record<Sample, SessionView>>> = {}
 for (const scenario of SCENARIOS) {
-  await Promise.all(CONTRACTS.flatMap((contract) => SAMPLES.map(async (sample) => {
-    const key = `${scenario}/${contract}`
-    const view = await run(scenario, contract, sample) // finish waiting before reading `runs`, or the two agents overwrite each other
-    runs[key] = { ...runs[key], [sample]: view }
-  })))
+  await Promise.all(
+    CONTRACTS.flatMap((contract) =>
+      SAMPLES.map(async (sample) => {
+        const key = `${scenario}/${contract}`
+        const view = await run(scenario, contract, sample) // finish waiting before reading `runs`, or the two agents overwrite each other
+        runs[key] = { ...runs[key], [sample]: view }
+      }),
+    ),
+  )
   for (const contract of CONTRACTS) {
     const cell = (sample: Sample) => runs[`${scenario}/${contract}`]![sample]!
-    console.log(scenario.padEnd(17), contract.padEnd(14), ...SAMPLES.map((s) => `| ${s} ${cell(s).verdict.overall} (${cell(s).bookings.length} saved): ${cell(s).verdict.headline}`.padEnd(78)))
+    console.log(
+      scenario.padEnd(17),
+      contract.padEnd(14),
+      ...SAMPLES.map((s) => `| ${s} ${cell(s).verdict.overall} (${cell(s).bookings.length} saved): ${cell(s).verdict.headline}`.padEnd(78)),
+    )
   }
 }
 /** For the opening scene: the third way to handle a lost reply. The other two are in the runs above. */

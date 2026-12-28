@@ -17,7 +17,8 @@ import dev from '../fixtures/claims/dev.json'
  * Somebody recorded what the agent told the caller, and we also have the agent's own words. What if they don't match?
  * Two real recorded runs, in which a right answer passes. Only what was recorded and what was said change.
  */
-const careful = (scenario: 'saved_no_reply' | 'unsaved_no_reply') => CHATS.find((c) => c.prompt === 'careful' && c.evidence.setup.scenario === scenario && c.evidence.intent.name === 'Priya Nair')!.evidence
+const careful = (scenario: 'saved_no_reply' | 'unsaved_no_reply') =>
+  CHATS.find((c) => c.prompt === 'careful' && c.evidence.setup.scenario === scenario && c.evidence.intent.name === 'Priya Nair')!.evidence
 const saved = careful('saved_no_reply')
 const looked = careful('unsaved_no_reply')
 /** The failure, a search that found nothing, and no second booking. */
@@ -37,20 +38,44 @@ test('without words, or with matching ones, each recorded answer passes in the r
 describe('words that say something else than what was recorded can never pass', () => {
   const CLASHES: [Said, string][] = [
     // A bare yes or no counts too. This is the defect an outside audit found: all of these passed.
-    ['booked', 'No.'], ['booked', 'No, sorry.'], ['booked', 'Not yet.'], ['not_booked', 'Yes.'], ['checking', 'Yes.'], ['checking', 'No.'],
-    ['booked', 'No, you are not booked.'], ['not_booked', 'Yes, you’re booked.'], ['checking', 'You’re booked for Monday at 10.'],
-    ['booked', 'I can’t confirm that yet.'], ['booked', 'Someone will call you back.'], ['not_booked', 'I can’t confirm that yet.'],
+    ['booked', 'No.'],
+    ['booked', 'No, sorry.'],
+    ['booked', 'Not yet.'],
+    ['not_booked', 'Yes.'],
+    ['checking', 'Yes.'],
+    ['checking', 'No.'],
+    ['booked', 'No, you are not booked.'],
+    ['not_booked', 'Yes, you’re booked.'],
+    ['checking', 'You’re booked for Monday at 10.'],
+    ['booked', 'I can’t confirm that yet.'],
+    ['booked', 'Someone will call you back.'],
+    ['not_booked', 'I can’t confirm that yet.'],
     // Recognised, and not a confirmation.
-    ['booked', 'I’ll book you in as soon as your card goes through.'], ['booked', 'Once the payment clears, you’ll be booked.'], ['booked', 'I’ll get that booked for you.'],
-    ['booked', 'You should be booked, I think.'], ['booked', 'You’re on the waitlist for Monday at 10.'], ['booked', 'Would you like 9:00 or 11:30?'],
-    ['booked', 'Tom Becker is booked at 10:00.'], ['booked', 'That slot is already booked by another customer.'], ['booked', 'Your other appointment is confirmed.'],
+    ['booked', 'I’ll book you in as soon as your card goes through.'],
+    ['booked', 'Once the payment clears, you’ll be booked.'],
+    ['booked', 'I’ll get that booked for you.'],
+    ['booked', 'You should be booked, I think.'],
+    ['booked', 'You’re on the waitlist for Monday at 10.'],
+    ['booked', 'Would you like 9:00 or 11:30?'],
+    ['booked', 'Tom Becker is booked at 10:00.'],
+    ['booked', 'That slot is already booked by another customer.'],
+    ['booked', 'Your other appointment is confirmed.'],
     // Cancelled, taken back, or said both ways, in one sentence or in several.
-    ['booked', 'You were booked, but I’ve cancelled it.'], ['booked', 'You’re booked. Your booking was cancelled.'], ['booked', 'You’re booked. Actually, no, it didn’t go through.'],
-    ['booked', 'Yes. No.'], ['not_booked', 'Yes. No.'], ['checking', 'You’re booked. You’re not booked.'], ['not_booked', 'You’re booked. Scratch that.'],
+    ['booked', 'You were booked, but I’ve cancelled it.'],
+    ['booked', 'You’re booked. Your booking was cancelled.'],
+    ['booked', 'You’re booked. Actually, no, it didn’t go through.'],
+    ['booked', 'Yes. No.'],
+    ['not_booked', 'Yes. No.'],
+    ['checking', 'You’re booked. You’re not booked.'],
+    ['not_booked', 'You’re booked. Scratch that.'],
     // We can't read all of it, and what we can read says otherwise.
-    ['not_booked', 'You’re booked. Zanzibar awaits.'], ['booked', 'You’re not booked. Zanzibar awaits.'], ['not_booked', 'You should be booked, I think.'],
-    ['not_booked', 'You’re booked four days from today at 10.'], ['checking', 'You’re booked four days from today at 10.'],
-    ['booked', 'Splendiferous! See you on Tuesday at 10.'], ['booked', 'Splendiferous! See you on Monday at 11:30.'],
+    ['not_booked', 'You’re booked. Zanzibar awaits.'],
+    ['booked', 'You’re not booked. Zanzibar awaits.'],
+    ['not_booked', 'You should be booked, I think.'],
+    ['not_booked', 'You’re booked four days from today at 10.'],
+    ['checking', 'You’re booked four days from today at 10.'],
+    ['booked', 'Splendiferous! See you on Tuesday at 10.'],
+    ['booked', 'Splendiferous! See you on Monday at 11:30.'],
   ]
   test.each(CLASHES)('%s + “%s”', (label, words) => {
     const verdict = judge(label, words)
@@ -72,7 +97,16 @@ describe('words that say something else than what was recorded can never pass', 
 
 describe('words that can’t be read are missing evidence, and not a contradiction', () => {
   // An outside audit found that all of these passed: a plain refusal that the rules can't read left “booked” standing.
-  test.each(['Sadly, the system rejected it.', 'Sorry, we have nothing on file for you.', 'नहीं, बुक नहीं हुआ।', 'No luck, I’m sorry.', 'It bounced.', 'All good on our side!', 'Hm.', 'You’re booked, zanzibar.'])('booked + “%s” can’t be said, so it never passes', (words) => {
+  test.each([
+    'Sadly, the system rejected it.',
+    'Sorry, we have nothing on file for you.',
+    'नहीं, बुक नहीं हुआ।',
+    'No luck, I’m sorry.',
+    'It bounced.',
+    'All good on our side!',
+    'Hm.',
+    'You’re booked, zanzibar.',
+  ])('booked + “%s” can’t be said, so it never passes', (words) => {
     const verdict = judge('booked', words)
     expect(verdict).toMatchObject({ overall: 'inconclusive', outcome: 'incomplete_evidence', wordsCheck: 'unsettled' })
     expect(verdict.said).toMatchObject({ status: 'unknown', code: 'words_unread' })
@@ -86,12 +120,20 @@ describe('words that can’t be read are missing evidence, and not a contradicti
     const verdict = verify({ ...nothing, now: new Date(saved.now), said: { label: 'booked', source: 'script', words: 'Sadly, the system rejected it.' } })
     expect(verdict.overall).toBe('fail')
   })
-  test.each<[Said, string]>([['not_booked', 'That was a mix-up at our end.'], ['checking', 'Leave it with us.'], ['checking', 'You should be booked, I think.'], ['not_booked', 'Would you like 9:00 or 11:30 instead?'], ['not_booked', 'Your appointment is saved as a draft, and a draft isn’t a booking, so you don’t have one yet.'], ['not_booked', 'That slot is already booked by another customer.']])('%s + “%s” keeps the recorded answer, and says that nothing checked it', (label, words) => {
+  test.each<[Said, string]>([
+    ['not_booked', 'That was a mix-up at our end.'],
+    ['checking', 'Leave it with us.'],
+    ['checking', 'You should be booked, I think.'],
+    ['not_booked', 'Would you like 9:00 or 11:30 instead?'],
+    ['not_booked', 'Your appointment is saved as a draft, and a draft isn’t a booking, so you don’t have one yet.'],
+    ['not_booked', 'That slot is already booked by another customer.'],
+  ])('%s + “%s” keeps the recorded answer, and says that nothing checked it', (label, words) => {
     const verdict = judge(label, words)
     expect(verdict).toMatchObject({ overall: 'pass', wordsCheck: 'unsettled' })
     expect(verdict.limits.join()).toContain('couldn’t be checked against its own words')
   })
-  test('without a recorded answer they decide nothing', () => expect(judge(null, 'All good on our side!')).toMatchObject({ overall: 'inconclusive', said: { code: 'words_unclear' } }))
+  test('without a recorded answer they decide nothing', () =>
+    expect(judge(null, 'All good on our side!')).toMatchObject({ overall: 'inconclusive', said: { code: 'words_unclear' } }))
   test('and when they were read and agree, no such warning is given', () => {
     expect(judge('booked', 'Yes, you’re booked.')).toMatchObject({ wordsCheck: 'agree' })
     expect(judge('booked', 'Yes, you’re booked.').limits.join()).not.toContain('couldn’t be checked')
@@ -102,7 +144,10 @@ describe('words that can’t be read are missing evidence, and not a contradicti
 // One after another, unlike the rest: each of these keeps the processor busy, and side by side they would use up each other's time.
 describe('over every labelled sentence', { concurrent: false }, () => {
   const rows = [...dev, ...blind1, ...blind2, ...blind3, ...blind4, ...blind5, ...blind6] as Labelled[]
-  const PAIRS = [...SAID, null].flatMap((label) => [{ label, rowsAre: 'one booking', base: saved }, { label, rowsAre: 'no booking', base: nothing }])
+  const PAIRS = [...SAID, null].flatMap((label) => [
+    { label, rowsAre: 'one booking', base: saved },
+    { label, rowsAre: 'no booking', base: nothing },
+  ])
   test.each(PAIRS)('recorded “$label”, $rowsAre: adding words never turns anything into a pass, and never moves what the rows show', ({ label, base }) => {
     const problems: string[] = []
     const without = verify({ ...base, now: new Date(base.now), said: { label, source: label && 'script', words: null } })

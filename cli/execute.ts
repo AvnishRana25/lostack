@@ -27,7 +27,13 @@ export type RunRecord = {
   /** Redacted, and enough to judge the run again. */
   evidence: Pick<SessionView, 'setup' | 'intent' | 'attempts' | 'bookings' | 'said' | 'verdict'> | null
 }
-export type Options = { provenance: Provenance; limitCents: number; resume?: boolean; interrupted?: AbortSignal; onRun?: (record: RunRecord, done: number, total: number) => void }
+export type Options = {
+  provenance: Provenance
+  limitCents: number
+  resume?: boolean
+  interrupted?: AbortSignal
+  onRun?: (record: RunRecord, done: number, total: number) => void
+}
 export type Progress = { invocation: string; notRun: PlannedRun[]; spentCents: number }
 
 /** Longer than it takes to stop a program, children included. */
@@ -42,18 +48,32 @@ async function openEarlier(path: string, provenance: Provenance): Promise<Journa
   if (!earlier) throw new JournalError(`There is nothing to continue in ${path}.`)
   const start = 'To test it as it is now, run the same command without --resume.'
   if (!earlier.header.provenance) throw new JournalError(`These results don’t say what made them, so they can’t be continued. ${start}`)
-  if (earlier.unreadable.length) throw new JournalError(`${path} is damaged at line ${earlier.unreadable.join(', ')}. What those runs showed or cost isn’t known, so it can’t be continued. ${start}`)
+  if (earlier.unreadable.length)
+    throw new JournalError(
+      `${path} is damaged at line ${earlier.unreadable.join(', ')}. What those runs showed or cost isn’t known, so it can’t be continued. ${start}`,
+    )
   const changed = differences(earlier.header.provenance, provenance)
-  if (changed.length) throw new JournalError(`These results can’t be continued, because the old runs and the new ones wouldn’t be about the same thing:\n${changed.map((c) => `  - ${c}`).join('\n')}\n${start}`)
+  if (changed.length)
+    throw new JournalError(
+      `These results can’t be continued, because the old runs and the new ones wouldn’t be about the same thing:\n${changed.map((c) => `  - ${c}`).join('\n')}\n${start}`,
+    )
   return earlier
 }
 
-export async function execute(spec: Spec, path: string, drive: Drive, { provenance, limitCents, resume = false, interrupted, onRun = () => {} }: Options): Promise<Progress> {
+export async function execute(
+  spec: Spec,
+  path: string,
+  drive: Drive,
+  { provenance, limitCents, resume = false, interrupted, onRun = () => {} }: Options,
+): Promise<Progress> {
   const runs = plan(spec)
   const earlier = resume ? await openEarlier(path, provenance) : null
   const finished = new Set(earlier?.records.filter((r) => r.measures).map((r) => r.id))
   const queue = runs.filter((r) => !finished.has(r.id))
-  if (earlier && !queue.length) throw new JournalError(`Nothing is left to run. Every result in ${path} is from ${earlier.header.startedAt} or later. To see them, use “report”. To test again, leave out --resume.`)
+  if (earlier && !queue.length)
+    throw new JournalError(
+      `Nothing is left to run. Every result in ${path} is from ${earlier.header.startedAt} or later. To see them, use “report”. To test again, leave out --resume.`,
+    )
   if (earlier) await setAsideFragment(path, earlier)
   else await createJournal(path, { name: spec.name, fingerprint: fingerprint(spec), planned: runs.length, provenance })
   const invocation: Invocation = { type: 'invocation', id: stamp(), startedAt: new Date().toISOString() }
@@ -103,7 +123,15 @@ export async function execute(spec: Spec, path: string, drive: Drive, { provenan
 /** Null if somebody stopped it before there was a result. A paid conversation is always let finish, because it costs the same either way. */
 async function runOne(run: PlannedRun, drive: Drive, invocation: string, interrupted?: AbortSignal): Promise<RunRecord | null> {
   const startedAt = new Date()
-  const base = { id: run.id, cell: run.cell, agent: run.agent.label, scenario: run.scenario, kind: kindOf(run.agent), invocation, startedAt: startedAt.toISOString() }
+  const base = {
+    id: run.id,
+    cell: run.cell,
+    agent: run.agent.label,
+    scenario: run.scenario,
+    kind: kindOf(run.agent),
+    invocation,
+    startedAt: startedAt.toISOString(),
+  }
   const took = () => Date.now() - startedAt.getTime()
   const isPaid = centsFor(run) > 0
   try {
@@ -113,7 +141,15 @@ async function runOne(run: PlannedRun, drive: Drive, invocation: string, interru
     return { ...base, tookMs: took(), costCents, measures: measure(view), error: null, evidence: { setup, intent, attempts, bookings, said, verdict } }
   } catch (error) {
     if (interrupted?.aborted && !isPaid) return null
-    return { ...base, tookMs: took(), costCents: 0, measures: null, error: error instanceof Error ? error.message : String(error), failure: kindOfFailure(error), evidence: null }
+    return {
+      ...base,
+      tookMs: took(),
+      costCents: 0,
+      measures: null,
+      error: error instanceof Error ? error.message : String(error),
+      failure: kindOfFailure(error),
+      evidence: null,
+    }
   }
 }
 
@@ -123,7 +159,8 @@ async function unlessStopped<T>(work: Promise<T>, interrupted?: AbortSignal): Pr
   let onAbort: () => void = () => undefined
   const stopped = new Promise<never>((_, reject) => {
     onAbort = () => setTimeout(() => reject(new Error('Stopped.')), STOPPING_MS)
-    if (interrupted.aborted) onAbort() // while the run was being started
+    if (interrupted.aborted)
+      onAbort() // while the run was being started
     else interrupted.addEventListener('abort', onAbort, { once: true })
   })
   try {

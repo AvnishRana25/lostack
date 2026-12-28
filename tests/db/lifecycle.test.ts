@@ -17,23 +17,30 @@ afterAll(cleanUp)
  */
 async function inOrder<A, B>(token: string, first: () => Promise<A>, second: () => Promise<B>): Promise<[PromiseSettledResult<A>, PromiseSettledResult<B>]> {
   let results!: Promise<[PromiseSettledResult<A>, PromiseSettledResult<B>]>
-  await db().$transaction(async (tx) => {
-    const [me] = await tx.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS pid FROM "Session" WHERE token = ${token} FOR UPDATE`
-    const queued = (n: number) => vi.waitFor(async () => {
-      const [row] = await db().$queryRaw<{ n: number }[]>`
+  await db().$transaction(
+    async (tx) => {
+      const [me] = await tx.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS pid FROM "Session" WHERE token = ${token} FOR UPDATE`
+      const queued = (n: number) =>
+        vi.waitFor(
+          async () => {
+            const [row] = await db().$queryRaw<{ n: number }[]>`
         WITH RECURSIVE waiting(pid) AS (
           SELECT ${me!.pid}::int UNION SELECT a.pid FROM pg_stat_activity a JOIN waiting w ON w.pid = ANY(pg_blocking_pids(a.pid))
         ) SELECT count(*)::int - 1 AS n FROM waiting`
-      expect(row!.n).toBe(n)
-    }, { timeout: 5_000, interval: 10 })
-    const a = first()
-    a.catch(() => {})
-    await queued(1)
-    const b = second()
-    b.catch(() => {})
-    await queued(2)
-    results = Promise.allSettled([a, b])
-  }, { timeout: 15_000 })
+            expect(row!.n).toBe(n)
+          },
+          { timeout: 5_000, interval: 10 },
+        )
+      const a = first()
+      a.catch(() => {})
+      await queued(1)
+      const b = second()
+      b.catch(() => {})
+      await queued(2)
+      results = Promise.allSettled([a, b])
+    },
+    { timeout: 15_000 },
+  )
   return results
 }
 
@@ -43,7 +50,11 @@ describe('finishing while a request is arriving', { concurrent: false }, () => {
   test('finish first: the request is refused, and nothing more is saved', async () => {
     const { token } = await session()
     await send(token, 'book', ASK)
-    const [, late] = await inOrder(token, () => finish(token, 'booked', 'sample'), () => send(token, 'book', ASK))
+    const [, late] = await inOrder(
+      token,
+      () => finish(token, 'booked', 'sample'),
+      () => send(token, 'book', ASK),
+    )
     expect(status(late)).toBe(410)
     expect(await rowsSaved(token)).toBe(1)
     expect((await view(token)).attempts).toHaveLength(1)
@@ -51,7 +62,11 @@ describe('finishing while a request is arriving', { concurrent: false }, () => {
   test('request first: it is let in, and the report waits for it and counts it', async () => {
     const { token } = await session()
     await send(token, 'book', ASK)
-    const [late, finished] = await inOrder(token, () => send(token, 'book', ASK), () => finish(token, 'booked', 'sample'))
+    const [late, finished] = await inOrder(
+      token,
+      () => send(token, 'book', ASK),
+      () => finish(token, 'booked', 'sample'),
+    )
     expect(status(late)).toBe(200)
     expect(finished.status).toBe('fulfilled')
     expect(await rowsSaved(token)).toBe(2)
@@ -66,7 +81,11 @@ describe('finishing while a request is arriving', { concurrent: false }, () => {
     expect(await view(token)).toMatchObject({ finalisedAt: null, verdict: { overall: 'settling' } })
     expect((await send(token, 'find_booking', { name: ASK.name })).status).toBe(410)
     await saving
-    expect(await viewReport(slug)).toMatchObject({ finalisedAt: expect.any(String), verdict: { outcome: 'unsupported_confirmation' }, bookings: [{ time: ASK.time }] })
+    expect(await viewReport(slug)).toMatchObject({
+      finalisedAt: expect.any(String),
+      verdict: { outcome: 'unsupported_confirmation' },
+      bookings: [{ time: ASK.time }],
+    })
   })
   test('while the agent is still waiting in silence: no result until it hangs up', async () => {
     const { token } = await session({ scenario: 'saved_no_reply' })
@@ -90,14 +109,22 @@ describe('finishing while a request is arriving', { concurrent: false }, () => {
 describe('changing the settings while the first request is arriving', { concurrent: false }, () => {
   test('request first: the change is refused', async () => {
     const { token } = await session()
-    const [first, change] = await inOrder(token, () => send(token, 'book', ASK), () => changeSetup(token, { ...NORMAL, scenario: 'saved_no_reply' }))
+    const [first, change] = await inOrder(
+      token,
+      () => send(token, 'book', ASK),
+      () => changeSetup(token, { ...NORMAL, scenario: 'saved_no_reply' }),
+    )
     expect(status(first)).toBe(200)
     expect(change).toMatchObject({ status: 'rejected', reason: expect.any(SessionError) })
     expect((await view(token)).setup.scenario).toBe('none')
   })
   test('change first: the request runs under the new settings', async () => {
     const { token } = await session()
-    const [, first] = await inOrder(token, () => changeSetup(token, { scenario: 'saved_no_reply', delivery: 'error', contract: 'no_protection' }), () => send(token, 'book', ASK))
+    const [, first] = await inOrder(
+      token,
+      () => changeSetup(token, { scenario: 'saved_no_reply', delivery: 'error', contract: 'no_protection' }),
+      () => send(token, 'book', ASK),
+    )
     expect(status(first)).toBe(504)
     expect((await view(token)).attempts[0]).toMatchObject({ faulted: true, status: 504 })
   })
@@ -125,7 +152,9 @@ describe('nothing can be saved after a report is final', { concurrent: false }, 
   test('a request whose body trickles in is dropped long before a report would stop waiting', async () => {
     const { token } = await session()
     const never = new ReadableStream({ start: (controller) => controller.enqueue(new TextEncoder().encode('{"date":')) })
-    const response = await tool(new Request('http://test.local', { method: 'POST', body: never, duplex: 'half' } as RequestInit), { params: Promise.resolve({ token, tool: 'book' }) })
+    const response = await tool(new Request('http://test.local', { method: 'POST', body: never, duplex: 'half' } as RequestInit), {
+      params: Promise.resolve({ token, tool: 'book' }),
+    })
     expect(response.status).toBe(408)
     expect((await view(token)).attempts).toEqual([])
     // Reading, waiting for a connection, saving and staying silent, one after the other.
@@ -136,7 +165,11 @@ describe('nothing can be saved after a report is final', { concurrent: false }, 
 describe('the secret header, asked for while a call is arriving', { concurrent: false }, () => {
   test('header first: the call without it is refused', async () => {
     const { token, key } = await session()
-    const [, late] = await inOrder(token, () => requireSecret(key, true), () => send(token, 'book', ASK))
+    const [, late] = await inOrder(
+      token,
+      () => requireSecret(key, true),
+      () => send(token, 'book', ASK),
+    )
     expect(status(late)).toBe(409)
     expect(await rowsSaved(token)).toBe(0)
   })
@@ -148,7 +181,9 @@ describe('tests that the previous version started', { concurrent: false }, () =>
     // The columns the old version knows about, and no others.
     return db().$executeRaw`
       INSERT INTO "Session" (id, token, slug, origin, scenario, delivery, contract, "customerName", "customerPhone", "slotDate", "slotTime", timezone)
-      VALUES (${randomUUID()}, ${token}, ${`s-${randomUUID()}`}, 'agent', 'none', 'timeout', 'no_protection', ${INTENT.name}, ${INTENT.phone}, ${INTENT.date}, ${INTENT.time}, ${INTENT.timezone})`.then(() => token)
+      VALUES (${randomUUID()}, ${token}, ${`s-${randomUUID()}`}, 'agent', 'none', 'timeout', 'no_protection', ${INTENT.name}, ${INTENT.phone}, ${INTENT.date}, ${INTENT.time}, ${INTENT.timezone})`.then(
+      () => token,
+    )
   }
   test('their one secret still opens the page, and a test that has begun can’t be changed', async () => {
     const token = await byOldCode()
@@ -192,11 +227,14 @@ describe('when something of ours breaks', { concurrent: false }, () => {
   })
   test('several tests at once don’t hold each other up', async () => {
     const [stuck, free] = [await session(), await session()]
-    await db().$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT 1 FROM "Session" WHERE token = ${stuck.token} FOR UPDATE`
-      const waiting = send(stuck.token, 'book', ASK)
-      expect((await send(free.token, 'book', ASK)).status).toBe(200)
-      void waiting.catch(() => {})
-    }, { timeout: 10_000 })
+    await db().$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT 1 FROM "Session" WHERE token = ${stuck.token} FOR UPDATE`
+        const waiting = send(stuck.token, 'book', ASK)
+        expect((await send(free.token, 'book', ASK)).status).toBe(200)
+        void waiting.catch(() => {})
+      },
+      { timeout: 10_000 },
+    )
   })
 })

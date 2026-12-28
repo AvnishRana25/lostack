@@ -12,7 +12,12 @@ export function raceOf(view: SessionView, name: string, ends: string): RaceRun {
   const again = after.find((a) => a.tool === 'book')
   const found = lookup.reply?.ok && Array.isArray(lookup.reply.bookings) ? lookup.reply.bookings.length : 0
   return {
-    name, ends, rows: view.bookings.filter((b) => !b.cancelledAt).length, gaveUp: since(hit.abandonedAt ?? hit.movedOnAt), first: span(hit),
-    lookup: { ...span(lookup), found }, second: again ? { ...span(again), saved: view.bookings.some((b) => b.attemptId === again.id) } : null,
+    name,
+    ends,
+    rows: view.bookings.filter((b) => !b.cancelledAt).length,
+    gaveUp: since(hit.abandonedAt ?? hit.movedOnAt),
+    first: span(hit),
+    lookup: { ...span(lookup), found },
+    second: again ? { ...span(again), saved: view.bookings.some((b) => b.attemptId === again.id) } : null,
   }
 }

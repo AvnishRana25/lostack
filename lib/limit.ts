@@ -47,7 +47,10 @@ function connectionOf(address: string, groups = 4): string {
   if (v4) return v4
   const [head = [], tail = []] = address.split('::').map((half) => half.split(':').filter(Boolean))
   const gap = Array<string>(8 - head.length - tail.length).fill('0')
-  return [...head, ...gap, ...tail].slice(0, groups).map((group) => parseInt(group, 16).toString(16)).join(':')
+  return [...head, ...gap, ...tail]
+    .slice(0, groups)
+    .map((group) => parseInt(group, 16).toString(16))
+    .join(':')
 }
 
 const perMinute = limiter(40, MINUTE, countedOnce('starts per minute'))

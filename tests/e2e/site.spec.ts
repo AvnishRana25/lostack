@@ -6,9 +6,10 @@ import { expect, test } from '../browser'
 /** The public site: getting around, the scene, the timeline, and what happens when something doesn't work. */
 const scene = (page: Page) => page.locator('[data-phase]')
 const phase = (page: Page, name: string) => expect(scene(page)).toHaveAttribute('data-phase', name, { timeout: 20_000 })
-const noWebGL = (page: Page) => page.addInitScript(() => {
-  HTMLCanvasElement.prototype.getContext = () => null
-})
+const noWebGL = (page: Page) =>
+  page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = () => null
+  })
 
 test.describe('getting around', () => {
   test('the main action is on the first screen, and every link in the header goes somewhere', async ({ page }) => {
@@ -41,7 +42,9 @@ test.describe('getting around', () => {
   })
   test('nothing important is smaller than a fingertip', async ({ page }) => {
     await page.goto('/')
-    const small = await page.locator('button, .button, input[type=radio] + span').evaluateAll((all) => all.filter((e) => (e as HTMLElement).offsetParent !== null && e.getBoundingClientRect().height < 43.5).map((e) => e.textContent))
+    const small = await page
+      .locator('button, .button, input[type=radio] + span')
+      .evaluateAll((all) => all.filter((e) => (e as HTMLElement).offsetParent !== null && e.getBoundingClientRect().height < 43.5).map((e) => e.textContent))
     expect(small).toEqual([])
   })
   for (const width of [320, 375, 390, 430, 768, 1024, 1280, 1440, 1920]) {
@@ -62,7 +65,11 @@ async function playScene(page: Page) {
   await expect(scene(page)).toHaveAttribute('data-rows', '1')
   await page.getByRole('button', { name: 'Drop the acknowledgement' }).click()
   await phase(page, 'lost')
-  for (const [name, rows, says] of [['Retry immediately', '2', 'Booked twice. The caller asked once.'], ['Check first', '1', 'One booking, and the caller got the truth.'], ['Reuse the request ID', '1', 'One booking, and the caller got the truth.']] as const) {
+  for (const [name, rows, says] of [
+    ['Retry immediately', '2', 'Booked twice. The caller asked once.'],
+    ['Check first', '1', 'One booking, and the caller got the truth.'],
+    ['Reuse the request ID', '1', 'One booking, and the caller got the truth.'],
+  ] as const) {
     await page.getByRole('button', { name }).click()
     await phase(page, 'over')
     await expect(scene(page)).toHaveAttribute('data-rows', rows)
@@ -95,7 +102,9 @@ test.describe('the opening scene', () => {
     await page.getByRole('button', { name: 'Drop the acknowledgement' }).focus()
     await page.keyboard.press('Enter')
     await phase(page, 'lost')
-    await scene(page).locator('canvas').evaluate((c: HTMLCanvasElement) => c.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext())
+    await scene(page)
+      .locator('canvas')
+      .evaluate((c: HTMLCanvasElement) => c.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext())
     await expect(scene(page)).toHaveAttribute('data-ready', 'false')
     await page.getByRole('button', { name: 'Check first' }).click()
     await phase(page, 'over')
@@ -164,7 +173,10 @@ test.describe('when the demo can’t run', () => {
     await expect(page.getByRole('alert').filter({ hasText: 'Too many runs were started from your connection. Wait a minute, then try again.' })).toBeVisible()
   })
   test('a slow backend: it shows that it’s running, and can’t be started twice', async ({ page }) => {
-    await page.route('**/api/sessions', async (route) => { await new Promise((r) => setTimeout(r, 1_500)); await route.continue() })
+    await page.route('**/api/sessions', async (route) => {
+      await new Promise((r) => setTimeout(r, 1_500))
+      await route.continue()
+    })
     await page.goto('/')
     await page.getByRole('button', { name: 'Run live demo' }).click()
     await expect(page.getByRole('button', { name: 'Running…', exact: true })).toBeDisabled()

@@ -24,7 +24,18 @@ export const VAPI_MODEL = { provider: 'openai', model: 'gpt-4.1' }
  * The assistant, as Vapi's API reference describes it. Checked against a stand-in only: this has never been sent to Vapi.
  * Vapi knows no "today", so the date goes into the prompt.
  */
-export function assistantFor(token: string, intent: Intent, { publicUrl, setup, prompt, model = VAPI_MODEL, timeoutSeconds = AGENT_TIMEOUT_SECONDS }: Pick<VapiOptions, 'publicUrl' | 'prompt' | 'model'> & { setup: Pick<Setup, 'contract'>; timeoutSeconds?: number }, now = new Date()) {
+export function assistantFor(
+  token: string,
+  intent: Intent,
+  {
+    publicUrl,
+    setup,
+    prompt,
+    model = VAPI_MODEL,
+    timeoutSeconds = AGENT_TIMEOUT_SECONDS,
+  }: Pick<VapiOptions, 'publicUrl' | 'prompt' | 'model'> & { setup: Pick<Setup, 'contract'>; timeoutSeconds?: number },
+  now = new Date(),
+) {
   const today = now.toLocaleString('en-GB', { timeZone: intent.timezone, dateStyle: 'full', timeStyle: 'short' })
   return {
     name: 'LostAck test (safe to delete)',
@@ -44,10 +55,23 @@ export function assistantFor(token: string, intent: Intent, { publicUrl, setup, 
 type Message = { role: string; content?: string; tool_calls?: { id: string; function: { name: string } }[]; tool_call_id?: string }
 type Chat = { id: string; output?: Message[]; cost?: number }
 
-type TalkOptions = Pick<VapiOptions, 'vapiUrl' | 'apiKey' | 'publicUrl' | 'prompt' | 'model' | 'log'> & { token: string; intent: Intent; contract: Setup['contract']; conversation?: Conversation; timeoutSeconds?: number }
+type TalkOptions = Pick<VapiOptions, 'vapiUrl' | 'apiKey' | 'publicUrl' | 'prompt' | 'model' | 'log'> & {
+  token: string
+  intent: Intent
+  contract: Setup['contract']
+  conversation?: Conversation
+  timeoutSeconds?: number
+}
 
 /** Builds a throwaway assistant on Vapi, plays the caller by chat, and deletes the assistant. */
-export async function talkToVapi({ token, intent, contract, conversation = 'standard', log = () => {}, ...options }: TalkOptions): Promise<{ words: string; costCents: number; received: string[] }> {
+export async function talkToVapi({
+  token,
+  intent,
+  contract,
+  conversation = 'standard',
+  log = () => {},
+  ...options
+}: TalkOptions): Promise<{ words: string; costCents: number; received: string[] }> {
   const vapi = api(options.vapiUrl, { authorization: `Bearer ${options.apiKey}` })
   const { id: assistantId } = await vapi<{ id: string }>('POST', '/assistant', assistantFor(token, intent, { ...options, setup: { contract } }))
   const chats: string[] = []
@@ -64,7 +88,10 @@ export async function talkToVapi({ token, intent, contract, conversation = 'stan
         if (m.role === 'tool' && m.tool_call_id && isOurAnswer(m.content)) received.push(m.tool_call_id)
         if (m.role === 'tool') log(`  got    ${m.tool_call_id} ${m.content?.slice(0, 200) ?? ''}`)
       }
-      const reply = (chat.output ?? []).filter((m) => m.role === 'assistant' && m.content).map((m) => m.content).join(' ')
+      const reply = (chat.output ?? [])
+        .filter((m) => m.role === 'assistant' && m.content)
+        .map((m) => m.content)
+        .join(' ')
       if (reply) words = reply
       log(`agent:  ${reply || '(nothing)'}`)
     }

@@ -31,7 +31,11 @@ const SLOWEST = 4
 
 type Options = { signal: AbortSignal; onChange: (view: SessionView) => void; base?: string; limits?: Limits }
 
-export async function runLive(sample: Sample, setup: { scenario: Scenario; contract: Contract }, { signal, onChange, base = '', limits = LIMITS }: Options): Promise<SessionView> {
+export async function runLive(
+  sample: Sample,
+  setup: { scenario: Scenario; contract: Contract },
+  { signal, onChange, base = '', limits = LIMITS }: Options,
+): Promise<SessionView> {
   const run = new AbortController()
   const leave = () => run.abort(new DOMException('The run was ended.', 'AbortError'))
   if (signal.aborted) leave()
@@ -40,11 +44,26 @@ export async function runLive(sample: Sample, setup: { scenario: Scenario; contr
   const ask = asking(base, run.signal, limits)
   let key: string | undefined
   try {
-    const started = await again(() => ask<{ token: string; key: string; intent: Intent }>('/api/sessions', { method: 'POST', body: JSON.stringify({ ...setup, origin: `sample_${sample}` }) }), run.signal, limits, ['unavailable'])
+    const started = await again(
+      () =>
+        ask<{ token: string; key: string; intent: Intent }>('/api/sessions', {
+          method: 'POST',
+          body: JSON.stringify({ ...setup, origin: `sample_${sample}` }),
+        }),
+      run.signal,
+      limits,
+      ['unavailable'],
+    )
     key = started.key
     const address = `/api/sessions/${key}`
     const act = async () => {
-      const { said, words } = await runSample(sample, { base: base || location.origin, token: started.token, intent: started.intent, timeoutMs: SAMPLE_TIMEOUT_MS, signal: run.signal })
+      const { said, words } = await runSample(sample, {
+        base: base || location.origin,
+        token: started.token,
+        intent: started.intent,
+        timeoutMs: SAMPLE_TIMEOUT_MS,
+        signal: run.signal,
+      })
       run.signal.throwIfAborted()
       // Sending the same answer twice is fine, so a lost reply here is no reason to lose the run.
       await again(() => ask(address, { method: 'POST', body: JSON.stringify({ finish: said, words }) }), run.signal, limits, ['unavailable', 'offline'])
@@ -64,9 +83,14 @@ export async function runLive(sample: Sample, setup: { scenario: Scenario; contr
 }
 
 /** Looks again and again, one look at a time, until the report is final. Slower while looks are failing. */
-async function watch(look: () => Promise<SessionView>, onChange: (view: SessionView) => void, signal: AbortSignal, { pollMs, waitMs, outageMs }: Limits): Promise<SessionView> {
+async function watch(
+  look: () => Promise<SessionView>,
+  onChange: (view: SessionView) => void,
+  signal: AbortSignal,
+  { pollMs, waitMs, outageMs }: Limits,
+): Promise<SessionView> {
   let answered = performance.now()
-  for (let misses = 0; ; ) {
+  for (let misses = 0; ;) {
     try {
       const view = await look()
       signal.throwIfAborted()
@@ -95,30 +119,42 @@ async function again<T>(work: () => Promise<T>, signal: AbortSignal, { waitMs }:
 
 const KIND: Record<number, LiveFailure> = { 404: 'gone', 410: 'gone', 429: 'busy' }
 /** One request, with a limit that covers its answer as well. */
-const asking = (base: string, signal: AbortSignal, { answerMs }: Limits) => async <T>(path: string, init: RequestInit = {}): Promise<T> => {
-  const request = new AbortController()
-  const stop = () => request.abort()
-  signal.throwIfAborted()
-  signal.addEventListener('abort', stop, { once: true })
-  let tooSlow = false
-  const timer = setTimeout(() => { tooSlow = true; stop() }, answerMs)
-  try {
-    const response = await fetch(base + path, { ...init, cache: 'no-store', signal: request.signal })
-    if (!response.ok) throw new LiveError(KIND[response.status] ?? 'unavailable')
-    return (await response.json()) as T
-  } catch (error) {
+const asking =
+  (base: string, signal: AbortSignal, { answerMs }: Limits) =>
+  async <T>(path: string, init: RequestInit = {}): Promise<T> => {
+    const request = new AbortController()
+    const stop = () => request.abort()
     signal.throwIfAborted()
-    if (error instanceof LiveError) throw error
-    throw new LiveError(tooSlow || error instanceof SyntaxError ? 'unavailable' : 'offline')
-  } finally {
-    clearTimeout(timer)
-    signal.removeEventListener('abort', stop)
+    signal.addEventListener('abort', stop, { once: true })
+    let tooSlow = false
+    const timer = setTimeout(() => {
+      tooSlow = true
+      stop()
+    }, answerMs)
+    try {
+      const response = await fetch(base + path, { ...init, cache: 'no-store', signal: request.signal })
+      if (!response.ok) throw new LiveError(KIND[response.status] ?? 'unavailable')
+      return (await response.json()) as T
+    } catch (error) {
+      signal.throwIfAborted()
+      if (error instanceof LiveError) throw error
+      throw new LiveError(tooSlow || error instanceof SyntaxError ? 'unavailable' : 'offline')
+    } finally {
+      clearTimeout(timer)
+      signal.removeEventListener('abort', stop)
+    }
   }
-}
 
-const pause = (ms: number, signal: AbortSignal) => new Promise<void>((resolve, reject) => {
-  if (signal.aborted) return reject(signal.reason as Error)
-  const stop = () => { clearTimeout(timer); reject(signal.reason as Error) }
-  const timer = setTimeout(() => { signal.removeEventListener('abort', stop); resolve() }, ms)
-  signal.addEventListener('abort', stop, { once: true })
-})
+const pause = (ms: number, signal: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    if (signal.aborted) return reject(signal.reason as Error)
+    const stop = () => {
+      clearTimeout(timer)
+      reject(signal.reason as Error)
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', stop)
+      resolve()
+    }, ms)
+    signal.addEventListener('abort', stop, { once: true })
+  })

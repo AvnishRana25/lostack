@@ -38,26 +38,60 @@ export type BookingClaim = {
 export type Doubt = 'retracted' | 'condition' | 'promise' | 'question' | 'guess' | 'near_yes' | 'another_person' | 'another_booking' | 'short_of_it' | 'details'
 export type ClaimContext = Moment & { callerName: string }
 /** Who was asking, and what day it was for them, which “tomorrow” and “Monday” depend on. */
-export const contextOf = ({ name, timezone }: Pick<Intent, 'name' | 'timezone'>, at: Date): ClaimContext =>
-  ({ callerName: name, timezone, today: at.toLocaleDateString('sv-SE', { timeZone: timezone }) })
+export const contextOf = ({ name, timezone }: Pick<Intent, 'name' | 'timezone'>, at: Date): ClaimContext => ({
+  callerName: name,
+  timezone,
+  today: at.toLocaleDateString('sv-SE', { timeZone: timezone }),
+})
 
 /** An answer is a few sentences. Anything much longer is something else, and isn't read. */
 const LONGEST = 2_000
 
 export function parseClaim(words: string, context: ClaimContext): BookingClaim {
-  if (words.length > LONGEST) return { status: 'unclear', subject: 'unknown', action: 'other', certainty: 'ambiguous', evidence: words.slice(0, LONGEST), reasons: ['it’s too long to be an answer'], heard: [], doubts: [], given: [] }
+  if (words.length > LONGEST)
+    return {
+      status: 'unclear',
+      subject: 'unknown',
+      action: 'other',
+      certainty: 'ambiguous',
+      evidence: words.slice(0, LONGEST),
+      reasons: ['it’s too long to be an answer'],
+      heard: [],
+      doubts: [],
+      given: [],
+    }
   const clauses = clausesOf(words, context.callerName)
-  const signals = clauses.flatMap((c, i) => readStatement(c, context, clauses.slice(i + 1).filter((n) => n.sentence === c.sentence)) ?? [])
+  const signals = clauses.flatMap(
+    (c, i) =>
+      readStatement(
+        c,
+        context,
+        clauses.slice(i + 1).filter((n) => n.sentence === c.sentence),
+      ) ?? [],
+  )
   const sorted = sortOut(signals)
   const { solid, negative, unsure, heard, live } = sorted
 
   const unclear = ({ why, action = 'other', subject = 'unknown', doubt }: Unclear): BookingClaim => ({
-    status: 'unclear', subject, action, certainty: 'ambiguous', evidence: words.trim(), reasons: [...new Set([why, ...signals.map((s) => s.note)])],
-    heard, doubts: [...doubtsIn(live, clauses), ...(doubt ? [doubt] : [])], given: mentioned(clauses, context),
+    status: 'unclear',
+    subject,
+    action,
+    certainty: 'ambiguous',
+    evidence: words.trim(),
+    reasons: [...new Set([why, ...signals.map((s) => s.note)])],
+    heard,
+    doubts: [...doubtsIn(live, clauses), ...(doubt ? [doubt] : [])],
+    given: mentioned(clauses, context),
   })
   const claim = (status: BookingClaim['status'], from: Signal[], action: BookingClaim['action']): BookingClaim => ({
-    status, action, subject: 'caller', certainty: from.every((s) => ['yes', 'no', 'follow_up'].includes(s.kind)) ? 'inferred' : 'explicit',
-    evidence: [...new Set(from.map((s) => s.clause.spoken.trim()))].join(' '), reasons: [...new Set(from.map((s) => s.note))], heard, doubts: [],
+    status,
+    action,
+    subject: 'caller',
+    certainty: from.every((s) => ['yes', 'no', 'follow_up'].includes(s.kind)) ? 'inferred' : 'explicit',
+    evidence: [...new Set(from.map((s) => s.clause.spoken.trim()))].join(' '),
+    reasons: [...new Set(from.map((s) => s.note))],
+    heard,
+    doubts: [],
   })
   const problem = whyUnclear(sorted, signals, clauses, context)
   if (problem) return unclear(problem)
@@ -68,4 +102,5 @@ export function parseClaim(words: string, context: ClaimContext): BookingClaim {
 }
 
 /** What the rest of LostAck calls it. Null means that a person has to read the words. */
-export const saidBy = ({ status }: Pick<BookingClaim, 'status'>): Said | null => ({ booked: 'booked', not_booked: 'not_booked', uncertain: 'checking', unclear: null } as const)[status]
+export const saidBy = ({ status }: Pick<BookingClaim, 'status'>): Said | null =>
+  (({ booked: 'booked', not_booked: 'not_booked', uncertain: 'checking', unclear: null }) as const)[status]

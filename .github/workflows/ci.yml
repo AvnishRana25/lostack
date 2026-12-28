@@ -39,6 +39,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile # also generates the Prisma client
+      - run: pnpm format:check
       - run: pnpm db:migrate
       - name: The migrations produce exactly the schema
         run: pnpm db:drift

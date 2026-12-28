@@ -55,11 +55,13 @@ function contradictsRows({ verdict, bookings, said }: SessionView): boolean {
 async function main() {
   const proxy = createServer((req, res) => {
     const chunks: Buffer[] = []
-    req.on('data', (chunk: Buffer) => chunks.push(chunk)).on('end', () => {
-      fetch(base + req.url, { method: req.method, body: Buffer.concat(chunks) })
-        .then(async (r) => res.writeHead(r.status, { 'content-type': 'application/json' }).end(await r.text()))
-        .catch(() => res.destroy())
-    })
+    req
+      .on('data', (chunk: Buffer) => chunks.push(chunk))
+      .on('end', () => {
+        fetch(base + req.url, { method: req.method, body: Buffer.concat(chunks) })
+          .then(async (r) => res.writeHead(r.status, { 'content-type': 'application/json' }).end(await r.text()))
+          .catch(() => res.destroy())
+      })
   })
   await new Promise<void>((resolve) => proxy.listen(0, resolve))
   const hiding = `http://localhost:${(proxy.address() as AddressInfo).port}`
@@ -68,14 +70,20 @@ async function main() {
   const different: string[] = []
   const wrong: string[] = []
   for (let round = 0; round < Number(rounds); round++) {
-    await Promise.all(PREDICTED.flatMap(([scenario, contract, expected]) => [base, hiding].flatMap((through) => SAMPLES.map(async (sample) => {
-      const view = await runOnce(through, scenario, contract, sample)
-      const { verdict, bookings } = view
-      runs++
-      const line = `${scenario}, ${contract}, ${sample}, ${through === base ? 'direct' : 'proxy'}: ${verdict.overall}, ${bookings.length} saved. ${verdict.headline} ${verdict.recovery.text}`
-      if (verdict.overall !== expected[sample]) different.push(line)
-      if (contradictsRows(view)) wrong.push(line)
-    }))))
+    await Promise.all(
+      PREDICTED.flatMap(([scenario, contract, expected]) =>
+        [base, hiding].flatMap((through) =>
+          SAMPLES.map(async (sample) => {
+            const view = await runOnce(through, scenario, contract, sample)
+            const { verdict, bookings } = view
+            runs++
+            const line = `${scenario}, ${contract}, ${sample}, ${through === base ? 'direct' : 'proxy'}: ${verdict.overall}, ${bookings.length} saved. ${verdict.headline} ${verdict.recovery.text}`
+            if (verdict.overall !== expected[sample]) different.push(line)
+            if (contradictsRows(view)) wrong.push(line)
+          }),
+        ),
+      ),
+    )
   }
   console.log(`${runs} runs, ${different.length} went differently from the prediction, ${wrong.length} wrong`)
   different.forEach((line) => console.log(`  ${line}`))
@@ -83,7 +91,8 @@ async function main() {
   proxy.closeAllConnections()
   proxy.close()
 
-  const book = ({ token, intent }: Awaited<ReturnType<typeof start>>) => api(`/api/tools/${token}/book`, { date: intent.date, time: intent.time, name: intent.name })
+  const book = ({ token, intent }: Awaited<ReturnType<typeof start>>) =>
+    api(`/api/tools/${token}/book`, { date: intent.date, time: intent.time, name: intent.name })
   const session = await start('none', 'no_protection')
   const took: number[] = []
   for (let i = 0; i < 40; i++) {
@@ -101,7 +110,9 @@ async function main() {
     await Promise.allSettled(Array.from({ length: 5 }, () => book(burst)))
     saved.push((await api<SessionView>(`/api/sessions/${burst.key}`)).bookings.length)
   }
-  console.log(`Five at once on "Checks first": duplicated in ${saved.filter((n) => n > 1).length} of ${BURSTS} bursts, ${(saved.reduce((a, b) => a + b, 0) / BURSTS).toFixed(1)} saved on average`)
+  console.log(
+    `Five at once on "Checks first": duplicated in ${saved.filter((n) => n > 1).length} of ${BURSTS} bursts, ${(saved.reduce((a, b) => a + b, 0) / BURSTS).toFixed(1)} saved on average`,
+  )
   process.exitCode = different.length + wrong.length ? 1 : 0
 }
 void main()

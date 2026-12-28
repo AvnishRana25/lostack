@@ -20,10 +20,14 @@ const idText = (id: string) => (id.startsWith('request ID ') ? id : `request ID 
 function asked({ tool, args, outcome }: AttemptRow): string {
   if (outcome === 'bad_request') return `Called ${tool} with details the calendar couldn’t read`
   switch (tool) {
-    case 'check_slots': return `What’s free on ${args.date}?`
-    case 'book': return `Book ${args.date} at ${args.time} for ${args.name}${args.request_id ? `, ${idText(args.request_id)}` : ''}`
-    case 'find_booking': return `Is there a booking for ${args.name ?? args.phone}?`
-    case 'cancel_booking': return `Cancel ${args.booking_id}`
+    case 'check_slots':
+      return `What’s free on ${args.date}?`
+    case 'book':
+      return `Book ${args.date} at ${args.time} for ${args.name}${args.request_id ? `, ${idText(args.request_id)}` : ''}`
+    case 'find_booking':
+      return `Is there a booking for ${args.name ?? args.phone}?`
+    case 'cancel_booking':
+      return `Cancel ${args.booking_id}`
   }
 }
 
@@ -31,18 +35,30 @@ function did({ outcome, reply, receivedAt, settledAt }: AttemptRow): string {
   if (!settledAt) return 'Still working on it.'
   const took = Date.parse(settledAt) - Date.parse(receivedAt)
   switch (outcome) {
-    case 'saved': return took > 300 ? `Saved it, ${(took / 1000).toFixed(1)} s later.` : 'Saved it.'
-    case 'not_saved': return 'Started saving, then undid it.'
-    case 'already_saved': return 'Recognised the request ID. Saved nothing new.'
-    case 'slot_taken': return 'Refused: the slot is already booked.'
-    case 'key_reused': return 'Refused: that request ID belongs to another booking.'
-    case 'already_cancelled': return 'Refused: the booking that request made has been cancelled.'
-    case 'not_offered': return 'Refused: it has no appointment at that time.'
-    case 'lostack_error': return 'LostAck failed here. This wasn’t part of the test.'
-    case 'cancelled': return 'Cancelled it.'
-    case 'not_found': return 'Found nothing to cancel.'
-    case 'bad_request': return 'Refused to read it.'
-    default: return reply?.ok && Array.isArray(reply.bookings) ? `Found ${reply.bookings.length}.` : 'Looked it up.'
+    case 'saved':
+      return took > 300 ? `Saved it, ${(took / 1000).toFixed(1)} s later.` : 'Saved it.'
+    case 'not_saved':
+      return 'Started saving, then undid it.'
+    case 'already_saved':
+      return 'Recognised the request ID. Saved nothing new.'
+    case 'slot_taken':
+      return 'Refused: the slot is already booked.'
+    case 'key_reused':
+      return 'Refused: that request ID belongs to another booking.'
+    case 'already_cancelled':
+      return 'Refused: the booking that request made has been cancelled.'
+    case 'not_offered':
+      return 'Refused: it has no appointment at that time.'
+    case 'lostack_error':
+      return 'LostAck failed here. This wasn’t part of the test.'
+    case 'cancelled':
+      return 'Cancelled it.'
+    case 'not_found':
+      return 'Found nothing to cancel.'
+    case 'bad_request':
+      return 'Refused to read it.'
+    default:
+      return reply?.ok && Array.isArray(reply.bookings) ? `Found ${reply.bookings.length}.` : 'Looked it up.'
   }
 }
 
