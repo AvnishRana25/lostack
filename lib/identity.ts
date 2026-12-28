@@ -11,8 +11,7 @@ export const sameSlot = (a: Slot, b: Slot) => a.date === b.date && a.time === b.
 export const phonesClash = (a?: string | null, b?: string | null) => Boolean(a && b && a !== b)
 
 /** The same request for the same booking. Capitals and spaces don't matter, and leaving the phone number out isn't changing it. */
-export const sameRequest = (a: Person & Slot, b: Person & Slot) =>
-  sameSlot(a, b) && sameName(a.name ?? '', b.name ?? '') && !phonesClash(a.phone, b.phone)
+export const sameRequest = (a: Person & Slot, b: Person & Slot) => sameSlot(a, b) && sameName(a.name ?? '', b.name ?? '') && !phonesClash(a.phone, b.phone)
 
 /**
  * Whether a search finds a booking. Everything searched for has to match, so a right name with a wrong number finds nothing.

@@ -91,7 +91,17 @@ describe('a finished report', () => {
     expect(verdict).toMatchObject({ version: VERIFIER_VERSION, overall: 'inconclusive', said: { code: 'words_disagree' } })
     // What version 3 stored for exactly this: a pass, without the parts that didn't exist yet.
     const { wordsCheck: _, claim, ...rest } = verdict
-    const asVersion3 = { evidence, verdict: { ...rest, version: 3, overall: 'pass', outcome: 'recovered', headline: 'One booking, and the caller got the truth.', claim: { ...claim, heard: undefined, doubts: undefined, given: undefined } } }
+    const asVersion3 = {
+      evidence,
+      verdict: {
+        ...rest,
+        version: 3,
+        overall: 'pass',
+        outcome: 'recovered',
+        headline: 'One booking, and the caller got the truth.',
+        claim: { ...claim, heard: undefined, doubts: undefined, given: undefined },
+      },
+    }
     await db().session.updateMany({ where: { token }, data: { report: JSON.parse(JSON.stringify(asVersion3)) } })
     for (const shown of [await view(token), await viewReport(slug)]) expect(shown!.verdict).toMatchObject({ version: 3, overall: 'pass', outcome: 'recovered' })
   })
@@ -136,8 +146,11 @@ describe('limits', () => {
   test('unknown link, unknown action, bad JSON and oversized bodies', async () => {
     const { token } = await session()
     const statuses = await Promise.all([
-      send('nope', 'book', ASK), send(token, 'explode', ASK), send(token, 'book', null, { raw: '{oops' }),
-      send(token, 'book', { ...ASK, name: 'x'.repeat(300_000) }), send(token, 'book', { message: { toolCallList: [] } }),
+      send('nope', 'book', ASK),
+      send(token, 'explode', ASK),
+      send(token, 'book', null, { raw: '{oops' }),
+      send(token, 'book', { ...ASK, name: 'x'.repeat(300_000) }),
+      send(token, 'book', { message: { toolCallList: [] } }),
     ])
     expect(statuses.map((r) => r.status)).toEqual([404, 404, 400, 413, 400])
   })
@@ -169,7 +182,11 @@ describe('limits', () => {
 describe('what is stored', () => {
   test('nothing private from a Retell request, and only the end of an unexpected phone number', async () => {
     const { token } = await session()
-    await send(token, 'book', { name: 'book', args: { ...ASK, phone: '+91 98765 43210', notes: 'allergic to latex' }, call: { call_id: 'c1', access_token: 'secret-token', transcript: 'private words' } })
+    await send(token, 'book', {
+      name: 'book',
+      args: { ...ASK, phone: '+91 98765 43210', notes: 'allergic to latex' },
+      call: { call_id: 'c1', access_token: 'secret-token', transcript: 'private words' },
+    })
     const stored = JSON.stringify(await db().session.findUnique({ where: { token }, include: { attempts: true, bookings: true } }))
     expect(stored).not.toMatch(/secret-token|private words|latex|98765/)
     expect(stored).toMatch(/••••••••••10 #[0-9a-f]{4}/)

@@ -27,7 +27,12 @@ if (!apiKey || !publicUrl) stop('Set RETELL_API_KEY and PUBLIC_URL in .env first
 for (let i = 1; i <= Number(runs); i++) {
   console.log(`\nRun ${i}: ${scenario}, ${contract}, ${prompt} prompt`)
   const { key, view } = await runRetell({
-    retellUrl: 'https://api.retellai.com', apiKey, publicUrl, lostackUrl, prompt: prompt as keyof typeof PROMPTS, log: console.log,
+    retellUrl: 'https://api.retellai.com',
+    apiKey,
+    publicUrl,
+    lostackUrl,
+    prompt: prompt as keyof typeof PROMPTS,
+    log: console.log,
     setup: { scenario: scenario as Scenario, contract: contract as Contract, delivery: 'timeout' },
   })
   const { records, recovery } = view.verdict

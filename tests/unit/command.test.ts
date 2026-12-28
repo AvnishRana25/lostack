@@ -16,7 +16,10 @@ const PROMPT_MS = 1_000
 
 const timed = async <T>(work: Promise<T>) => {
   const from = performance.now()
-  const result = await work.then((value) => ({ value, error: null }), (error: unknown) => ({ value: null, error: error as ProgramError }))
+  const result = await work.then(
+    (value) => ({ value, error: null }),
+    (error: unknown) => ({ value: null, error: error as ProgramError }),
+  )
   return { ...result, ms: performance.now() - from }
 }
 const run = (command: string, deadlineMs = DEADLINE_MS, input: object = {}) => timed(runCommand(command, input, deadlineMs))
@@ -24,11 +27,14 @@ const run = (command: string, deadlineMs = DEADLINE_MS, input: object = {}) => t
 async function family({ ignoreTerm = false, outlived = false } = {}) {
   const folder = await mkdtemp(join(tmpdir(), 'lostack-command-'))
   const [pids, program] = [join(folder, 'pids'), join(folder, 'agent.sh')]
-  await writeFile(program, `${ignoreTerm ? "trap '' TERM" : ''}
+  await writeFile(
+    program,
+    `${ignoreTerm ? "trap '' TERM" : ''}
     echo $$ >> ${pids}
     if [ $1 -lt 3 ]; then sh ${program} $(($1 + 1)) & fi
     if [ $1 = 1 ] && ${outlived}; then sleep 0.5; echo '{"words":"done"}'; exit 0; fi
-    sleep 30; echo late`)
+    sleep 30; echo late`,
+  )
   return { command: `sh ${program} 1`, pids: async () => (await readFile(pids, 'utf8')).trim().split('\n').map(Number) }
 }
 
@@ -47,7 +53,10 @@ describe('a program that doesn’t end in time', () => {
     expect(ms).toBeGreaterThanOrEqual(DEADLINE_MS - 5)
     expect(ms).toBeLessThan(PROMPT_MS)
   })
-  test.each([['that end when asked', {}], ['that ignore being asked', { ignoreTerm: true }]])('its children and grandchildren are gone too: ones %s', async (_, options) => {
+  test.each([
+    ['that end when asked', {}],
+    ['that ignore being asked', { ignoreTerm: true }],
+  ])('its children and grandchildren are gone too: ones %s', async (_, options) => {
     const { command, pids } = await family(options)
     const { error, ms } = await run(command, 600)
     expect(error).toMatchObject({ reason: 'timeout' })
@@ -76,7 +85,9 @@ describe('a program that ends', () => {
     expect((await pids()).filter(isRunning)).toEqual([])
   })
   test('and whose child says goodbye when it is stopped: the answer is still the answer', async () => {
-    expect(await run(`sh -c 'trap "echo shutting down; exit" TERM; sleep 5 & wait' & sleep 0.3; echo '{"words":"ok"}'`, 5_000)).toMatchObject({ value: { words: 'ok' } })
+    expect(await run(`sh -c 'trap "echo shutting down; exit" TERM; sleep 5 & wait' & sleep 0.3; echo '{"words":"ok"}'`, 5_000)).toMatchObject({
+      value: { words: 'ok' },
+    })
   })
   test('just in time: waiting for its last output doesn’t make it late', async () => {
     expect(await run(`sleep 5 & sleep 0.5; echo '{"words":"ok"}'`, 650)).toMatchObject({ value: { words: 'ok' } })

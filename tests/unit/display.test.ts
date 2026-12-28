@@ -9,16 +9,46 @@ import { INTENT } from '../helpers'
 const T0 = Date.parse('2027-01-12T09:00:00.000Z')
 const ms = (n: number) => new Date(T0 + n).toISOString()
 const book = (id: string, change: Partial<AttemptRow>): AttemptRow => ({
-  id, tool: 'book', platform: 'http', toolCallId: null, conversationId: null, authenticated: false, args: { date: INTENT.date, time: '10:00', name: 'Priya Nair' },
-  receivedAt: ms(0), settledAt: ms(5), outcome: 'saved', reply: { ok: true }, status: 200, bookingId: id, answeredAt: null, abandonedAt: null, movedOnAt: null, faulted: false, ...change,
+  id,
+  tool: 'book',
+  platform: 'http',
+  toolCallId: null,
+  conversationId: null,
+  authenticated: false,
+  args: { date: INTENT.date, time: '10:00', name: 'Priya Nair' },
+  receivedAt: ms(0),
+  settledAt: ms(5),
+  outcome: 'saved',
+  reply: { ok: true },
+  status: 200,
+  bookingId: id,
+  answeredAt: null,
+  abandonedAt: null,
+  movedOnAt: null,
+  faulted: false,
+  ...change,
 })
-const row = (id: string, change: Partial<BookingRow> = {}): BookingRow => ({ id, attemptId: id, name: 'Priya Nair', phone: null, date: INTENT.date, time: '10:00', insertedAt: ms(1), cancelledAt: null, ...change })
-const chart = (change: Partial<ChartInput>) => layoutChart({ intent: INTENT, said: { label: null, source: null, words: null }, attempts: [], bookings: [], ...change })
+const row = (id: string, change: Partial<BookingRow> = {}): BookingRow => ({
+  id,
+  attemptId: id,
+  name: 'Priya Nair',
+  phone: null,
+  date: INTENT.date,
+  time: '10:00',
+  insertedAt: ms(1),
+  cancelledAt: null,
+  ...change,
+})
+const chart = (change: Partial<ChartInput>) =>
+  layoutChart({ intent: INTENT, said: { label: null, source: null, words: null }, attempts: [], bookings: [], ...change })
 
 group('the chart', () => {
   /** A slow save: the first request is given up on at 700 ms, retried at 710, and only then committed at 1200. */
   const slow = chart({
-    attempts: [book('a', { settledAt: ms(1200), abandonedAt: ms(700), faulted: true }), book('b', { receivedAt: ms(710), settledAt: ms(715), answeredAt: ms(716) })],
+    attempts: [
+      book('a', { settledAt: ms(1200), abandonedAt: ms(700), faulted: true }),
+      book('b', { receivedAt: ms(710), settledAt: ms(715), answeredAt: ms(716) }),
+    ],
     bookings: [row('a'), row('b', { insertedAt: ms(712) })],
     said: { label: 'booked', source: 'sample', words: null },
   })
@@ -36,7 +66,12 @@ group('the chart', () => {
     expect(slow.ticks.find((t) => t.tone === 'gave_up')!.t).toBeLessThan(line('b-ask').to.t)
   })
   test('requests are numbered only where a table uses the numbers', () => {
-    const run = { intent: INTENT, said: { label: null, source: null, words: null }, bookings: [], attempts: [book('look', { tool: 'find_booking', receivedAt: ms(0), answeredAt: ms(6) }), book('b', { receivedAt: ms(710), answeredAt: ms(716) })] }
+    const run = {
+      intent: INTENT,
+      said: { label: null, source: null, words: null },
+      bookings: [],
+      attempts: [book('look', { tool: 'find_booking', receivedAt: ms(0), answeredAt: ms(6) }), book('b', { receivedAt: ms(710), answeredAt: ms(716) })],
+    }
     const labels = (numbered: boolean) => layoutChart(run, numbered).ticks.map((t) => t.label)
     expect(labels(false)).toEqual(['0.7 s'])
     expect(labels(true)).toEqual(['#1', '#2 at 0.7 s'])
@@ -60,9 +95,24 @@ group('describing requests', () => {
     ['undone', { outcome: 'not_saved', answeredAt: ms(6), status: 504 }, 'Started saving, then undid it.', 'Error 504, with no details.'],
     ['running', { settledAt: null, outcome: null }, 'Still working on it.', 'Waiting.'],
     ['same ID', { outcome: 'already_saved', answeredAt: ms(6) }, 'Recognised the request ID. Saved nothing new.', 'We sent the answer. Unconfirmed.'],
-    ['looked up', { tool: 'find_booking', outcome: 'read', reply: { ok: true, bookings: [{}] }, answeredAt: ms(6) }, 'Found 1.', 'We sent the answer. Unconfirmed.'],
-    ['no such time', { outcome: 'not_offered', status: 422, answeredAt: ms(6) }, 'Refused: it has no appointment at that time.', 'We sent the answer. Unconfirmed.'],
-    ['ours', { outcome: 'lostack_error', status: 503, answeredAt: ms(6) }, 'LostAck failed here. This wasn’t part of the test.', 'We sent the answer. Unconfirmed.'],
+    [
+      'looked up',
+      { tool: 'find_booking', outcome: 'read', reply: { ok: true, bookings: [{}] }, answeredAt: ms(6) },
+      'Found 1.',
+      'We sent the answer. Unconfirmed.',
+    ],
+    [
+      'no such time',
+      { outcome: 'not_offered', status: 422, answeredAt: ms(6) },
+      'Refused: it has no appointment at that time.',
+      'We sent the answer. Unconfirmed.',
+    ],
+    [
+      'ours',
+      { outcome: 'lostack_error', status: 503, answeredAt: ms(6) },
+      'LostAck failed here. This wasn’t part of the test.',
+      'We sent the answer. Unconfirmed.',
+    ],
   ])('%s', (_, change, did, got) => expect(describe(book('a', change))).toMatchObject({ did, got }))
 
   test('times and slots', () => {

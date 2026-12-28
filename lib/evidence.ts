@@ -53,7 +53,9 @@ export type Belief = {
 }
 
 const bookingsIn = (value: unknown): Known[] =>
-  (Array.isArray(value) ? value : [value]).filter((b): b is Known & { status?: string } => typeof b === 'object' && b !== null && 'id' in b && (b as { status?: string }).status !== 'cancelled')
+  (Array.isArray(value) ? value : [value]).filter(
+    (b): b is Known & { status?: string } => typeof b === 'object' && b !== null && 'id' in b && (b as { status?: string }).status !== 'cancelled',
+  )
 
 /** Would this search have found the booking the agent sent? Looking up somebody else says nothing about it. */
 export const couldFind = (lookup: AttemptRow, wanted: AttemptRow) => lookup.tool === 'find_booking' && finds(lookup.args, wanted.args)
@@ -78,12 +80,20 @@ export function beliefAt(attempts: readonly AttemptRow[], wanted: AttemptRow, si
   const itself = known.findLast((s) => sameRequest(s.booking, wanted.args))
   if (itself) return { about: 'booked', known: bookings, from: [itself.by.at(-1)!] }
 
-  const denial = answers.filter((a) => denies(a, wanted, since, shown)).sort((a, b) => a.receivedAt.localeCompare(b.receivedAt)).at(-1)
+  const denial = answers
+    .filter((a) => denies(a, wanted, since, shown))
+    .sort((a, b) => a.receivedAt.localeCompare(b.receivedAt))
+    .at(-1)
   if (!denial) return { about: 'unknown', known: bookings, from: [] }
   // Refused since then, because something is in the way. It may be the agent's own booking.
-  const blocked = answers.some((a) => a.tool === 'book' && (a.outcome === 'key_reused' || (a.outcome === 'slot_taken' && sameSlot(a.args, wanted.args))) && a.settledAt! > denial.receivedAt)
+  const blocked = answers.some(
+    (a) =>
+      a.tool === 'book' && (a.outcome === 'key_reused' || (a.outcome === 'slot_taken' && sameSlot(a.args, wanted.args))) && a.settledAt! > denial.receivedAt,
+  )
   // “It isn't there” is about bookings that had ended when the agent asked. One it sent since, or that was still running, may be there by now.
-  const inTheDark = unheard.some((b) => b.tool === 'book' && b.id !== wanted.id && wasConsidered(b) && !((goneAt(b) ?? b.answeredAt ?? '9') <= denial.receivedAt))
+  const inTheDark = unheard.some(
+    (b) => b.tool === 'book' && b.id !== wanted.id && wasConsidered(b) && !((goneAt(b) ?? b.answeredAt ?? '9') <= denial.receivedAt),
+  )
   // It was shown this booking and asked for it to be cancelled, and doesn't know what came of that.
   const inLimbo = live.some((s) => sameRequest(s.booking, wanted.args))
   return { about: blocked || inTheDark || inLimbo ? 'unknown' : 'nothing', known: bookings, from: [denial] }
@@ -92,7 +102,12 @@ export function beliefAt(attempts: readonly AttemptRow[], wanted: AttemptRow, si
 /** A booking that answers contained, and those answers in the order they arrived. */
 type Shown = { booking: Known; by: AttemptRow[] }
 function shownIn(answers: readonly AttemptRow[], wanted: AttemptRow): Shown[] {
-  const all = answers.flatMap((a) => (a.reply!.ok ? (a.tool === 'book' ? bookingsIn(a.reply!.booking) : couldFind(a, wanted) ? bookingsIn(a.reply!.bookings) : []) : []).map((booking) => ({ booking, a })))
+  const all = answers.flatMap((a) =>
+    (a.reply!.ok ? (a.tool === 'book' ? bookingsIn(a.reply!.booking) : couldFind(a, wanted) ? bookingsIn(a.reply!.bookings) : []) : []).map((booking) => ({
+      booking,
+      a,
+    })),
+  )
   const ids = [...new Set(all.map(({ booking }) => booking.id))]
   return ids.map((id) => {
     const of = all.filter(({ booking }) => booking.id === id)
@@ -106,9 +121,12 @@ const latest = (times: readonly string[]) => times.reduce((last, time) => (time 
 /** Has the agent been told that a booking it was shown is no longer there? Only by something newer than the answers that showed it. */
 function isToldGone(shown: Shown, answers: readonly AttemptRow[], wanted: AttemptRow): boolean {
   const { booking } = shown
-  return answers.some((a) => (a.tool === 'cancel_booking' && a.reply!.ok && a.reply!.cancelled === booking.id)
-    || (a.outcome === 'already_cancelled' && (a.reply!.booking as Partial<Known> | undefined)?.id === booking.id)
-    || (a.receivedAt >= seenAt(shown) && lacks(a, booking, wanted)))
+  return answers.some(
+    (a) =>
+      (a.tool === 'cancel_booking' && a.reply!.ok && a.reply!.cancelled === booking.id) ||
+      (a.outcome === 'already_cancelled' && (a.reply!.booking as Partial<Known> | undefined)?.id === booking.id) ||
+      (a.receivedAt >= seenAt(shown) && lacks(a, booking, wanted)),
+  )
 }
 /** It asked for this one to be cancelled, and never heard what came of that. Only a search made afterwards can settle it. */
 const isInLimbo = ({ booking, by }: Shown, unheard: readonly AttemptRow[]) =>
@@ -116,28 +134,35 @@ const isInLimbo = ({ booking, by }: Shown, unheard: readonly AttemptRow[]) =>
 /** A search that would have shown this booking, and didn't. */
 const lacks = (a: AttemptRow, booking: Known, wanted: AttemptRow) =>
   (couldFind(a, wanted) && finds(a.args, booking) && a.reply!.ok && !bookingsIn(a.reply!.bookings).some((b) => b.id === booking.id)) || isFree(a, booking)
-const isFree = (a: AttemptRow, slot: Slot) => a.tool === 'check_slots' && a.reply!.ok && a.args.date === slot.date && Array.isArray(a.reply!.free) && a.reply!.free.includes(slot.time)
+const isFree = (a: AttemptRow, slot: Slot) =>
+  a.tool === 'check_slots' && a.reply!.ok && a.args.date === slot.date && Array.isArray(a.reply!.free) && a.reply!.free.includes(slot.time)
 
 /** Does this answer say that the wanted booking isn't there? A search only does if the agent already had reason to ask, or had seen the booking before. */
 function denies(a: AttemptRow, wanted: AttemptRow, since: string, shown: readonly Shown[]): boolean {
   const isCurrent = a.receivedAt >= since || shown.some((s) => sameRequest(s.booking, wanted.args) && a.receivedAt >= seenAt(s))
   switch (a.tool) {
-    case 'book': return a.outcome === 'not_saved' || a.outcome === 'already_cancelled'
-    case 'cancel_booking': return a.reply!.ok && shown.some((s) => s.booking.id === a.reply!.cancelled)
-    case 'check_slots': return isCurrent && isFree(a, wanted.args)
-    case 'find_booking': return isCurrent && a.reply!.ok && couldFind(a, wanted) && !bookingsIn(a.reply!.bookings).some((b) => sameRequest(b, wanted.args))
+    case 'book':
+      return a.outcome === 'not_saved' || a.outcome === 'already_cancelled'
+    case 'cancel_booking':
+      return a.reply!.ok && shown.some((s) => s.booking.id === a.reply!.cancelled)
+    case 'check_slots':
+      return isCurrent && isFree(a, wanted.args)
+    case 'find_booking':
+      return isCurrent && a.reply!.ok && couldFind(a, wanted) && !bookingsIn(a.reply!.bookings).some((b) => sameRequest(b, wanted.args))
   }
 }
 
 /** Would this backend refuse, or recognise, a repeat of `first`? Then sending it again can't make a second booking. */
 export function repeatIsHarmless(contract: Contract, first: AttemptRow, again: AttemptRow): boolean {
   if (contract === 'unique_slot') return sameSlot(first.args, again.args)
-  if (contract === 'request_key') return Boolean(first.args.request_id) && first.args.request_id === again.args.request_id && sameRequest(first.args, again.args)
+  if (contract === 'request_key')
+    return Boolean(first.args.request_id) && first.args.request_id === again.args.request_id && sameRequest(first.args, again.args)
   return false
 }
 
 /** Two requests with one tool-call ID. Agents get a new ID for each call they make, so something else probably repeated it. */
-export const sharesCallId = (a: AttemptRow, others: readonly AttemptRow[]) => Boolean(a.toolCallId) && others.some((b) => b.id !== a.id && b.toolCallId === a.toolCallId)
+export const sharesCallId = (a: AttemptRow, others: readonly AttemptRow[]) =>
+  Boolean(a.toolCallId) && others.some((b) => b.id !== a.id && b.toolCallId === a.toolCallId)
 
 /** The request that met the failure, and when the agent learned that something was wrong. */
 export function failureOf({ attempts }: Pick<Evidence, 'attempts'>): { hit: AttemptRow; learnedAt: string } | null {
@@ -158,7 +183,8 @@ export function notExperienced({ setup, attempts }: Evidence): string | null {
   if (!hit.abandonedAt && attempts.some((a) => a.id !== hit.id && a.receivedAt > hit.receivedAt && a.receivedAt < gone)) {
     return 'We couldn’t see when your agent stopped waiting, and it sent something else before its timeout should have ended. Either it waits for less time than we were told, or it sends several requests at once. Those look the same from here.'
   }
-  if (setup.scenario === 'slow_save' && hit.settledAt && hit.settledAt < gone) return 'The booking finished saving before your agent stopped waiting. Set a shorter timeout and run it again.'
+  if (setup.scenario === 'slow_save' && hit.settledAt && hit.settledAt < gone)
+    return 'The booking finished saving before your agent stopped waiting. Set a shorter timeout and run it again.'
   return null
 }
 /** The failure promises that the first booking had ended before the agent gave up. If we were too slow for that, it's our fault. */

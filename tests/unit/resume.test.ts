@@ -16,11 +16,21 @@ import { verify } from '@/lib/verify'
 /** An old success must never pass for a new one. Every way that could happen has a test here. They share a folder, so they run one after another. */
 
 const { evidence } = example('careful', 'saved_no_reply')
-const GOOD = { ...evidence, attempts: [...evidence.attempts], bookings: [...evidence.bookings], verdict: verify({ ...evidence, now: new Date(evidence.now) }) } as unknown as SessionView
+const GOOD = {
+  ...evidence,
+  attempts: [...evidence.attempts],
+  bookings: [...evidence.bookings],
+  verdict: verify({ ...evidence, now: new Date(evidence.now) }),
+} as unknown as SessionView
 const works: Drive = async () => ({ view: GOOD, costCents: 0 })
-const crashes: Drive = async () => { throw new Error('exit code 7') }
+const crashes: Drive = async () => {
+  throw new Error('exit code 7')
+}
 /** Finishes this many runs and then breaks on all the rest. */
-const worksFor = (runs: number): Drive => { let left = runs; return async (r) => (left-- > 0 ? works(r) : crashes(r)) }
+const worksFor = (runs: number): Drive => {
+  let left = runs
+  return async (r) => (left-- > 0 ? works(r) : crashes(r))
+}
 
 const TARGET = { url: 'http://localhost:3100', version: '1', verifier: 3, build: 'b1' }
 let folder: string
@@ -30,7 +40,20 @@ beforeEach(async () => {
   path = join(folder, RESULTS)
   await writeFile(join(folder, 'agent.mjs'), 'good')
 })
-const spec = (change: object = {}) => readSpec({ version: 1, agent: 'mine', run: `node ${folder}/agent.mjs`, revision: 'v1', scenarios: ['saved_no_reply', 'unsaved_no_reply'], backend: 'request_key', repetitions: 2, ...change }, 'test')
+const spec = (change: object = {}) =>
+  readSpec(
+    {
+      version: 1,
+      agent: 'mine',
+      run: `node ${folder}/agent.mjs`,
+      revision: 'v1',
+      scenarios: ['saved_no_reply', 'unsaved_no_reply'],
+      backend: 'request_key',
+      repetitions: 2,
+      ...change,
+    },
+    'test',
+  )
 const who = (s: Spec, target = TARGET, revision?: string) => identify(s, target, { cwd: folder, revision })
 const go = async (s: Spec, drive: Drive, change: Partial<Options> = {}) => {
   const { invocation } = await execute(s, path, drive, { provenance: await who(s), limitCents: 0, ...change })
@@ -43,14 +66,25 @@ test('the experiment that found the defect: a good agent, then the same command 
   await writeFile(join(folder, 'agent.mjs'), 'process.exit(7)')
   await expect(go(spec(), crashes)).rejects.toThrow(/never overwritten/) // the same folder is refused
   path = join(folder, 'second', RESULTS) // what the command does by itself
-  expect(await go(spec(), crashes)).toMatchObject({ exit: 2, observations: { new: 4 }, failedRuns: expect.arrayContaining([{ id: expect.any(String), error: 'exit code 7', failure: 'unknown' }]) })
+  expect(await go(spec(), crashes)).toMatchObject({
+    exit: 2,
+    observations: { new: 4 },
+    failedRuns: expect.arrayContaining([{ id: expect.any(String), error: 'exit code 7', failure: 'unknown' }]),
+  })
 })
 
 describe('continuing', { concurrent: false }, () => {
   test('after an interruption, only what is missing or broke is run, and the summary says which is which', async () => {
     await go(spec(), worksFor(3))
     let calls = 0
-    const summary = await go(spec(), async (r) => { calls++; return works(r) }, resumed)
+    const summary = await go(
+      spec(),
+      async (r) => {
+        calls++
+        return works(r)
+      },
+      resumed,
+    )
     expect(calls).toBe(1)
     expect(summary).toMatchObject({ exit: 0, fresh: false, observations: { new: 0, retried: 1, reused: 3, missing: 0 } })
     expect(summaryText(summary)).toMatch(/1 made just now after a failed try, 3 reused from an earlier start\. Made between/)
@@ -102,7 +136,13 @@ describe('continuing', { concurrent: false }, () => {
 
 describe('what stops results from being joined', { concurrent: false }, () => {
   const base = async () => who(spec())
-  const hosted = (change: object = {}) => spec({ agent: undefined, run: undefined, revision: undefined, agents: [{ driver: 'retell', models: ['m1'], prompts: ['plain'], cents_per_run: 7, ...change }] })
+  const hosted = (change: object = {}) =>
+    spec({
+      agent: undefined,
+      run: undefined,
+      revision: undefined,
+      agents: [{ driver: 'retell', models: ['m1'], prompts: ['plain'], cents_per_run: 7, ...change }],
+    })
 
   test('nothing, when nothing changed', async () => expect(differences(await base(), await base())).toEqual([]))
   test('the program changed', async () => {
@@ -111,8 +151,13 @@ describe('what stops results from being joined', { concurrent: false }, () => {
     expect(differences(before, await base())).toEqual(['agent.mjs, which “mine” runs, changed'])
   })
   test.each<[string, object, RegExp]>([
-    ['the command', { run: 'node other.mjs' }, /command that starts/], ['the revision', { revision: 'v2' }, /now revision v2, and was v1/], ['the assertions', { assertions: { required_share: 0.5 } }, /assertions changed/],
-    ['the number of runs', { repetitions: 3 }, /asks for other runs/], ['the backend', { backend: 'unique_slot' }, /asks for other runs/], ['the failures', { scenarios: ['slow_save'] }, /asks for other runs/], ['the timeout', { timeout_seconds: 3 }, /asks for other runs/],
+    ['the command', { run: 'node other.mjs' }, /command that starts/],
+    ['the revision', { revision: 'v2' }, /now revision v2, and was v1/],
+    ['the assertions', { assertions: { required_share: 0.5 } }, /assertions changed/],
+    ['the number of runs', { repetitions: 3 }, /asks for other runs/],
+    ['the backend', { backend: 'unique_slot' }, /asks for other runs/],
+    ['the failures', { scenarios: ['slow_save'] }, /asks for other runs/],
+    ['the timeout', { timeout_seconds: 3 }, /asks for other runs/],
   ])('%s changed', async (_, change, message) => {
     expect(differences(await base(), await who(spec(change))).join()).toMatch(message)
     await go(spec(), worksFor(3))
@@ -126,7 +171,9 @@ describe('what stops results from being joined', { concurrent: false }, () => {
   })
   test('LostAck itself changed: another address, version, set of rules, or one that doesn’t say', async () => {
     const before = await base()
-    expect(differences(before, await who(spec(), { ...TARGET, url: 'https://elsewhere.test' }))).toEqual([expect.stringContaining('testing against http://localhost:3100')])
+    expect(differences(before, await who(spec(), { ...TARGET, url: 'https://elsewhere.test' }))).toEqual([
+      expect.stringContaining('testing against http://localhost:3100'),
+    ])
     expect(differences(before, await who(spec(), { ...TARGET, version: '2' }))).toEqual([expect.stringContaining('was version 1, and is now 2')])
     expect(differences(before, await who(spec(), { ...TARGET, build: 'b2' }))).toEqual([expect.stringContaining('another build')])
     expect(differences(before, { ...before, platforms: { retell: 'http://stand-in.test' } })).toEqual([expect.stringContaining('another address for retell')])

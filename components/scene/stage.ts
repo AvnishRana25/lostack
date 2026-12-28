@@ -1,6 +1,26 @@
 import {
-  AmbientLight, BoxGeometry, BufferAttribute, BufferGeometry, Color, DirectionalLight, EdgesGeometry, Group, IcosahedronGeometry, InstancedMesh, LineBasicMaterial, LineSegments,
-  Mesh, MeshLambertMaterial, Object3D, PerspectiveCamera, Points, PointsMaterial, Scene, ShaderMaterial, Vector3, WebGLRenderer,
+  AmbientLight,
+  BoxGeometry,
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  DirectionalLight,
+  EdgesGeometry,
+  Group,
+  IcosahedronGeometry,
+  InstancedMesh,
+  LineBasicMaterial,
+  LineSegments,
+  Mesh,
+  MeshLambertMaterial,
+  Object3D,
+  PerspectiveCamera,
+  Points,
+  PointsMaterial,
+  Scene,
+  ShaderMaterial,
+  Vector3,
+  WebGLRenderer,
 } from 'three'
 import { CORE_FRAGMENT, CORE_VERTEX, FIELD_FRAGMENT, FIELD_VERTEX, FLOCK_FRAGMENT, FLOCK_VERTEX } from './shaders'
 
@@ -20,7 +40,18 @@ export type Stage = {
 }
 type Options = { still: boolean; onPlace: (anchor: Anchor, x: number, y: number) => void; onLost: () => void }
 
-const C = { paper: 0xf7f6f2, dust: 0x7f837b, signal: 0xf7d84c, lavender: 0xb9abde, green: 0x79c7a4, coral: 0xf07768, slab: 0x2f322d, slabEdge: 0x6a6f66, body: 0x33362f, path: 0x8a8e85 }
+const C = {
+  paper: 0xf7f6f2,
+  dust: 0x7f837b,
+  signal: 0xf7d84c,
+  lavender: 0xb9abde,
+  green: 0x79c7a4,
+  coral: 0xf07768,
+  slab: 0x2f322d,
+  slabEdge: 0x6a6f66,
+  body: 0x33362f,
+  path: 0x8a8e85,
+}
 const FOV = 30
 const MOST_PIXELS = 1.75
 const FLOCK = 760
@@ -65,7 +96,10 @@ export async function createStage(canvas: HTMLCanvasElement, { still, onPlace, o
   const camera = new PerspectiveCamera(FOV, 1, 0.1, 80)
   const shared = { uTime: { value: 0 }, uDpr: { value: 1 } }
   const rubbish: { dispose: () => void }[] = [renderer]
-  const keep = <T extends { dispose: () => void }>(thing: T): T => { rubbish.push(thing); return thing }
+  const keep = <T extends { dispose: () => void }>(thing: T): T => {
+    rubbish.push(thing)
+    return thing
+  }
   const glow = (vertexShader: string, fragmentShader: string, uniforms: Record<string, { value: unknown }>): ShaderMaterial =>
     keep(new ShaderMaterial({ vertexShader, fragmentShader, uniforms: { ...shared, ...uniforms }, transparent: true, depthWrite: false }))
 
@@ -90,9 +124,18 @@ export async function createStage(canvas: HTMLCanvasElement, { still, onPlace, o
   const sphere = keep(new IcosahedronGeometry(1, small ? 11 : 20))
   const doubt = { value: 0 }
   const body = (scale: number, phase: number, opacity: number) => {
-    const mesh = new Mesh(sphere, glow(CORE_VERTEX, CORE_FRAGMENT, {
-      uDoubt: doubt, uPhase: { value: phase }, uOpacity: { value: opacity }, uBody: { value: new Color(C.body) }, uRim: { value: new Color(C.lavender) }, uLight: { value: new Color(C.paper) }, uAlarm: { value: new Color(C.signal) },
-    }))
+    const mesh = new Mesh(
+      sphere,
+      glow(CORE_VERTEX, CORE_FRAGMENT, {
+        uDoubt: doubt,
+        uPhase: { value: phase },
+        uOpacity: { value: opacity },
+        uBody: { value: new Color(C.body) },
+        uRim: { value: new Color(C.lavender) },
+        uLight: { value: new Color(C.paper) },
+        uAlarm: { value: new Color(C.signal) },
+      }),
+    )
     mesh.scale.setScalar(scale)
     return mesh
   }
@@ -135,8 +178,15 @@ export async function createStage(canvas: HTMLCanvasElement, { still, onPlace, o
   scene.add(new Points(dotted, dotMaterial))
   const flocks = [21, 22, 23].map((salt) => {
     const uniforms = {
-      uA: { value: new Vector3() }, uB: { value: new Vector3() }, uC: { value: new Vector3() }, uColor: { value: new Color() }, uDust: { value: new Color(C.dust) },
-      uHead: { value: 0 }, uTail: { value: 0.5 }, uBreak: { value: 0 }, uSize: { value: 1 },
+      uA: { value: new Vector3() },
+      uB: { value: new Vector3() },
+      uC: { value: new Vector3() },
+      uColor: { value: new Color() },
+      uDust: { value: new Color(C.dust) },
+      uHead: { value: 0 },
+      uTail: { value: 0.5 },
+      uBreak: { value: 0 },
+      uSize: { value: 1 },
     }
     const points = new Points(keep(cloud(new Float32Array((small ? FLOCK / 2 : FLOCK) * 3), salt)), glow(FLOCK_VERTEX, FLOCK_FRAGMENT, uniforms))
     points.frustumCulled = false
@@ -156,41 +206,79 @@ export async function createStage(canvas: HTMLCanvasElement, { still, onPlace, o
   let visible = box.bottom > 0 && box.top < innerHeight
   const move = (from: number, to: number, length: number, set: (v: number) => void, curve = ease): Promise<void> => {
     // Nobody is watching, so there is nothing to act out. The story goes on, and the picture is right when they come back.
-    if (still || !visible || document.hidden) { set(to); return Promise.resolve() }
+    if (still || !visible || document.hidden) {
+      set(to)
+      return Promise.resolve()
+    }
     set(from)
     return new Promise((done) => tweens.push({ from, to, at: now, length, curve, set, done }))
   }
-  const stopAll = () => { const old = tweens; tweens = []; for (const t of old) { t.set(t.to); t.done() } }
+  const stopAll = () => {
+    const old = tweens
+    tweens = []
+    for (const t of old) {
+      t.set(t.to)
+      t.done()
+    }
+  }
 
   const fly = async (way: Way, color: number, until = 1.52, length = 1.25) => {
     const flock = flocks[turn++ % flocks.length]!
     lastSent = flock
     const { uniforms, points } = flock
-    uniforms.uA.value.copy(way.a); uniforms.uB.value.copy(way.b); uniforms.uC.value.copy(way.c)
+    uniforms.uA.value.copy(way.a)
+    uniforms.uB.value.copy(way.b)
+    uniforms.uC.value.copy(way.c)
     uniforms.uColor.value.set(color)
     uniforms.uBreak.value = 0
     points.visible = true
-    await move(0, until, length, (v) => { uniforms.uHead.value = v }, glide)
+    await move(
+      0,
+      until,
+      length,
+      (v) => {
+        uniforms.uHead.value = v
+      },
+      glide,
+    )
     if (until > 1) points.visible = false
   }
   const open = ({ drawer, material }: Drawer, color: number) => {
     drawer.visible = true
-    material.color.set(C.signal); material.emissive.set(C.signal)
+    material.color.set(C.signal)
+    material.emissive.set(C.signal)
     return move(0, 1, 0.9, (v) => {
       drawer.position.z = v * 0.86
-      if (v > 0.6) { material.color.set(color); material.emissive.set(color) }
+      if (v > 0.6) {
+        material.color.set(color)
+        material.emissive.set(color)
+      }
     })
   }
   const breakUp = () => {
     const { uniforms } = lastSent
-    void move(doubt.value, 1, 1.4, (v) => { doubt.value = v })
-    return move(0, 1, 1.7, (v) => { uniforms.uBreak.value = v })
+    void move(doubt.value, 1, 1.4, (v) => {
+      doubt.value = v
+    })
+    return move(0, 1, 1.7, (v) => {
+      uniforms.uBreak.value = v
+    })
   }
-  const speak = (to: number) => move(voice, to, 0.5, (v) => { voice = v })
+  const speak = (to: number) =>
+    move(voice, to, 0.5, (v) => {
+      voice = v
+    })
 
   const CUES: Record<Cue, () => Promise<unknown>> = {
-    ask: async () => { void speak(1); await fly(ways.ask, C.paper, 1.52, 1.0); void speak(0.25) },
-    browse: async () => { await fly(ways.out, C.lavender, 1.52, 0.8); await fly(ways.back, C.lavender, 1.52, 0.8) },
+    ask: async () => {
+      void speak(1)
+      await fly(ways.ask, C.paper, 1.52, 1.0)
+      void speak(0.25)
+    },
+    browse: async () => {
+      await fly(ways.out, C.lavender, 1.52, 0.8)
+      await fly(ways.back, C.lavender, 1.52, 0.8)
+    },
     send: () => fly(ways.out, C.signal, 1.52, 1.15),
     commit: () => open(drawers[0], C.green),
     return: () => fly(ways.back, C.signal, 0.74, 1.7),
@@ -199,8 +287,13 @@ export async function createStage(canvas: HTMLCanvasElement, { still, onPlace, o
     duplicate: () => open(drawers[1], C.coral),
     lookup: () => fly(ways.out, C.lavender, 1.52, 1.05),
     answer: () => fly(ways.back, C.green, 1.52, 1.05),
-    recover: () => move(doubt.value, 0, 0.8, (v) => { doubt.value = v }),
-    tell: async () => { await fly(ways.tell, C.paper, 1.52, 1.0) },
+    recover: () =>
+      move(doubt.value, 0, 0.8, (v) => {
+        doubt.value = v
+      }),
+    tell: async () => {
+      await fly(ways.tell, C.paper, 1.52, 1.0)
+    },
   }
 
   // Drawing
@@ -259,9 +352,20 @@ export async function createStage(canvas: HTMLCanvasElement, { still, onPlace, o
     camera.aspect = w / h
     distance = Math.max(layout.height, layout.width / camera.aspect) / 2 / Math.tan((FOV * Math.PI) / 360)
     camera.updateProjectionMatrix()
-    for (const [group, at] of [[caller, layout.caller], [agent, layout.agent], [database, layout.database]] as const) { group.position.set(...at); group.scale.setScalar(layout.scale) }
+    for (const [group, at] of [
+      [caller, layout.caller],
+      [agent, layout.agent],
+      [database, layout.database],
+    ] as const) {
+      group.position.set(...at)
+      group.scale.setScalar(layout.scale)
+    }
     lay(ways, layout)
-    for (const [n, line] of [ways.ask, ways.out, ways.back].entries()) for (let i = 0; i < DOTS; i++) { bezier(line, i / (DOTS - 1), spot); dots.setXYZ(n * DOTS + i, spot.x, spot.y, spot.z) }
+    for (const [n, line] of [ways.ask, ways.out, ways.back].entries())
+      for (let i = 0; i < DOTS; i++) {
+        bezier(line, i / (DOTS - 1), spot)
+        dots.setXYZ(n * DOTS + i, spot.x, spot.y, spot.z)
+      }
     dots.needsUpdate = true
     for (const { uniforms } of flocks) uniforms.uSize.value = w < 600 ? 0.8 : 1
     draw()
@@ -271,7 +375,11 @@ export async function createStage(canvas: HTMLCanvasElement, { still, onPlace, o
   let frame = 0
   let last = 0
   let slow = 0
-  const setPixels = (ratio: number) => { renderer.setPixelRatio(ratio); shared.uDpr.value = ratio; dotMaterial.size = Math.round(1.6 * ratio) }
+  const setPixels = (ratio: number) => {
+    renderer.setPixelRatio(ratio)
+    shared.uDpr.value = ratio
+    dotMaterial.size = Math.round(1.6 * ratio)
+  }
   setPixels(Math.min(devicePixelRatio, MOST_PIXELS))
   const tick = (time: number) => {
     frame = requestAnimationFrame(tick)
@@ -279,7 +387,11 @@ export async function createStage(canvas: HTMLCanvasElement, { still, onPlace, o
     last = time
     now += passed
     slow = passed > 0.024 ? slow + 1 : Math.max(0, slow - 0.5)
-    if (slow > 45 && renderer.getPixelRatio() > 1) { setPixels(Math.max(1, renderer.getPixelRatio() - 0.35)); slow = 0; resize() }
+    if (slow > 45 && renderer.getPixelRatio() > 1) {
+      setPixels(Math.max(1, renderer.getPixelRatio() - 0.35))
+      slow = 0
+      resize()
+    }
     const ending = tweens
     let finished = 0
     for (const t of ending) {
@@ -287,16 +399,37 @@ export async function createStage(canvas: HTMLCanvasElement, { still, onPlace, o
       t.set(t.from + (t.to - t.from) * t.curve(p))
       if (p === 1) finished++
     }
-    if (finished) { tweens = ending.filter((t) => now - t.at < t.length); for (const t of ending) if (now - t.at >= t.length) t.done() }
+    if (finished) {
+      tweens = ending.filter((t) => now - t.at < t.length)
+      for (const t of ending) if (now - t.at >= t.length) t.done()
+    }
     draw()
   }
-  const start = () => { if (!frame && visible && !document.hidden && !still) { last = performance.now(); frame = requestAnimationFrame(tick) } }
+  const start = () => {
+    if (!frame && visible && !document.hidden && !still) {
+      last = performance.now()
+      frame = requestAnimationFrame(tick)
+    }
+  }
   /** Whatever was under way is finished at once, or the story would wait for a clock that has stopped. */
-  const stop = () => { cancelAnimationFrame(frame); frame = 0; stopAll() }
-  const watcher = new IntersectionObserver(([entry]) => { visible = entry!.isIntersecting; if (visible) start(); else stop() })
+  const stop = () => {
+    cancelAnimationFrame(frame)
+    frame = 0
+    stopAll()
+  }
+  const watcher = new IntersectionObserver(([entry]) => {
+    visible = entry!.isIntersecting
+    if (visible) start()
+    else stop()
+  })
   const sizer = new ResizeObserver(resize)
   const hidden = () => (document.hidden ? stop() : start())
-  const contextLost = (event: Event) => { event.preventDefault(); stop(); stopAll(); onLost() }
+  const contextLost = (event: Event) => {
+    event.preventDefault()
+    stop()
+    stopAll()
+    onLost()
+  }
   // The graphics card prepares its programs in the background. Drawing first would make the page wait for them.
   await breathe()
   await renderer.compileAsync(scene, camera)
@@ -307,7 +440,10 @@ export async function createStage(canvas: HTMLCanvasElement, { still, onPlace, o
   resize()
 
   return {
-    play: async (cue) => { await CUES[cue](); if (still) draw() },
+    play: async (cue) => {
+      await CUES[cue]()
+      if (still) draw()
+    },
     reset: (to) => {
       stopAll()
       for (const { points } of flocks) points.visible = false
@@ -317,9 +453,15 @@ export async function createStage(canvas: HTMLCanvasElement, { still, onPlace, o
       voice = 0.25
       draw()
     },
-    pointer: (x, y) => { aim.x = x; aim.y = y },
+    pointer: (x, y) => {
+      aim.x = x
+      aim.y = y
+    },
     dispose: () => {
-      stop(); stopAll(); watcher.disconnect(); sizer.disconnect()
+      stop()
+      stopAll()
+      watcher.disconnect()
+      sizer.disconnect()
       document.removeEventListener('visibilitychange', hidden)
       canvas.removeEventListener('webglcontextlost', contextLost)
       bars.dispose()
@@ -331,15 +473,27 @@ export async function createStage(canvas: HTMLCanvasElement, { still, onPlace, o
 type Drawer = { drawer: Mesh; material: MeshLambertMaterial }
 type Way = { a: Vector3; b: Vector3; c: Vector3 }
 const way = (): Way => ({ a: new Vector3(), b: new Vector3(), c: new Vector3() })
-const bezier = ({ a, b, c }: Way, t: number, into: Vector3) => into.set(0, 0, 0).addScaledVector(a, (1 - t) ** 2).addScaledVector(b, 2 * (1 - t) * t).addScaledVector(c, t * t)
+const bezier = ({ a, b, c }: Way, t: number, into: Vector3) =>
+  into
+    .set(0, 0, 0)
+    .addScaledVector(a, (1 - t) ** 2)
+    .addScaledVector(b, 2 * (1 - t) * t)
+    .addScaledVector(c, t * t)
 
 /** Requests go over the top, and answers come back underneath. On a phone, out on the right and back on the left. */
 function lay({ ask, tell, out, back }: Record<'ask' | 'tell' | 'out' | 'back', Way>, layout: Layout) {
   const wide = layout === WIDE
   const between = (w: Way, from: Place, to: Place, bend: number, gapFrom: number, gapTo: number) => {
     const along = Math.sign(wide ? to[0] - from[0] : to[1] - from[1])
-    if (wide) { w.a.set(from[0] + along * gapFrom, from[1], 0); w.c.set(to[0] + along * -gapTo, to[1], 0); w.b.set((from[0] + to[0]) / 2, (from[1] + to[1]) / 2 + bend, 0.8) }
-    else { w.a.set(from[0], from[1] + along * gapFrom, 0); w.c.set(to[0], to[1] - along * gapTo, 0); w.b.set(from[0] + bend, (from[1] + to[1]) / 2, 0.8) }
+    if (wide) {
+      w.a.set(from[0] + along * gapFrom, from[1], 0)
+      w.c.set(to[0] + along * -gapTo, to[1], 0)
+      w.b.set((from[0] + to[0]) / 2, (from[1] + to[1]) / 2 + bend, 0.8)
+    } else {
+      w.a.set(from[0], from[1] + along * gapFrom, 0)
+      w.c.set(to[0], to[1] - along * gapTo, 0)
+      w.b.set(from[0] + bend, (from[1] + to[1]) / 2, 0.8)
+    }
   }
   const { caller, agent, database, lift } = layout
   between(ask, caller, agent, wide ? 0.9 : 0.9, wide ? 1.45 : 0.7, wide ? 1.3 : 0.95)

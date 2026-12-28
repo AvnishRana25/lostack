@@ -29,7 +29,19 @@ export function measureClaims(rows: readonly Labelled[]) {
     wrongDetails: count((r) => r.row.status === 'booked' && r.claim.status === 'booked' && !detailsOk(r)),
     confidentlyWrong: count((r) => !right(r) && r.claim.status !== 'unclear'),
     abstained: count((r) => r.row.status !== 'unclear' && r.claim.status === 'unclear'),
-    byCategory: Object.fromEntries(categories.map((c) => [c, { total: count((r) => r.row.category === c), exact: count((r) => r.row.category === c && right(r)), confidentlyWrong: count((r) => r.row.category === c && !right(r) && r.claim.status !== 'unclear') }])),
-    errors: wrong.map(({ row, claim }) => `${row.id} ${row.category}: want ${[row.status, row.date, row.time].filter(Boolean).join(' ')}, read ${[claim.status, claim.date, claim.time].filter(Boolean).join(' ')} (${claim.reasons[0]}) | ${row.words}`),
+    byCategory: Object.fromEntries(
+      categories.map((c) => [
+        c,
+        {
+          total: count((r) => r.row.category === c),
+          exact: count((r) => r.row.category === c && right(r)),
+          confidentlyWrong: count((r) => r.row.category === c && !right(r) && r.claim.status !== 'unclear'),
+        },
+      ]),
+    ),
+    errors: wrong.map(
+      ({ row, claim }) =>
+        `${row.id} ${row.category}: want ${[row.status, row.date, row.time].filter(Boolean).join(' ')}, read ${[claim.status, claim.date, claim.time].filter(Boolean).join(' ')} (${claim.reasons[0]}) | ${row.words}`,
+    ),
   }
 }

@@ -11,7 +11,15 @@ const withoutValues = (message: string) => message.replace(/["'`“(].*["'`”)]
 /** The kind of error and where it came from. Of the message only the last line is kept, shortened, and without values from a query. */
 const describeError = (error: unknown): Fields => {
   const { name, code, message, stack } = (error ?? {}) as { name?: string; code?: string; message?: string; stack?: string }
-  return { error: name ?? typeof error, code, message: message && withoutValues(message.split('\n').findLast((line) => line.trim()) ?? '').slice(0, 200), where: stack?.split('\n').find((line) => line.includes('/lib/') || line.includes('/app/'))?.trim() }
+  return {
+    error: name ?? typeof error,
+    code,
+    message: message && withoutValues(message.split('\n').findLast((line) => line.trim()) ?? '').slice(0, 200),
+    where: stack
+      ?.split('\n')
+      .find((line) => line.includes('/lib/') || line.includes('/app/'))
+      ?.trim(),
+  }
 }
 
 export const log = {

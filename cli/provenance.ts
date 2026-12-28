@@ -47,12 +47,22 @@ const MOST_BYTES = 5_000_000
 /** Somebody made up, only so that what the caller says can be compared as text. */
 const ANYONE = { name: 'Priya Nair', phone: '+15555550100', date: '2026-12-28', time: '10:00', timezone: 'America/New_York' }
 
-export async function identify(spec: Spec, target: Target, { revision, platforms, cwd = process.cwd() }: { revision?: string; platforms?: Record<string, string>; cwd?: string } = {}): Promise<Provenance> {
+export async function identify(
+  spec: Spec,
+  target: Target,
+  { revision, platforms, cwd = process.cwd() }: { revision?: string; platforms?: Record<string, string>; cwd?: string } = {},
+): Promise<Provenance> {
   const locks = await Promise.all(LOCK_FILES.map((name) => readFile(join(cwd, name)).catch(() => null)))
   const lock = locks.find((content) => content !== null)
   return {
-    spec: fingerprint(spec), policy: digest(JSON.stringify(spec.assertions)), agents: await Promise.all(spec.agents.map((a) => identifyAgent(a, cwd, revision))),
-    target, ...(platforms && Object.keys(platforms).length ? { platforms } : {}), lostack: { version: pkg.version, code: await ownCode() }, dependencies: lock ? digest(lock) : null, node: process.versions.node,
+    spec: fingerprint(spec),
+    policy: digest(JSON.stringify(spec.assertions)),
+    agents: await Promise.all(spec.agents.map((a) => identifyAgent(a, cwd, revision))),
+    target,
+    ...(platforms && Object.keys(platforms).length ? { platforms } : {}),
+    lostack: { version: pkg.version, code: await ownCode() },
+    dependencies: lock ? digest(lock) : null,
+    node: process.versions.node,
   }
 }
 
@@ -61,31 +71,56 @@ const said = (name: Conversation) => ({ name, digest: digest(CONVERSATIONS[name]
 async function identifyAgent(agent: AgentCase, cwd: string, revision?: string): Promise<AgentIdentity> {
   const { label, driver } = agent
   if (driver === 'sample') return { label, driver }
-  if (driver === 'command') return { label, driver, command: digest(agent.run), files: await filesIn(agent.run, cwd), revision: revision ?? agent.revision ?? null, conversation: said(agent.conversation) }
+  if (driver === 'command')
+    return {
+      label,
+      driver,
+      command: digest(agent.run),
+      files: await filesIn(agent.run, cwd),
+      revision: revision ?? agent.revision ?? null,
+      conversation: said(agent.conversation),
+    }
   return {
-    label, driver, model: agent.model, prompt: { name: agent.prompt, digest: digest(PROMPTS[agent.prompt]) },
+    label,
+    driver,
+    model: agent.model,
+    prompt: { name: agent.prompt, digest: digest(PROMPTS[agent.prompt]) },
     conversation: said(agent.conversation),
   }
 }
 
 /** “node agent.mjs --fast” names one file. A program found on the PATH, like node itself, isn't looked up. */
 async function filesIn(command: string, cwd: string): Promise<Record<string, string>> {
-  const words = [...new Set(command.split(/[\s;|&<>()]+/).map((word) => word.replace(/^['"]|['"]$/g, '')).filter(Boolean))]
-  const found = await Promise.all(words.map(async (word) => {
-    const path = resolve(cwd, word)
-    const info = await stat(path).catch(() => null)
-    if (!info?.isFile() || info.size > MOST_BYTES) return null
-    const inside = relative(cwd, path)
-    return [inside.startsWith('..') || isAbsolute(inside) ? basename(path) : inside, digest(await readFile(path))] as const
-  }))
+  const words = [
+    ...new Set(
+      command
+        .split(/[\s;|&<>()]+/)
+        .map((word) => word.replace(/^['"]|['"]$/g, ''))
+        .filter(Boolean),
+    ),
+  ]
+  const found = await Promise.all(
+    words.map(async (word) => {
+      const path = resolve(cwd, word)
+      const info = await stat(path).catch(() => null)
+      if (!info?.isFile() || info.size > MOST_BYTES) return null
+      const inside = relative(cwd, path)
+      return [inside.startsWith('..') || isAbsolute(inside) ? basename(path) : inside, digest(await readFile(path))] as const
+    }),
+  )
   return Object.fromEntries(found.filter((entry) => entry !== null))
 }
 
 /** The code that drives the agents and measures the runs, so that a change to it can't go unnoticed either. */
 async function ownCode(): Promise<string> {
   const root = fileURLToPath(new URL('..', import.meta.url))
-  const folders = await Promise.all(['cli', 'lib', 'scripts'].map(async (folder) => (await readdir(join(root, folder), { recursive: true })).map((name) => join(folder, name))))
-  const paths = folders.flat().filter((path) => path.endsWith('.ts')).sort()
+  const folders = await Promise.all(
+    ['cli', 'lib', 'scripts'].map(async (folder) => (await readdir(join(root, folder), { recursive: true })).map((name) => join(folder, name))),
+  )
+  const paths = folders
+    .flat()
+    .filter((path) => path.endsWith('.ts'))
+    .sort()
   const contents = await Promise.all(paths.map((path) => readFile(join(root, path))))
   return digest(contents.map((content, i) => `${paths[i]}:${digest(content)}`).join('\n'))
 }
@@ -101,7 +136,9 @@ export function differences(before: Provenance, now: Provenance): string[] {
       ...say(old.command !== agent.command, `the command that starts “${agent.label}” changed`),
       ...files.map((name) => `${name}, which “${agent.label}” runs, changed`),
       ...(agent.driver === 'command' && (!old.revision || !agent.revision)
-        ? [`nobody has said which version of “${agent.label}” this is. Its command doesn’t show everything it uses, so give it a “revision” in the file, or pass --revision, both when starting and when continuing`]
+        ? [
+            `nobody has said which version of “${agent.label}” this is. Its command doesn’t show everything it uses, so give it a “revision” in the file, or pass --revision, both when starting and when continuing`,
+          ]
         : say(old.revision !== agent.revision, `“${agent.label}” is now revision ${agent.revision}, and was ${old.revision}`)),
       ...say(old.model !== agent.model, `the model of “${agent.label}” changed`),
       ...say(old.prompt?.digest !== agent.prompt?.digest, `the prompt of “${agent.label}” changed`),
@@ -115,8 +152,14 @@ export function differences(before: Provenance, now: Provenance): string[] {
     ...say(before.target.url !== now.target.url, `it was testing against ${before.target.url}, not ${now.target.url}`),
     ...(before.target.verifier === null || now.target.verifier === null
       ? ['LostAck doesn’t say which version of its rules it uses']
-      : say(before.target.verifier !== now.target.verifier, `LostAck judged by version ${before.target.verifier} of its rules, and now uses ${now.target.verifier}`)),
-    ...say(before.target.version !== now.target.version, `the LostAck being tested against was version ${before.target.version}, and is now ${now.target.version}`),
+      : say(
+          before.target.verifier !== now.target.verifier,
+          `LostAck judged by version ${before.target.verifier} of its rules, and now uses ${now.target.verifier}`,
+        )),
+    ...say(
+      before.target.version !== now.target.version,
+      `the LostAck being tested against was version ${before.target.version}, and is now ${now.target.version}`,
+    ),
     ...say(before.target.build !== now.target.build, 'the LostAck being tested against is another build'),
     ...['retell', 'vapi'].flatMap((name) => say(before.platforms?.[name] !== now.platforms?.[name], `it talked to another address for ${name}`)),
     ...say(before.lostack.code !== now.lostack.code, 'LostAck’s own command has changed'),

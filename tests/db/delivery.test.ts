@@ -9,8 +9,10 @@ import { ASK, cleanUp, failureMet, finish, INTENT, send, session, view } from '.
 
 afterAll(cleanUp)
 
-const confirm = (token: string, requests: unknown) => received(new Request('http://test.local', { method: 'POST', body: JSON.stringify({ requests }) }), { params: Promise.resolve({ token }) })
-const tell = (key: string, body: object) => owner(new Request('http://test.local', { method: 'POST', body: JSON.stringify(body) }), { params: Promise.resolve({ key }) })
+const confirm = (token: string, requests: unknown) =>
+  received(new Request('http://test.local', { method: 'POST', body: JSON.stringify({ requests }) }), { params: Promise.resolve({ token }) })
+const tell = (key: string, body: object) =>
+  owner(new Request('http://test.local', { method: 'POST', body: JSON.stringify(body) }), { params: Promise.resolve({ key }) })
 const idOf = (response: Response) => response.headers.get('x-lostack-request')!
 
 describe('an agent’s program confirms what reached it', () => {
@@ -60,7 +62,11 @@ describe('an agent’s program confirms what reached it', () => {
 })
 
 describe('the agent’s platform confirms what it logged', () => {
-  const retell = (id: string, args: object) => ({ name: 'book', args, chat: { chat_id: 'c', message_with_tool_calls: [{ role: 'tool_call_invocation', name: 'book', tool_call_id: id }] } })
+  const retell = (id: string, args: object) => ({
+    name: 'book',
+    args,
+    chat: { chat_id: 'c', message_with_tool_calls: [{ role: 'tool_call_invocation', name: 'book', tool_call_id: id }] },
+  })
   test('by its own call IDs, with the owner’s key', async () => {
     const { token, key } = await session()
     await send(token, 'book', retell('tc_1', ASK))
@@ -80,18 +86,28 @@ describe('the agent’s platform confirms what it logged', () => {
 test('a caller who hangs up while we write the answer down got no answer', async () => {
   const { token } = await session({ scenario: 'saved_no_reply', delivery: 'timeout' })
   const caller = new AbortController()
-  const request = tool(new Request('http://test.local', { method: 'POST', body: JSON.stringify(ASK), signal: caller.signal }), { params: Promise.resolve({ token, tool: 'book' }) })
+  const request = tool(new Request('http://test.local', { method: 'POST', body: JSON.stringify(ASK), signal: caller.signal }), {
+    params: Promise.resolve({ token, tool: 'book' }),
+  })
   await failureMet(token)
   await vi.waitFor(async () => expect((await view(token)).attempts[0]!.settledAt).not.toBeNull(), { timeout: 5_000, interval: 20 })
-  await db().$transaction(async (tx) => {
-    // Hold the row, so that the note “answered” has to wait. Then hang up, and let go.
-    await tx.$executeRaw`SELECT id FROM "Attempt" WHERE "sessionId" = (SELECT id FROM "Session" WHERE token = ${token}) FOR UPDATE`
-    await vi.waitFor(async () => {
-      const [waiting] = await db().$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE '%"answeredAt"%'`
-      expect(waiting!.n).toBeGreaterThan(0)
-    }, { timeout: timing('sample_hasty').hold + 5_000, interval: 25 })
-    caller.abort()
-  }, { timeout: 14_000 })
+  await db().$transaction(
+    async (tx) => {
+      // Hold the row, so that the note “answered” has to wait. Then hang up, and let go.
+      await tx.$executeRaw`SELECT id FROM "Attempt" WHERE "sessionId" = (SELECT id FROM "Session" WHERE token = ${token}) FOR UPDATE`
+      await vi.waitFor(
+        async () => {
+          const [waiting] = await db().$queryRaw<
+            { n: number }[]
+          >`SELECT count(*)::int AS n FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE '%"answeredAt"%'`
+          expect(waiting!.n).toBeGreaterThan(0)
+        },
+        { timeout: timing('sample_hasty').hold + 5_000, interval: 25 },
+      )
+      caller.abort()
+    },
+    { timeout: 14_000 },
+  )
   expect((await request).status).toBe(499)
   expect((await view(token)).attempts[0]).toMatchObject({ answeredAt: null, abandonedAt: expect.any(String) })
 })

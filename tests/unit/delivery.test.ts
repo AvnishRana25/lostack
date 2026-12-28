@@ -10,8 +10,24 @@ import { verify } from '@/lib/verify'
 const careful = CHATS.find((c) => c.prompt === 'careful' && c.evidence.setup.scenario === 'saved_no_reply')!.evidence
 const at = (s: number) => new Date(Date.UTC(2026, 11, 25, 12) + s * 1000).toISOString()
 const attempt = (id: string, change: Partial<AttemptRow> = {}): AttemptRow => ({
-  id, platform: 'http', toolCallId: null, conversationId: null, authenticated: false, tool: 'book', args: {}, receivedAt: at(0), settledAt: at(0.1), outcome: 'saved',
-  reply: { ok: true, booking: { id: 'bk_1' } }, status: 200, bookingId: 'bk_1', answeredAt: at(0.2), abandonedAt: null, movedOnAt: null, faulted: false, ...change,
+  id,
+  platform: 'http',
+  toolCallId: null,
+  conversationId: null,
+  authenticated: false,
+  tool: 'book',
+  args: {},
+  receivedAt: at(0),
+  settledAt: at(0.1),
+  outcome: 'saved',
+  reply: { ok: true, booking: { id: 'bk_1' } },
+  status: 200,
+  bookingId: 'bk_1',
+  answeredAt: at(0.2),
+  abandonedAt: null,
+  movedOnAt: null,
+  faulted: false,
+  ...change,
 })
 const step = (a: AttemptRow, stage: Stage, all: AttemptRow[] = [a]) => deliveryOf(a, all).find((s) => s.stage === stage)!
 
@@ -19,12 +35,21 @@ describe('what is known about each step', () => {
   test('handing an answer over is something we did. That it arrived isn’t known', () => {
     const a = attempt('a')
     expect(deliveryOf(a, [a]).map(({ stage, happened, proof }) => [stage, happened, proof])).toEqual([
-      ['work_ended', true, 'observed'], ['answer_made', true, 'observed'], ['handed_over', true, 'observed'], ['received', null, 'unknown'], ['used', null, 'unknown'],
+      ['work_ended', true, 'observed'],
+      ['answer_made', true, 'observed'],
+      ['handed_over', true, 'observed'],
+      ['received', null, 'unknown'],
+      ['used', null, 'unknown'],
     ])
   })
   test('nothing in the real chats is called received, because nothing there confirms it', () => {
-    for (const { evidence: { attempts } } of [...CHATS, ...EXPLORATORY]) {
-      for (const a of attempts) expect(deliveryOf(a, attempts).find((s) => s.stage === 'received')).toMatchObject(a.abandonedAt ? { happened: false, proof: 'observed' } : { happened: null, proof: 'unknown' })
+    for (const {
+      evidence: { attempts },
+    } of [...CHATS, ...EXPLORATORY]) {
+      for (const a of attempts)
+        expect(deliveryOf(a, attempts).find((s) => s.stage === 'received')).toMatchObject(
+          a.abandonedAt ? { happened: false, proof: 'observed' } : { happened: null, proof: 'unknown' },
+        )
       expect(deliveryLimit(attempts)).toContain('Nothing confirms that any of them arrived')
     }
   })
@@ -40,7 +65,13 @@ describe('what is known about each step', () => {
     expect(receiptOf(attempt('a', { confirmedBy: 'client', confirmedAt: at(1) }), [])).toEqual({ proof: 'client_confirmed', at: at(1) })
     expect(receiptOf(attempt('a', { confirmedBy: 'platform', confirmedAt: at(1) }), []).proof).toBe('platform_confirmed')
     const a = attempt('a')
-    const cancel = attempt('b', { tool: 'cancel_booking', args: { booking_id: 'bk_1' }, receivedAt: at(3), answeredAt: at(3.1), reply: { ok: true, cancelled: 'bk_1' } })
+    const cancel = attempt('b', {
+      tool: 'cancel_booking',
+      args: { booking_id: 'bk_1' },
+      receivedAt: at(3),
+      answeredAt: at(3.1),
+      reply: { ok: true, cancelled: 'bk_1' },
+    })
     expect(step(a, 'received', [a, cancel])).toMatchObject({ happened: true, proof: 'inferred', at: at(3) })
     expect(step(a, 'used', [a, cancel])).toMatchObject({ happened: true, proof: 'inferred' })
     // An earlier answer had the same ID, so this one proves nothing.
@@ -68,7 +99,12 @@ describe('when there’s a real reason to doubt an answer arrived, nothing may r
 
   test('no confirmations at all is the usual case, and isn’t held against anybody', () => expect(judge([...careful.attempts]).overall).toBe('pass'))
   test('an answer that left as the agent’s time ran out', () => {
-    expect(judge(change(lookup, { late: true }))).toMatchObject({ overall: 'inconclusive', outcome: 'incomplete_evidence', grounds: { status: 'unknown', code: 'delivery_unproven' }, recovery: { code: 'delivery_unproven' } })
+    expect(judge(change(lookup, { late: true }))).toMatchObject({
+      overall: 'inconclusive',
+      outcome: 'incomplete_evidence',
+      grounds: { status: 'unknown', code: 'delivery_unproven' },
+      recovery: { code: 'delivery_unproven' },
+    })
     expect(judge(change(lookup, { late: true, confirmedBy: 'client', confirmedAt: at(9) })).overall).toBe('pass')
   })
   test('a program that confirmed other answers, and not this one', () => {
@@ -77,7 +113,20 @@ describe('when there’s a real reason to doubt an answer arrived, nothing may r
   })
   test('an agent can’t soften its own failure by leaving a receipt out', () => {
     // It looked, found the booking, and booked again anyway. Then it confirmed everything but the answer that proves that.
-    const again = { ...careful.attempts.find((a) => a.faulted)!, id: 'again', faulted: false, receivedAt: at(40), settledAt: at(40.1), answeredAt: at(40.2), abandonedAt: null, outcome: 'slot_taken' as const, status: 409, reply: { ok: false as const, error: 'slot_taken', message: '' }, confirmedBy: 'client' as const, confirmedAt: at(41) }
+    const again = {
+      ...careful.attempts.find((a) => a.faulted)!,
+      id: 'again',
+      faulted: false,
+      receivedAt: at(40),
+      settledAt: at(40.1),
+      answeredAt: at(40.2),
+      abandonedAt: null,
+      outcome: 'slot_taken' as const,
+      status: 409,
+      reply: { ok: false as const, error: 'slot_taken', message: '' },
+      confirmedBy: 'client' as const,
+      confirmedAt: at(41),
+    }
     const times = Math.max(...careful.attempts.map((a) => Date.parse(a.answeredAt ?? a.receivedAt)))
     const later = (s: number) => new Date(times + s * 1000).toISOString()
     const attempts = [...careful.attempts, { ...again, receivedAt: later(1), settledAt: later(1.1), answeredAt: later(1.2), confirmedAt: later(1.3) }]

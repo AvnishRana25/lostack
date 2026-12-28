@@ -51,9 +51,15 @@ export function setupTools(base: string, token: string, contract: Contract, call
     const { description, parameters } = toolSchema(name, contract)
     const url = toolUrl(base, token, name)
     return {
-      name, description, url,
+      name,
+      description,
+      url,
       schema: JSON.stringify(parameters, null, 2),
-      vapi: JSON.stringify({ type: 'function', function: { name, description, parameters }, server: { url, timeoutSeconds: AGENT_TIMEOUT_SECONDS, ...headers } }, null, 2),
+      vapi: JSON.stringify(
+        { type: 'function', function: { name, description, parameters }, server: { url, timeoutSeconds: AGENT_TIMEOUT_SECONDS, ...headers } },
+        null,
+        2,
+      ),
     }
   })
 }

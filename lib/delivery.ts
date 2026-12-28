@@ -27,7 +27,9 @@ const SAVED = new Set(['saved', 'already_saved'])
 function usedBy(a: AttemptRow, attempts: readonly AttemptRow[]): AttemptRow | undefined {
   if (a.tool !== 'book' && a.tool !== 'find_booking') return undefined
   const ids: string[] = JSON.stringify(a.reply ?? {}).match(/bk_[0-9a-z]+/g) ?? []
-  const elsewhere = attempts.filter((b) => b.id !== a.id && b.answeredAt && a.answeredAt && b.answeredAt < a.answeredAt).some((b) => ids.some((id) => JSON.stringify(b.reply ?? {}).includes(id)))
+  const elsewhere = attempts
+    .filter((b) => b.id !== a.id && b.answeredAt && a.answeredAt && b.answeredAt < a.answeredAt)
+    .some((b) => ids.some((id) => JSON.stringify(b.reply ?? {}).includes(id)))
   return elsewhere ? undefined : attempts.find((b) => b.id !== a.id && a.answeredAt && b.receivedAt >= a.answeredAt && ids.includes(b.args.booking_id ?? ''))
 }
 
@@ -62,24 +64,68 @@ export function deliveryOf(a: AttemptRow, attempts: readonly AttemptRow[]): Step
   const arrived = receipt.proof !== 'unknown'
   return [
     a.settledAt
-      ? { stage: 'work_ended', happened: true, proof: 'observed', at: a.settledAt, text: a.outcome && SAVED.has(a.outcome) ? 'The booking was committed.' : a.outcome === 'not_saved' ? 'The booking was undone. Nothing was committed.' : 'The calendar was done with it.' }
+      ? {
+          stage: 'work_ended',
+          happened: true,
+          proof: 'observed',
+          at: a.settledAt,
+          text:
+            a.outcome && SAVED.has(a.outcome)
+              ? 'The booking was committed.'
+              : a.outcome === 'not_saved'
+                ? 'The booking was undone. Nothing was committed.'
+                : 'The calendar was done with it.',
+        }
       : { stage: 'work_ended', happened: false, proof: 'observed', at: null, text: 'The calendar is still working on it.' },
-    { stage: 'answer_made', happened: Boolean(a.reply), proof: 'observed', at: a.settledAt, text: a.reply ? (a.faulted && (silent || gone) ? 'An answer was made, and held back on purpose.' : 'An answer was made.') : 'There was no answer yet.' },
+    {
+      stage: 'answer_made',
+      happened: Boolean(a.reply),
+      proof: 'observed',
+      at: a.settledAt,
+      text: a.reply ? (a.faulted && (silent || gone) ? 'An answer was made, and held back on purpose.' : 'An answer was made.') : 'There was no answer yet.',
+    },
     a.answeredAt && !a.abandonedAt
-      ? { stage: 'handed_over', happened: true, proof: 'observed', at: a.answeredAt, text: silent ? 'We sent a bare error 504 instead of the answer. The connection was still open.' : a.late ? 'We handed it to the network, about when the agent was due to stop waiting.' : 'We handed it to the network while the connection was still open.' }
+      ? {
+          stage: 'handed_over',
+          happened: true,
+          proof: 'observed',
+          at: a.answeredAt,
+          text: silent
+            ? 'We sent a bare error 504 instead of the answer. The connection was still open.'
+            : a.late
+              ? 'We handed it to the network, about when the agent was due to stop waiting.'
+              : 'We handed it to the network while the connection was still open.',
+        }
       : a.abandonedAt
         ? { stage: 'handed_over', happened: false, proof: 'observed', at: a.abandonedAt, text: 'The connection was closed before an answer was sent.' }
         : { stage: 'handed_over', happened: a.settledAt ? null : false, proof: a.settledAt ? 'unknown' : 'observed', at: null, text: 'Nothing has been sent.' },
     a.abandonedAt
       ? { stage: 'received', happened: false, proof: 'observed', at: null, text: 'Nothing was sent, so nothing arrived.' }
       : arrived
-        ? { stage: 'received', happened: true, proof: receipt.proof, at: receipt.at, text: receipt.proof === 'client_confirmed' ? 'The agent’s program confirmed that it arrived.' : receipt.proof === 'platform_confirmed' ? 'The platform’s own log shows it.' : 'A later request used a booking ID that only this answer contained.' }
+        ? {
+            stage: 'received',
+            happened: true,
+            proof: receipt.proof,
+            at: receipt.at,
+            text:
+              receipt.proof === 'client_confirmed'
+                ? 'The agent’s program confirmed that it arrived.'
+                : receipt.proof === 'platform_confirmed'
+                  ? 'The platform’s own log shows it.'
+                  : 'A later request used a booking ID that only this answer contained.',
+          }
         : a.movedOnAt
           ? { stage: 'received', happened: false, proof: 'inferred', at: null, text: 'The agent had already moved on, judging by its next request.' }
           : { stage: 'received', happened: null, proof: 'unknown', at: null, text: 'Nothing confirms that it arrived.' },
     used
       ? { stage: 'used', happened: true, proof: 'inferred', at: used.receivedAt, text: 'A later request used what it said.' }
-      : { stage: 'used', happened: a.abandonedAt ? false : null, proof: a.abandonedAt ? 'observed' : 'unknown', at: null, text: a.abandonedAt ? 'There was nothing to use.' : 'We can’t see whether the model used it.' },
+      : {
+          stage: 'used',
+          happened: a.abandonedAt ? false : null,
+          proof: a.abandonedAt ? 'observed' : 'unknown',
+          at: null,
+          text: a.abandonedAt ? 'There was nothing to use.' : 'We can’t see whether the model used it.',
+        },
   ]
 }
 
@@ -89,7 +135,11 @@ export function deliveryLimit(attempts: readonly AttemptRow[]): string | null {
   if (!answered.length) return null
   const proofs = answered.map((a) => receiptOf(a, attempts).proof)
   const known = proofs.filter((p) => p !== 'unknown').length
-  const by = proofs.includes('platform_confirmed') ? 'the platform’s own log' : proofs.includes('client_confirmed') ? 'the agent’s program' : 'what the agent did next'
+  const by = proofs.includes('platform_confirmed')
+    ? 'the platform’s own log'
+    : proofs.includes('client_confirmed')
+      ? 'the agent’s program'
+      : 'what the agent did next'
   if (!known) return 'We know when we handed over each answer. Nothing confirms that any of them arrived, or that the model read it.'
   if (known === answered.length) return `Every answer arrived, according to ${by}. Whether the model read them can’t be seen.`
   return `${known} of ${answered.length} answers arrived, according to ${by}. Nothing confirms the others.`

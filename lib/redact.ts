@@ -25,7 +25,9 @@ export function redact(view: SessionView): SessionView {
     if (typeof value !== 'object' || value === null) return value
     return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, field(key, inner)]))
   }
-  const strangers = [...new Set([...view.bookings.map((b) => b.name), ...view.attempts.flatMap((a) => a.args.name ?? [])])].filter((n) => !sameName(n, intent.name))
+  const strangers = [...new Set([...view.bookings.map((b) => b.name), ...view.attempts.flatMap((a) => a.args.name ?? [])])].filter(
+    (n) => !sameName(n, intent.name),
+  )
   // Our sentences put names in “quotes”, so that is where to look for them.
   const sentence = (text: string) => strangers.reduce((t, n) => t.replaceAll(`“${n}”`, `“${name(n)}”`), text)
   const sentences = <T>(value: T): T => {

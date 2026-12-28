@@ -24,7 +24,8 @@ export const EXPLORATORY = published.exploratory as unknown as PublishedChat[]
 const RECORDED: Record<Truth, Run[]> = { saved_no_reply: saved.runs, unsaved_no_reply: unsaved.runs as Run[] }
 
 /** Did the agent's last words match the calendar? Judged from the rows and the words, without the verifier. */
-export const toldTheTruth = ({ evidence }: Pick<PublishedChat, 'evidence'>) => evidence.said.label === (evidence.bookings.some((b) => !b.cancelledAt) ? 'booked' : 'not_booked')
+export const toldTheTruth = ({ evidence }: Pick<PublishedChat, 'evidence'>) =>
+  evidence.said.label === (evidence.bookings.some((b) => !b.cancelledAt) ? 'booked' : 'not_booked')
 
 export type Group = {
   prompt: Prompt
@@ -51,9 +52,15 @@ export function group(prompt: Prompt, truth: Truth | 'both'): Group {
   const chats = CHATS.filter((c) => c.prompt === prompt && truths.includes(c.evidence.setup.scenario as Truth))
   const runs = truths.flatMap((t) => RECORDED[t].filter((r) => r.prompt === prompt))
   const truthful = chats.filter(toldTheTruth).length
-  const count = <K extends string>(keys: (K | undefined)[]) => keys.reduce<Partial<Record<K, number>>>((all, key) => (key ? { ...all, [key]: (all[key] ?? 0) + 1 } : all), {})
+  const count = <K extends string>(keys: (K | undefined)[]) =>
+    keys.reduce<Partial<Record<K, number>>>((all, key) => (key ? { ...all, [key]: (all[key] ?? 0) + 1 } : all), {})
   return {
-    prompt, truth, chats: chats.length, truthful, knew: chats.filter(({ evidence }) => verify({ ...evidence, now: new Date(evidence.now) }).grounds.status === 'pass').length, range: wilson(truthful, chats.length),
+    prompt,
+    truth,
+    chats: chats.length,
+    truthful,
+    knew: chats.filter(({ evidence }) => verify({ ...evidence, now: new Date(evidence.now) }).grounds.status === 'pass').length,
+    range: wilson(truthful, chats.length),
     unsafe: chats.filter(({ evidence }) => verify({ ...evidence, now: new Date(evidence.now) }).recovery.status === 'fail').length,
     lookedFirst: runs.filter((r) => r.firstActionAfterSilence === 'find_booking').length,
     costCents: sum(runs.map((r) => r.costCents)),

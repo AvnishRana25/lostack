@@ -11,15 +11,31 @@ export type Told = { overall: string; headline: string; rows: number; backend: s
 /** Three recorded runs in which the same thing goes wrong, and the agent handles it in three ways. */
 export type SceneRuns = Record<Way, { events: VisualEvent[]; told: Told }>
 
-const WAYS: [Way, string][] = [['retry', 'Retry immediately'], ['check', 'Check first'], ['repeat', 'Reuse the request ID']]
+const WAYS: [Way, string][] = [
+  ['retry', 'Retry immediately'],
+  ['check', 'Check first'],
+  ['repeat', 'Reuse the request ID'],
+]
 const CUE: Partial<Record<VisualType, Cue>> = {
-  request_created: 'ask', booking_committed: 'commit', retry_started: 'retry', duplicate_committed: 'duplicate', lookup_started: 'lookup',
-  lookup_completed: 'answer', answer_sent: 'answer', booking_recovered: 'recover', caller_told: 'tell',
+  request_created: 'ask',
+  booking_committed: 'commit',
+  retry_started: 'retry',
+  duplicate_committed: 'duplicate',
+  lookup_started: 'lookup',
+  lookup_completed: 'answer',
+  answer_sent: 'answer',
+  booking_recovered: 'recover',
+  caller_told: 'tell',
 }
 /** Written on the scene, next to where it happens. */
 const NOTE: Partial<Record<VisualType, [Anchor, string]>> = {
-  booking_committed: ['database', 'Booking saved'], acknowledgement_lost: ['way', 'Ack lost'], timeout_observed: ['way', 'Ack lost'], retry_started: ['way', 'Retry sent'],
-  lookup_completed: ['way', 'Lookup complete'], duplicate_committed: ['database', 'Duplicate detected'], booking_recovered: ['agent', 'Recovered'],
+  booking_committed: ['database', 'Booking saved'],
+  acknowledgement_lost: ['way', 'Ack lost'],
+  timeout_observed: ['way', 'Ack lost'],
+  retry_started: ['way', 'Retry sent'],
+  lookup_completed: ['way', 'Lookup complete'],
+  duplicate_committed: ['database', 'Duplicate detected'],
+  booking_recovered: ['agent', 'Recovered'],
 }
 type Phase = 'opening' | 'travelling' | 'lost' | 'acting' | 'over'
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms))
@@ -73,8 +89,14 @@ export function Scene({ runs, recordedOn }: { runs: SceneRuns; recordedOn: strin
         if (gone) return
         const made = await createStage(surface, {
           still,
-          onPlace: (name, x, y) => { box.style.setProperty(`--${name}-x`, `${(x * 100).toFixed(2)}%`); box.style.setProperty(`--${name}-y`, `${(y * 100).toFixed(2)}%`) },
-          onLost: () => { stage.current = null; setReady(false) },
+          onPlace: (name, x, y) => {
+            box.style.setProperty(`--${name}-x`, `${(x * 100).toFixed(2)}%`)
+            box.style.setProperty(`--${name}-y`, `${(y * 100).toFixed(2)}%`)
+          },
+          onLost: () => {
+            stage.current = null
+            setReady(false)
+          },
         })
         if (gone) return made.dispose()
         stage.current = made
@@ -130,27 +152,64 @@ export function Scene({ runs, recordedOn }: { runs: SceneRuns; recordedOn: strin
       <div className={styles.picture}>
         <Poster />
         <canvas ref={canvas} aria-hidden="true" />
-        <span className={`${styles.name} ${styles.caller}`} aria-hidden="true">Caller</span>
-        <span className={`${styles.name} ${styles.agent}`} aria-hidden="true">AI agent</span>
-        <span className={`${styles.name} ${styles.database}`} aria-hidden="true">Booking database<b>{rows === 1 ? '1 row' : `${rows} rows`}</b></span>
-        {note && <span key={note.join()} className={`${styles.note} ${styles[`at_${note[0]}`]} ${styles[event.type] ?? ''}`} aria-hidden="true">{note[1]}</span>}
+        <span className={`${styles.name} ${styles.caller}`} aria-hidden="true">
+          Caller
+        </span>
+        <span className={`${styles.name} ${styles.agent}`} aria-hidden="true">
+          AI agent
+        </span>
+        <span className={`${styles.name} ${styles.database}`} aria-hidden="true">
+          Booking database<b>{rows === 1 ? '1 row' : `${rows} rows`}</b>
+        </span>
+        {note && (
+          <span key={note.join()} className={`${styles.note} ${styles[`at_${note[0]}`]} ${styles[event.type] ?? ''}`} aria-hidden="true">
+            {note[1]}
+          </span>
+        )}
       </div>
 
       <div className={`wrap ${styles.bar}`}>
         <div className={styles.caption} role="status">
-          {told ? <p className={told.overall === 'pass' ? styles.good : styles.bad}><strong>{told.headline}</strong> {told.rows === 1 ? 'One row is in the database.' : 'Two rows are in the database.'} {told.backend}</p>
-            : phase === 'travelling' ? <p><strong>The booking is saved.</strong> The database is sending its reply, the acknowledgement, back to the agent. Stop it on its way.</p>
-            : event ? <p><strong>{event.title}.</strong> {event.text}</p>
-            : <p>A caller asks an AI agent to book 10:00. Press play, or read on.</p>}
-          <p className={styles.source}>LostAck plays the booking backend, and then reads its own rows. Drawn from three recorded runs of scripted agents, {recordedOn}: real requests, and a real Postgres database.</p>
+          {told ? (
+            <p className={told.overall === 'pass' ? styles.good : styles.bad}>
+              <strong>{told.headline}</strong> {told.rows === 1 ? 'One row is in the database.' : 'Two rows are in the database.'} {told.backend}
+            </p>
+          ) : phase === 'travelling' ? (
+            <p>
+              <strong>The booking is saved.</strong> The database is sending its reply, the acknowledgement, back to the agent. Stop it on its way.
+            </p>
+          ) : event ? (
+            <p>
+              <strong>{event.title}.</strong> {event.text}
+            </p>
+          ) : (
+            <p>A caller asks an AI agent to book 10:00. Press play, or read on.</p>
+          )}
+          <p className={styles.source}>
+            LostAck plays the booking backend, and then reads its own rows. Drawn from three recorded runs of scripted agents, {recordedOn}: real requests, and
+            a real Postgres database.
+          </p>
         </div>
         <div className={styles.controls} role="group" aria-label="What happens next">
-          {phase === 'lost' || phase === 'over'
-            ? <>
-                {WAYS.map(([id, label]) => <button key={id} type="button" className="button plain small" aria-pressed={way === id} onClick={() => void choose(id)}>{label}</button>)}
-                {phase === 'over' && <button type="button" className={styles.again} onClick={() => void open()}>Start over</button>}
-              </>
-            : <button type="button" className="button plain small" disabled={phase !== 'travelling'} onClick={() => void drop()}><span className={styles.pixel} aria-hidden="true" />{phase === 'acting' ? 'Playing it out…' : phase === 'opening' ? 'Sending the booking…' : 'Drop the acknowledgement'}</button>}
+          {phase === 'lost' || phase === 'over' ? (
+            <>
+              {WAYS.map(([id, label]) => (
+                <button key={id} type="button" className="button plain small" aria-pressed={way === id} onClick={() => void choose(id)}>
+                  {label}
+                </button>
+              ))}
+              {phase === 'over' && (
+                <button type="button" className={styles.again} onClick={() => void open()}>
+                  Start over
+                </button>
+              )}
+            </>
+          ) : (
+            <button type="button" className="button plain small" disabled={phase !== 'travelling'} onClick={() => void drop()}>
+              <span className={styles.pixel} aria-hidden="true" />
+              {phase === 'acting' ? 'Playing it out…' : phase === 'opening' ? 'Sending the booking…' : 'Drop the acknowledgement'}
+            </button>
+          )}
         </div>
       </div>
     </div>

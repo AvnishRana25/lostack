@@ -19,7 +19,8 @@ export function checkSettings({ DATABASE_URL, APP_URL, LOSTACK_NO_LIMITS }: Sett
   const url = APP_URL && URL.canParse(APP_URL) ? new URL(APP_URL) : null
   if (!url) problems.push('APP_URL must be the full public address, such as https://lostack.example.')
   else if (url.protocol !== 'https:' && url.hostname !== 'localhost') problems.push('APP_URL must start with https.')
-  if (LOSTACK_NO_LIMITS && url?.hostname !== 'localhost') problems.push('LOSTACK_NO_LIMITS is only for tests on your own machine. On a public server, anybody could fill the database. Remove it.')
+  if (LOSTACK_NO_LIMITS && url?.hostname !== 'localhost')
+    problems.push('LOSTACK_NO_LIMITS is only for tests on your own machine. On a public server, anybody could fill the database. Remove it.')
   return problems
 }
 
@@ -31,8 +32,15 @@ export function startUp() {
   }
   if (!process.env.CLIENT_IP_HEADER) console.warn('CLIENT_IP_HEADER is not set, so all visitors share one rate limit. Fine on your own machine.')
   log.info('started', { version, verifier: VERIFIER_VERSION, commit: COMMIT, node: process.versions.node })
-  warmUp().then(() => log.info('database.ready'), (error: unknown) => log.error('database.unreachable', error))
-  const tidyUp = () => void tidy().then(({ count }) => log.info('tidy.done', { deleted: count }), (error: unknown) => log.error('tidy.failed', error))
+  warmUp().then(
+    () => log.info('database.ready'),
+    (error: unknown) => log.error('database.unreachable', error),
+  )
+  const tidyUp = () =>
+    void tidy().then(
+      ({ count }) => log.info('tidy.done', { deleted: count }),
+      (error: unknown) => log.error('tidy.failed', error),
+    )
   tidyUp()
   setInterval(tidyUp, HOUR_MS).unref()
   void lookAround()
@@ -54,5 +62,6 @@ export async function lookAround(): Promise<void> {
 /** Nothing is written while nothing happens. */
 function report() {
   const numbers = takeMetrics()
-  if (Object.keys(numbers).length) log.info('metrics', { minutes: METRICS_MS / 60_000, ...numbers, memory_mb: Math.round(process.memoryUsage().rss / 1_048_576) })
+  if (Object.keys(numbers).length)
+    log.info('metrics', { minutes: METRICS_MS / 60_000, ...numbers, memory_mb: Math.round(process.memoryUsage().rss / 1_048_576) })
 }

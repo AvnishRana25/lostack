@@ -38,7 +38,11 @@ export async function readJournal(path: string): Promise<Journal | null> {
   })
   if (text === null) return null
   const end = text.lastIndexOf('\n') + 1 // what follows the last newline was never finished
-  const lines = text.slice(0, end).split('\n').slice(0, -1).map((line, i) => ({ number: i + 1, value: parsed(line) }))
+  const lines = text
+    .slice(0, end)
+    .split('\n')
+    .slice(0, -1)
+    .map((line, i) => ({ number: i + 1, value: parsed(line) }))
   const header = lines[0]?.value as Header | null | undefined
   if (header?.type !== 'lostack-results') throw new JournalError(`${path} isn’t a LostAck results file, or its first line is damaged.`)
   const rest = lines.slice(1)
@@ -47,8 +51,13 @@ export async function readJournal(path: string): Promise<Journal | null> {
   const starts = ofType<Started>('started')
   const known = (value: unknown) => isRecord(value) || ['invocation', 'started'].includes((value as { type?: string } | null)?.type ?? '')
   return {
-    header, records, invocations: ofType<Invocation>('invocation'), abandoned: unfinished(starts, records),
-    unreadable: rest.filter(({ value }) => !known(value)).map((line) => line.number), fragment: text.slice(end), wholeBytes: Buffer.byteLength(text.slice(0, end)),
+    header,
+    records,
+    invocations: ofType<Invocation>('invocation'),
+    abandoned: unfinished(starts, records),
+    unreadable: rest.filter(({ value }) => !known(value)).map((line) => line.number),
+    fragment: text.slice(end),
+    wholeBytes: Buffer.byteLength(text.slice(0, end)),
   }
 }
 
@@ -61,11 +70,19 @@ function parsed(line: string): unknown {
 }
 const isRecord = (value: unknown): value is RunRecord => {
   const r = value as Partial<RunRecord> | null
-  return typeof r?.id === 'string' && typeof r.cell === 'string' && typeof r.costCents === 'number' && 'measures' in r && (r.measures !== null || typeof r.error === 'string')
+  return (
+    typeof r?.id === 'string' &&
+    typeof r.cell === 'string' &&
+    typeof r.costCents === 'number' &&
+    'measures' in r &&
+    (r.measures !== null || typeof r.error === 'string')
+  )
 }
 /** The same run may be started more than once, so they're matched by number. */
 function unfinished(starts: readonly Started[], records: readonly RunRecord[]): Journal['abandoned'] {
-  return [...Map.groupBy(starts, (s) => s.run)].flatMap(([run, list]) => list.slice(records.filter((r) => r.id === run).length).map(({ estimateCents }) => ({ run, estimateCents })))
+  return [...Map.groupBy(starts, (s) => s.run)].flatMap(([run, list]) =>
+    list.slice(records.filter((r) => r.id === run).length).map(({ estimateCents }) => ({ run, estimateCents })),
+  )
 }
 
 export const spentCents = ({ records, abandoned }: Pick<Journal, 'records' | 'abandoned'>) =>
@@ -96,7 +113,11 @@ export const stamp = (now = new Date()) => `${now.toISOString().replace(/[:.]/g,
 export async function newest(root: string): Promise<string | null> {
   const names = await readdir(root).catch(() => [] as string[])
   const holds = async (folder: string) => (await stat(join(folder, RESULTS)).catch(() => null))?.isFile()
-  for (const name of names.filter((n) => /^\d{4}-\d\d-\d\dT/.test(n)).sort().reverse()) if (await holds(join(root, name))) return join(root, name)
+  for (const name of names
+    .filter((n) => /^\d{4}-\d\d-\d\dT/.test(n))
+    .sort()
+    .reverse())
+    if (await holds(join(root, name))) return join(root, name)
   return (await holds(root)) ? root : null
 }
 
@@ -114,7 +135,9 @@ export async function lock(folder: string): Promise<() => void> {
     if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
     const holder = parsed(await readFile(path, 'utf8').catch(() => '')) as { pid: number; host: string; since: string } | null
     if (!holder || holder.host !== hostname() || isRunning(holder.pid)) {
-      throw new JournalError(`Another command has been adding to ${folder}${holder ? ` since ${holder.since}, as process ${holder.pid} on ${holder.host}` : ''}. Wait for it. If you’re sure it has stopped, delete ${path}.`)
+      throw new JournalError(
+        `Another command has been adding to ${folder}${holder ? ` since ${holder.since}, as process ${holder.pid} on ${holder.host}` : ''}. Wait for it. If you’re sure it has stopped, delete ${path}.`,
+      )
     }
     unlinkSync(path)
     await take()

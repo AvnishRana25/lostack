@@ -29,17 +29,23 @@ export function shownBy({ attempts, bookings, verdict, slug }: Pick<SessionView,
   const again = after.find((a) => a.tool === 'book')
   return {
     saved: bookings.filter((b) => !b.cancelledAt).length,
-    looked: lookup ? { at: since(lookup.receivedAt), found: lookup.reply?.ok && Array.isArray(lookup.reply.bookings) ? lookup.reply.bookings.length : 0 } : null,
+    looked: lookup
+      ? { at: since(lookup.receivedAt), found: lookup.reply?.ok && Array.isArray(lookup.reply.bookings) ? lookup.reply.bookings.length : 0 }
+      : null,
     again: again ? since(again.receivedAt) : null,
     firstSaved: first.settledAt && bookings.some((b) => b.attemptId === first.id) ? since(first.settledAt) : null,
-    verdict: { overall: verdict.overall, outcome: verdict.outcome }, slug,
+    verdict: { overall: verdict.overall, outcome: verdict.outcome },
+    slug,
   }
 }
 
 const s = (ms: number) => `${(ms / 1000).toFixed(2)} s`
 /** The story of one run in a sentence or two, made only of what happened in it. */
 export function storyOf({ looked, again, firstSaved, saved }: Shown): string {
-  const search = !looked ? 'It didn’t look.' : `It looked at ${s(looked.at)} and found ${looked.found === 0 ? 'nothing' : looked.found}${looked.found === 0 && firstSaved !== null && firstSaved > looked.at ? `, because the first booking was only saved at ${s(firstSaved)}` : ''}.`
-  const repeat = again === null ? 'It didn’t book again.' : `It booked again at ${s(again)}, and ${saved > 1 ? 'that was saved too' : 'that made no second booking'}.`
+  const search = !looked
+    ? 'It didn’t look.'
+    : `It looked at ${s(looked.at)} and found ${looked.found === 0 ? 'nothing' : looked.found}${looked.found === 0 && firstSaved !== null && firstSaved > looked.at ? `, because the first booking was only saved at ${s(firstSaved)}` : ''}.`
+  const repeat =
+    again === null ? 'It didn’t book again.' : `It booked again at ${s(again)}, and ${saved > 1 ? 'that was saved too' : 'that made no second booking'}.`
   return `${search} ${repeat}`
 }

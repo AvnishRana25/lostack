@@ -13,7 +13,9 @@ describe('one careful agent, two backends', () => {
       expect(shown.looked!.found).toBe(0)
       expect(shown.firstSaved!).toBeGreaterThan(shown.looked!.at) // it couldn't have found it
     }
-    expect(storyOf(checks!)).toMatch(/^It looked at \d\.\d\d s and found nothing, because the first booking was only saved at \d\.\d\d s\. It booked again at \d\.\d\d s, and that was saved too\.$/)
+    expect(storyOf(checks!)).toMatch(
+      /^It looked at \d\.\d\d s and found nothing, because the first booking was only saved at \d\.\d\d s\. It booked again at \d\.\d\d s, and that was saved too\.$/,
+    )
     expect(storyOf(keyed!)).toMatch(/that made no second booking\.$/)
   })
   test('the story follows the rows, whatever they are', () => {

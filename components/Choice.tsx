@@ -1,6 +1,13 @@
 import styles from './Choice.module.css'
 
-type Props<T extends string> = { legend: string; name: string; value: T; options: readonly (readonly [T, string])[]; onChange: (value: T) => void; disabled?: boolean }
+type Props<T extends string> = {
+  legend: string
+  name: string
+  value: T
+  options: readonly (readonly [T, string])[]
+  onChange: (value: T) => void
+  disabled?: boolean
+}
 
 /** A row of options, one of which is on. */
 export function Choice<T extends string>({ legend, name, value, options, onChange, disabled }: Props<T>) {

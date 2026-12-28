@@ -23,10 +23,27 @@ export type RetellOptions = {
 type Message = { role: string; content?: string; tool_call_id?: string; name?: string; successful?: boolean }
 
 export type Talk = { words: string; costCents: number; chatId: string; received: string[] }
-type TalkOptions = Pick<RetellOptions, 'retellUrl' | 'apiKey' | 'publicUrl' | 'prompt' | 'log'> & { token: string; intent: Intent; contract: Setup['contract']; model?: string; conversation?: Conversation; timeoutSeconds?: number }
+type TalkOptions = Pick<RetellOptions, 'retellUrl' | 'apiKey' | 'publicUrl' | 'prompt' | 'log'> & {
+  token: string
+  intent: Intent
+  contract: Setup['contract']
+  model?: string
+  conversation?: Conversation
+  timeoutSeconds?: number
+}
 
 /** Builds a throwaway chat agent on Retell, plays the caller, and deletes the agent. Returns its last words, and what Retell says it cost. */
-export async function talkToRetell({ token, intent, contract, prompt, model: wanted, conversation = 'standard', timeoutSeconds = AGENT_TIMEOUT_SECONDS, log = () => {}, ...options }: TalkOptions): Promise<Talk> {
+export async function talkToRetell({
+  token,
+  intent,
+  contract,
+  prompt,
+  model: wanted,
+  conversation = 'standard',
+  timeoutSeconds = AGENT_TIMEOUT_SECONDS,
+  log = () => {},
+  ...options
+}: TalkOptions): Promise<Talk> {
   const retell = api(options.retellUrl, { authorization: `Bearer ${options.apiKey}` })
   const undo: (() => Promise<unknown>)[] = []
   let costCents = 0
@@ -39,8 +56,17 @@ export async function talkToRetell({ token, intent, contract, prompt, model: wan
       general_tools: TOOLS.map((name) => {
         const { description, parameters } = toolSchema(name, contract)
         return {
-          type: 'custom', name, description, parameters, method: 'POST', url: toolUrl(options.publicUrl, token, name),
-          timeout_ms: timeoutSeconds * 1000, max_retry: 0, args_at_root: false, speak_during_execution: false, speak_after_execution: true,
+          type: 'custom',
+          name,
+          description,
+          parameters,
+          method: 'POST',
+          url: toolUrl(options.publicUrl, token, name),
+          timeout_ms: timeoutSeconds * 1000,
+          max_retry: 0,
+          args_at_root: false,
+          speak_during_execution: false,
+          speak_after_execution: true,
         }
       }),
     })
@@ -52,12 +78,15 @@ export async function talkToRetell({ token, intent, contract, prompt, model: wan
     })
     undo.push(() => retell('DELETE', `/delete-chat-agent/${agent_id}`))
     const { chat_id } = await retell<{ chat_id: string }>('POST', '/create-chat', { agent_id })
-    undo.push(() => retell('DELETE', `/delete-chat/${chat_id}`), async () => {
-      await retell('PATCH', `/end-chat/${chat_id}`)
-      const { chat_cost } = await retell<{ chat_cost?: { combined_cost?: number } }>('GET', `/get-chat/${chat_id}`)
-      costCents = chat_cost?.combined_cost ?? 0
-      log(`cost:   ${chat_cost?.combined_cost ?? 'not given yet, see the Retell dashboard'} cents`)
-    })
+    undo.push(
+      () => retell('DELETE', `/delete-chat/${chat_id}`),
+      async () => {
+        await retell('PATCH', `/end-chat/${chat_id}`)
+        const { chat_cost } = await retell<{ chat_cost?: { combined_cost?: number } }>('GET', `/get-chat/${chat_id}`)
+        costCents = chat_cost?.combined_cost ?? 0
+        log(`cost:   ${chat_cost?.combined_cost ?? 'not given yet, see the Retell dashboard'} cents`)
+      },
+    )
 
     let words = ''
     const received: string[] = []
@@ -66,8 +95,15 @@ export async function talkToRetell({ token, intent, contract, prompt, model: wan
       const { messages } = await retell<{ messages: Message[] }>('POST', '/create-chat-completion', { chat_id, content: line })
       // What Retell says each tool call returned. For a silent call, this is the only proof the silence reached the agent.
       for (const m of messages) if (m.role.startsWith('tool_call')) log(`  ${m.role} ${m.name ?? ''} ${m.tool_call_id ?? ''} ${m.content?.slice(0, 200) ?? ''}`)
-      received.push(...messages.flatMap((m) => (m.role === 'tool_call_result' && m.tool_call_id && m.successful !== false && isOurAnswer(m.content) ? [m.tool_call_id] : [])))
-      const reply = messages.filter((m) => m.role === 'agent' && m.content).map((m) => m.content).join(' ')
+      received.push(
+        ...messages.flatMap((m) =>
+          m.role === 'tool_call_result' && m.tool_call_id && m.successful !== false && isOurAnswer(m.content) ? [m.tool_call_id] : [],
+        ),
+      )
+      const reply = messages
+        .filter((m) => m.role === 'agent' && m.content)
+        .map((m) => m.content)
+        .join(' ')
       if (reply) words = reply
       log(`agent:  ${reply || '(nothing)'}`)
     }

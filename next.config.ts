@@ -3,9 +3,14 @@ import type { NextConfig } from 'next'
 
 const isProduction = process.env.NODE_ENV === 'production'
 const CONTENT = [
-  "frame-ancestors 'none'", "base-uri 'none'", "object-src 'none'", "form-action 'self'", // reports and test pages must not be shown inside someone else's site
+  "frame-ancestors 'none'",
+  "base-uri 'none'",
+  "object-src 'none'",
+  "form-action 'self'", // reports and test pages must not be shown inside someone else's site
   // Everything comes from us. Next.js puts small scripts into the page itself, so those have to be allowed. Development needs more than this.
-  ...(isProduction ? ["default-src 'self'", "script-src 'self' 'unsafe-inline'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "connect-src 'self'"] : []),
+  ...(isProduction
+    ? ["default-src 'self'", "script-src 'self' 'unsafe-inline'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "connect-src 'self'"]
+    : []),
 ]
 const HEADERS = {
   'Content-Security-Policy': CONTENT.join('; '),

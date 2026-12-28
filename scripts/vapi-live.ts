@@ -27,10 +27,19 @@ function stop(message: string): never {
 if (!SCENARIOS.includes(scenario as Scenario)) stop(`Pick a failure: ${SCENARIOS.join(', ')}`)
 if (!CONTRACTS.includes(contract as Contract)) stop(`Pick a backend: ${CONTRACTS.join(', ')}`)
 if (!(prompt in PROMPTS)) stop(`Pick a prompt: ${Object.keys(PROMPTS).join(', ')}`)
-const chosen = { setup: { scenario: scenario as Scenario, contract: contract as Contract, delivery: 'timeout' as const }, prompt: prompt as keyof typeof PROMPTS }
+const chosen = {
+  setup: { scenario: scenario as Scenario, contract: contract as Contract, delivery: 'timeout' as const },
+  prompt: prompt as keyof typeof PROMPTS,
+}
 
 if (args.includes('--dry-run')) {
-  console.log(JSON.stringify(assistantFor('TEST-TOKEN', newIntent(new Date(), 'America/New_York', 0), { ...chosen, publicUrl: publicUrl || 'https://your-public-address.example' }), null, 2))
+  console.log(
+    JSON.stringify(
+      assistantFor('TEST-TOKEN', newIntent(new Date(), 'America/New_York', 0), { ...chosen, publicUrl: publicUrl || 'https://your-public-address.example' }),
+      null,
+      2,
+    ),
+  )
   console.log('\nDry run. Nothing was sent to anyone.')
   process.exit(0)
 }

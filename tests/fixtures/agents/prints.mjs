@@ -8,7 +8,11 @@ const input = await new Promise((resolve) => {
   let text = ''
   process.stdin.on('data', (chunk) => (text += chunk)).on('end', () => resolve(JSON.parse(text)))
 })
-const { tools, caller: { name, phone, date, time }, timeout_seconds } = input
+const {
+  tools,
+  caller: { name, phone, date, time },
+  timeout_seconds,
+} = input
 async function call(tool, args) {
   try {
     const response = await fetch(tools[tool], { method: 'POST', body: JSON.stringify(args), signal: AbortSignal.timeout(timeout_seconds * 1000) })

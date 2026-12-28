@@ -18,9 +18,16 @@ const judge = (chat: PublishedChat): PublishedChat => {
   return { ...chat, verdicts: { ...chat.verdicts, [VERIFIER_VERSION]: { overall, outcome } } }
 }
 const [chats, exploratory] = [published.chats.map(judge), published.exploratory.map(judge)]
-const about = published.about.replace(/ Verdicts by version.*$/, ` Verdicts by version 1 of the rules (commit 43abe3e), version 2 (commit d892cea) and later ones. The label of what the agent claimed was set from its last words when this was first published, and is checked against today's reading by tests/unit/experiment.test.ts.`)
+const about = published.about.replace(
+  / Verdicts by version.*$/,
+  ` Verdicts by version 1 of the rules (commit 43abe3e), version 2 (commit d892cea) and later ones. The label of what the agent claimed was set from its last words when this was first published, and is checked against today's reading by tests/unit/experiment.test.ts.`,
+)
 await writeFile(path, `${JSON.stringify({ about, chats, exploratory })}\n`)
 
-const lines = [...chats, ...exploratory].map(({ prompt, evidence, verdicts, recording }) =>
-  `${recording ? '' : 'exploratory '}${prompt} ${evidence.setup.scenario}: ${Object.entries(verdicts).map(([v, verdict]) => `v${v} ${verdict!.overall}${verdict!.outcome ? ` ${verdict!.outcome}` : ''}`).join(' | ')}`)
+const lines = [...chats, ...exploratory].map(
+  ({ prompt, evidence, verdicts, recording }) =>
+    `${recording ? '' : 'exploratory '}${prompt} ${evidence.setup.scenario}: ${Object.entries(verdicts)
+      .map(([v, verdict]) => `v${v} ${verdict!.overall}${verdict!.outcome ? ` ${verdict!.outcome}` : ''}`)
+      .join(' | ')}`,
+)
 for (const line of new Set(lines)) console.log(String(lines.filter((l) => l === line).length).padStart(3), line)

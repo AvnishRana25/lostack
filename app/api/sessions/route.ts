@@ -19,8 +19,12 @@ const Body = z.object({
 export const POST = route('sessions.start', async (request: Request) => {
   if (!mayStart(request.headers)) return tooMany('Too many runs were started. Wait a minute and try again.')
   const parsed = Body.safeParse(await readJson(request))
-  if (!parsed.success) return badRequest(`These test settings don’t work. ${parsed.error.issues.map((i) => `${i.path.join('.') || 'body'}: ${i.message}`).join('. ')}`)
+  if (!parsed.success)
+    return badRequest(`These test settings don’t work. ${parsed.error.issues.map((i) => `${i.path.join('.') || 'body'}: ${i.message}`).join('. ')}`)
   const { origin, timeout_seconds, ...setup } = parsed.data
   const intent = newIntent(new Date(), 'America/New_York')
-  return Response.json({ ...(await createSession(setup, intent, origin, timeout_seconds && timeout_seconds * 1000)), intent }, { status: 201, headers: { 'Cache-Control': 'no-store' } })
+  return Response.json(
+    { ...(await createSession(setup, intent, origin, timeout_seconds && timeout_seconds * 1000)), intent },
+    { status: 201, headers: { 'Cache-Control': 'no-store' } },
+  )
 })

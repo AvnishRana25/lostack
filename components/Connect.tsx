@@ -22,9 +22,23 @@ function stepsOf({ attempts, connections, secretHeader }: SessionView): Step[] {
       const seen = connections[tool] ?? attempts.find((a) => a.tool === tool)
       return { done: Boolean(seen), name: <code>{tool}</code>, note: seen ? 'Reached LostAck.' : 'Nothing has arrived yet.' }
     }),
-    { done: hasIds, name: 'Call IDs', note: hasIds ? 'Your platform sends them.' : plain ? 'None in these requests. Without them, a retry by your platform looks the same as one by your agent.' : 'Not known yet.' },
+    {
+      done: hasIds,
+      name: 'Call IDs',
+      note: hasIds
+        ? 'Your platform sends them.'
+        : plain
+          ? 'None in these requests. Without them, a retry by your platform looks the same as one by your agent.'
+          : 'Not known yet.',
+    },
     ...(secretHeader ? [{ done: arrived, name: 'Secret header', note: arrived ? 'Every call carried it.' : 'Calls without it are refused.' }] : []),
-    { done: attempts.some(goneAt), name: 'Timeout', note: attempts.some(goneAt) ? 'It stopped waiting, as it should.' : `Set it to ${AGENT_TIMEOUT_SECONDS} seconds. The first silence shows whether it works.` },
+    {
+      done: attempts.some(goneAt),
+      name: 'Timeout',
+      note: attempts.some(goneAt)
+        ? 'It stopped waiting, as it should.'
+        : `Set it to ${AGENT_TIMEOUT_SECONDS} seconds. The first silence shows whether it works.`,
+    },
   ]
 }
 
@@ -38,8 +52,13 @@ export function Connect({ owner, view, onError }: { owner: string; view: Session
       <ul className={styles.steps}>
         {steps.map(({ done, name, note }, i) => (
           <li key={i} className={done ? styles.done : undefined}>
-            <span className={styles.mark} aria-hidden="true">{done ? '✓' : ''}</span>
-            <span><strong>{name}</strong><span className="sr">{done ? ', shown to work' : ', not shown yet'}</span> {note}</span>
+            <span className={styles.mark} aria-hidden="true">
+              {done ? '✓' : ''}
+            </span>
+            <span>
+              <strong>{name}</strong>
+              <span className="sr">{done ? ', shown to work' : ', not shown yet'}</span> {note}
+            </span>
           </li>
         ))}
       </ul>
@@ -51,8 +70,12 @@ export function Connect({ owner, view, onError }: { owner: string; view: Session
               : 'Not sure it’s wired up? Check first. It doesn’t use up the test.'}
           </p>
           <div className={styles.buttons}>
-            <button type="button" className="button plain small" disabled={busy} onClick={() => act(() => setChecking(owner, !view.probing))}>{view.probing ? 'Stop checking and start the test' : 'Check the connection'}</button>
-            <button type="button" className="button plain small" disabled={busy} onClick={() => act(() => setSecret(owner, !view.secretHeader))}>{view.secretHeader ? `Stop asking for ${SECRET_HEADER}` : 'Add a secret header'}</button>
+            <button type="button" className="button plain small" disabled={busy} onClick={() => act(() => setChecking(owner, !view.probing))}>
+              {view.probing ? 'Stop checking and start the test' : 'Check the connection'}
+            </button>
+            <button type="button" className="button plain small" disabled={busy} onClick={() => act(() => setSecret(owner, !view.secretHeader))}>
+              {view.secretHeader ? `Stop asking for ${SECRET_HEADER}` : 'Add a secret header'}
+            </button>
           </div>
         </>
       )}

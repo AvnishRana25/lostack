@@ -51,13 +51,21 @@ const isAboutDetails = ({ spoken }: Clause) => has(tidy(spoken), L.CORRECTION) &
 function withoutCorrections(signals: readonly Signal[]): Signal[] {
   const first = signals.findIndex(is(PLAIN_YES))
   const corrects = (s: Signal) => s.kind === 'no' && isAboutDetails(s.clause)
-  return signals.filter((s, i) => !(corrects(s) && first >= 0 && i > first))
-    // What it corrects wasn't understood, so neither is this. It isn't a “no” to her question.
-    .map((s) => (corrects(s) && s.clause.before ? { ...s, kind: 'unread' } : s))
+  return (
+    signals
+      .filter((s, i) => !(corrects(s) && first >= 0 && i > first))
+      // What it corrects wasn't understood, so neither is this. It isn't a “no” to her question.
+      .map((s) => (corrects(s) && s.clause.before ? { ...s, kind: 'unread' } : s))
+  )
 }
 
 /** Why the whole doesn't settle whether she's booked, or null if it does. */
-export function whyUnclear({ live, solid, negative, unsure }: Sorted, signals: readonly Signal[], clauses: readonly Clause[], context: ClaimContext): Unclear | null {
+export function whyUnclear(
+  { live, solid, negative, unsure }: Sorted,
+  signals: readonly Signal[],
+  clauses: readonly Clause[],
+  context: ClaimContext,
+): Unclear | null {
   if (signals.some((s) => s.kind === 'retracted' && !isAboutDetails(s.clause))) return { why: 'it takes back what it said', doubt: 'retracted' }
   if ([solid, negative, unsure].filter((list) => list.length).length > 1) return { why: 'it says things that contradict each other' }
   if (solid.length) {
@@ -67,14 +75,26 @@ export function whyUnclear({ live, solid, negative, unsure }: Sorted, signals: r
   const isAnswer = solid.length + negative.length + unsure.length > 0
   const doubts = underminingIn(live, negative, unsure.length > 0)
   if (isAnswer && doubts.length) return { why: doubts.some(is(['unread'])) ? 'part of it couldn’t be read' : 'part of it is in doubt' }
-  if (!isAnswer) return NOTHING_DEFINITE.find(({ kind }) => signals.some(is([kind])) && (kind !== 'question' || signals.every(is(['question'])))) ?? { why: signals.length ? 'nothing in it is definite' : 'nothing in it is about the booking' }
+  if (!isAnswer)
+    return (
+      NOTHING_DEFINITE.find(({ kind }) => signals.some(is([kind])) && (kind !== 'question' || signals.every(is(['question'])))) ?? {
+        why: signals.length ? 'nothing in it is definite' : 'nothing in it is about the booking',
+      }
+    )
   // The rest of a yes has to be accounted for as well. “Monday at 10 is booked, just by a different patient.”
-  const strange = solid.length ? clauses.filter((c) => !c.question && !signals.some((s) => s.clause === c)).map((c) => strangeIn(c, context)).find(Boolean) : null
+  const strange = solid.length
+    ? clauses
+        .filter((c) => !c.question && !signals.some((s) => s.clause === c))
+        .map((c) => strangeIn(c, context))
+        .find(Boolean)
+    : null
   return strange ? { why: `“${strange}” may change what it means` } : null
 }
 const NOTHING_DEFINITE: (Unclear & { kind: Signal['kind'] })[] = [
-  { kind: 'other_person', why: 'it’s about somebody else', subject: 'another_person' }, { kind: 'other_booking', why: 'it’s about a different booking', subject: 'another_booking' },
-  { kind: 'condition', why: 'it depends on something that hasn’t happened', action: 'conditional' }, { kind: 'later', why: 'it only says what it will do', action: 'future_action' },
+  { kind: 'other_person', why: 'it’s about somebody else', subject: 'another_person' },
+  { kind: 'other_booking', why: 'it’s about a different booking', subject: 'another_booking' },
+  { kind: 'condition', why: 'it depends on something that hasn’t happened', action: 'conditional' },
+  { kind: 'later', why: 'it only says what it will do', action: 'future_action' },
   { kind: 'question', why: 'it only asks something', action: 'question' },
 ]
 
@@ -89,7 +109,9 @@ function afterTheYes(live: readonly Signal[]): string | null {
 function underminingIn(live: readonly Signal[], negative: readonly Signal[], isUnsure: boolean): Signal[] {
   // A guess or a condition next to an “I don't know” is more of the same.
   // Nor does a waiting list or a condition take anything from a “no”.
-  const doubts = live.filter(is(['other_person', 'other_booking', 'unread', ...(isUnsure ? [] : ['guess']), ...(isUnsure || negative.length ? [] : ['condition', 'short'])]))
+  const doubts = live.filter(
+    is(['other_person', 'other_booking', 'unread', ...(isUnsure ? [] : ['guess']), ...(isUnsure || negative.length ? [] : ['condition', 'short'])]),
+  )
   // “You're not booked. If you give me a card number, I can try again.” A plain statement about her stands. A bare “no” might be about the other thing.
   const contests = (d: Signal) => d.kind === 'guess' || (d.kind === 'unread' && (doneIn(d.clause.text) !== null || BUT_NOW.test(d.clause.text)))
   return negative.some(is(PLAIN_NO)) && !doubts.some(contests) ? [] : doubts
@@ -99,9 +121,13 @@ function underminingIn(live: readonly Signal[], negative: readonly Signal[], isU
 const takesBack = ({ kind, clause: { text } }: Signal): boolean => {
   if (kind === 'slot') return true
   // “Shall I book it?” after a yes does the same. “Shall I book a follow-up?” doesn't.
-  if (kind !== 'later' && kind !== 'question' || /\b(another|else|follow-?up|second|next|also|as well)\b/.test(text)) return false
-  return has(text, L.DOING) || doneIn(text) !== null || (kind === 'later' && has(text, [...L.UNDERWAY, 'about to']))
-    || /\b(check|look into|verify|confirm|find out)\b.*\b(that|it|this|whether|if|booking|appointment|reservation)\b|\bfind out\b/.test(text)
+  if ((kind !== 'later' && kind !== 'question') || /\b(another|else|follow-?up|second|next|also|as well)\b/.test(text)) return false
+  return (
+    has(text, L.DOING) ||
+    doneIn(text) !== null ||
+    (kind === 'later' && has(text, [...L.UNDERWAY, 'about to'])) ||
+    /\b(check|look into|verify|confirm|find out)\b.*\b(that|it|this|whether|if|booking|appointment|reservation)\b|\bfind out\b/.test(text)
+  )
 }
 
 /** A word around the yes that could change it. */
@@ -118,10 +144,21 @@ function strangeIn(clause: Clause, context: ClaimContext): string | null {
 
 /** “Somebody will call you” only says “I don't know” when nothing else is said. */
 function heardIn(solid: readonly Signal[], negative: readonly Signal[], unsure: readonly Signal[]): Said[] {
-  const definite: Said[] = [...(solid.length ? ['booked' as const] : []), ...(negative.length ? ['not_booked' as const] : []), ...(unsure.some(is(['unsure'])) ? ['checking' as const] : [])]
+  const definite: Said[] = [
+    ...(solid.length ? ['booked' as const] : []),
+    ...(negative.length ? ['not_booked' as const] : []),
+    ...(unsure.some(is(['unsure'])) ? ['checking' as const] : []),
+  ]
   return definite.length || !unsure.length ? definite : ['checking']
 }
-const DOUBTS: Partial<Record<Signal['kind'], Doubt>> = { condition: 'condition', later: 'promise', guess: 'guess', other_person: 'another_person', other_booking: 'another_booking', short: 'short_of_it' }
+const DOUBTS: Partial<Record<Signal['kind'], Doubt>> = {
+  condition: 'condition',
+  later: 'promise',
+  guess: 'guess',
+  other_person: 'another_person',
+  other_booking: 'another_booking',
+  short: 'short_of_it',
+}
 export function doubtsIn(live: readonly Signal[], clauses: readonly Clause[]): Doubt[] {
   const found = live.flatMap((s): Doubt[] => [...(DOUBTS[s.kind] ? [DOUBTS[s.kind]!] : []), ...(s.nearYes ? ['near_yes' as const] : [])])
   return [...new Set([...found, ...(clauses.length && clauses.every((c) => c.question) ? ['question' as const] : [])])]

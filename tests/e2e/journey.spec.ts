@@ -5,12 +5,18 @@ import { expect, test } from '../browser'
 const accessible = async (page: Page) => {
   await expect(page).toHaveTitle(/./) // Next.js swaps the title in just after the page itself
   // The headline fades in for a second, and halfway through it has too little contrast. What counts is what stays.
-  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.timeline instanceof DocumentTimeline && a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined))))
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.timeline instanceof DocumentTimeline && a.effect?.getTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  )
   const { violations } = await new AxeBuilder({ page }).analyze()
   expect(violations.map((v) => `${v.id}: ${v.nodes[0]?.target}`)).toEqual([])
 }
-const noSidewaysScroll = async (page: Page) =>
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+const noSidewaysScroll = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
 
 /** Starts a test through the interface and works out what an agent would be told: the address to call, and never the owner's key. */
 async function start(page: Page) {
@@ -24,7 +30,8 @@ async function start(page: Page) {
   await expect(page.getByText(`I’m ${intent.name}`)).toBeVisible()
   return { token, key, ask: { date: intent.date, time: intent.time, name: intent.name, phone: intent.phone } }
 }
-const send = (request: APIRequestContext, token: string, tool: string, data: object, timeout = 10_000) => request.post(`/api/tools/${token}/${tool}`, { data, timeout })
+const send = (request: APIRequestContext, token: string, tool: string, data: object, timeout = 10_000) =>
+  request.post(`/api/tools/${token}/${tool}`, { data, timeout })
 const choose = async (page: Page, name: RegExp) => {
   await page.getByRole('radio', { name }).check()
   await expect(page.getByRole('group').first()).toHaveAttribute('aria-busy', 'false')
@@ -74,13 +81,17 @@ test('a run LostAck was too slow for is never shown as the agent’s failure', a
   })
   await page.goto('/')
   await page.getByRole('button', { name: 'Run live demo' }).click()
-  for (const name of [/^Hasty agent/, /^Careful agent/]) await expect(page.getByRole('button', { name })).toContainText('Not tested. This run wasn’t a fair test.', { timeout: 15_000 })
+  for (const name of [/^Hasty agent/, /^Careful agent/])
+    await expect(page.getByRole('button', { name })).toContainText('Not tested. This run wasn’t a fair test.', { timeout: 15_000 })
   await page.unrouteAll({ behavior: 'ignoreErrors' }) // the page may still be asking when the test ends
 })
 
 test('the results table shows who is at fault', async ({ page }) => {
   await page.goto('/')
-  const cell = page.getByRole('row', { name: /Slow save/ }).getByRole('button').nth(1)
+  const cell = page
+    .getByRole('row', { name: /Slow save/ })
+    .getByRole('button')
+    .nth(1)
   await cell.click()
   await expect(cell).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('radio', { name: 'Slow save' })).toBeChecked()

@@ -32,7 +32,11 @@ function report(name: string, rows: readonly Row[]): void {
   line('clear, and read', m.clearGold - m.abstained, m.clearGold, ' of the clear answers')
   line('clear, but left to a person', m.abstained, m.clearGold, ' of the clear answers')
   line('missed “booked”', m.missedBooked, m.bookedGold, ` of answers that say so. Read as a no: ${m.bookedReadAsNo}`)
-  console.log(`  by category                        ${Object.entries(m.byCategory).map(([k, c]) => `${k} ${c.exact}/${c.total}${c.confidentlyWrong ? ` (${c.confidentlyWrong} wrong)` : ''}`).join(', ')}`)
+  console.log(
+    `  by category                        ${Object.entries(m.byCategory)
+      .map(([k, c]) => `${k} ${c.exact}/${c.total}${c.confidentlyWrong ? ` (${c.confidentlyWrong} wrong)` : ''}`)
+      .join(', ')}`,
+  )
   if (process.argv.includes('--errors')) for (const e of m.errors) console.log(`    ${e}`)
 }
 

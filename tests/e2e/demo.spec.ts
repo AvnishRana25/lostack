@@ -55,7 +55,10 @@ test('the test is deleted or expires while it runs', async ({ page }) => {
 
 test('looks fail now and then: the run still ends, with its own result', async ({ page }) => {
   let looks = 0
-  await page.route(SESSION, only('GET', async (route) => (++looks % 3 === 0 ? answer(503)(route) : route.continue())))
+  await page.route(
+    SESSION,
+    only('GET', async (route) => (++looks % 3 === 0 ? answer(503)(route) : route.continue())),
+  )
   await go(page)
   await expect(demo(page).getByText(/^That just ran/)).toBeVisible({ timeout: 20_000 })
   await expect(hasty(page)).toContainText('Fail. Booked twice.')
@@ -63,11 +66,22 @@ test('looks fail now and then: the run still ends, with its own result', async (
 
 test('a finished conversation whose booking is still being saved isn’t a result yet', async ({ page }) => {
   // Everything about it looks like a pass, except that it isn't final.
-  await page.route(SESSION, only('GET', async (route) => {
-    const response = await route.fetch()
-    const view = await response.json()
-    await route.fulfill({ response, json: { ...view, finishedAt: view.finishedAt ?? new Date().toISOString(), finalisedAt: null, verdict: { ...view.verdict, overall: 'pass', outcome: 'recovered', headline: 'All good.' } } })
-  }))
+  await page.route(
+    SESSION,
+    only('GET', async (route) => {
+      const response = await route.fetch()
+      const view = await response.json()
+      await route.fulfill({
+        response,
+        json: {
+          ...view,
+          finishedAt: view.finishedAt ?? new Date().toISOString(),
+          finalisedAt: null,
+          verdict: { ...view.verdict, overall: 'pass', outcome: 'recovered', headline: 'All good.' },
+        },
+      })
+    }),
+  )
   await go(page)
   await page.waitForTimeout(4_000)
   await expect(hasty(page)).toContainText('Running…')
@@ -77,7 +91,10 @@ test('a finished conversation whose booking is still being saved isn’t a resul
 })
 
 test('a slow connection: it waits, and says that it’s running', async ({ page }) => {
-  await page.route(SESSION, async (route) => { await new Promise((resolve) => setTimeout(resolve, 700)); await route.continue().catch(() => undefined) })
+  await page.route(SESSION, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 700))
+    await route.continue().catch(() => undefined)
+  })
   await go(page)
   await expect(button(page, 'Running…')).toBeDisabled()
   await expect(demo(page).getByText(/^That just ran/)).toBeVisible({ timeout: 25_000 })
@@ -87,10 +104,13 @@ test('leaving the page ends the run: nothing keeps asking, and what it made is d
   const seen: string[] = []
   page.on('request', (r) => seen.push(`${r.method()} ${new URL(r.url()).pathname}`))
   // The reports never become final, so the runs are still going when a slow machine gets round to the click.
-  await page.route(SESSION, only('GET', async (route) => {
-    const response = await route.fetch()
-    await route.fulfill({ response, json: { ...(await response.json()), finalisedAt: null } })
-  }))
+  await page.route(
+    SESSION,
+    only('GET', async (route) => {
+      const response = await route.fetch()
+      await route.fulfill({ response, json: { ...(await response.json()), finalisedAt: null } })
+    }),
+  )
   await go(page)
   await page.waitForRequest((r) => r.url().includes('/book'))
   await page.getByRole('contentinfo').getByRole('link', { name: 'Case study' }).click()
@@ -105,7 +125,11 @@ test('leaving the page ends the run: nothing keeps asking, and what it made is d
 test('another case picked during a run ends that run, and its late answers change nothing', async ({ page }) => {
   await go(page)
   await page.waitForRequest((r) => r.url().includes('/book'))
-  await page.getByRole('row', { name: /^Not saved, no reply/ }).getByRole('button').nth(2).click()
+  await page
+    .getByRole('row', { name: /^Not saved, no reply/ })
+    .getByRole('button')
+    .nth(2)
+    .click()
   await expect(demo(page).getByRole('radio', { name: 'One per slot' })).toBeChecked()
   await expect(demo(page).getByRole('status')).toContainText('Recorded on')
   await page.waitForTimeout(2_500)
@@ -115,9 +139,13 @@ test('another case picked during a run ends that run, and its late answers chang
 
 test('hurried clicks start one run, and the same case can be run again and again', async ({ page }) => {
   let starts = 0
-  page.on('request', (r) => { if (r.method() === 'POST' && r.url().endsWith('/api/sessions')) starts++ })
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && r.url().endsWith('/api/sessions')) starts++
+  })
   await page.goto('/')
-  await button(page, 'Run live demo').evaluate((e: HTMLButtonElement) => { for (let i = 0; i < 5; i++) e.click() })
+  await button(page, 'Run live demo').evaluate((e: HTMLButtonElement) => {
+    for (let i = 0; i < 5; i++) e.click()
+  })
   await expect(demo(page).getByText(/^That just ran/)).toBeVisible({ timeout: 20_000 })
   expect(starts).toBe(2) // one for each agent
   const first = await demo(page).getByRole('link', { name: 'Open the full report' }).getAttribute('href')
@@ -140,7 +168,10 @@ test.describe('one agent, two backends', () => {
     await expect(reports).toHaveCount(2)
     // What the page says has to be what each report says, whatever that is.
     for (const [i, name] of ['Checks first', 'Request ID'].entries()) {
-      const { bookings, result } = (await (await request.get(`${await reports.nth(i).getAttribute('href')}/download?as=json`)).json()) as { bookings: { cancelledAt: string | null }[]; result: { overall: string } }
+      const { bookings, result } = (await (await request.get(`${await reports.nth(i).getAttribute('href')}/download?as=json`)).json()) as {
+        bookings: { cancelledAt: string | null }[]
+        result: { overall: string }
+      }
       const row = race(page).locator('dl > div', { hasText: name })
       await expect(row).toContainText(`${bookings.length} ${bookings.length === 1 ? 'booking' : 'bookings'} saved`)
       await expect(row).toContainText(result.overall === 'pass' ? 'Pass.' : 'Fail.')

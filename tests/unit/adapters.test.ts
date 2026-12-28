@@ -8,9 +8,12 @@ const vapi = (id: string, args: unknown) => ({
   message: { type: 'tool-calls', toolCallList: [{ id, type: 'function', function: { name: 'book', arguments: args } }], call: { id: 'call-uuid' } },
 })
 const retell = {
-  name: 'book', args: ASK,
+  name: 'book',
+  args: ASK,
   call: {
-    call_id: 'Jabr9', access_token: 'secret', transcript: 'private words',
+    call_id: 'Jabr9',
+    access_token: 'secret',
+    transcript: 'private words',
     transcript_with_tool_calls: [
       { role: 'tool_call_invocation', tool_call_id: 'tc_1', name: 'check_slots', arguments: '{}' },
       { role: 'user', content: 'private words' },
@@ -21,7 +24,8 @@ const retell = {
 const read = (body: unknown, headers?: Headers) => readRequest(body, 'book', headers)!
 
 describe('reading requests', () => {
-  test('Vapi', () => expect(read(vapi('toolu_1', ASK))).toEqual({ platform: 'vapi', conversationId: 'call-uuid', calls: [{ tool: 'book', toolCallId: 'toolu_1', args: ASK }] }))
+  test('Vapi', () =>
+    expect(read(vapi('toolu_1', ASK))).toEqual({ platform: 'vapi', conversationId: 'call-uuid', calls: [{ tool: 'book', toolCallId: 'toolu_1', args: ASK }] }))
   test('Vapi with arguments as text', () => expect(read(vapi('t', JSON.stringify(ASK))).calls[0]!.args).toEqual(ASK))
   test('Vapi with broken arguments', () => expect(read(vapi('t', '{oops')).calls[0]).toMatchObject({ args: {}, problem: 'The arguments aren’t valid JSON.' }))
   test('Retell keeps the IDs of the call being made, and drops the transcript and token', () => {
@@ -42,12 +46,20 @@ describe('reading requests', () => {
 })
 
 describe('which action a call is for', () => {
-  const batch = (...names: (string | undefined)[]) => read({ message: { type: 'tool-calls', toolCallList: names.map((name, i) => ({ id: `t${i}`, function: { name, arguments: {} } })) } }).calls
+  const batch = (...names: (string | undefined)[]) =>
+    read({ message: { type: 'tool-calls', toolCallList: names.map((name, i) => ({ id: `t${i}`, function: { name, arguments: {} } })) } }).calls
   test('Vapi: each call goes by its own name, whatever address it was sent to', () => {
-    expect(batch('find_booking', 'book', 'check_slots').map((c) => [c.toolCallId, c.tool, c.problem])).toEqual([['t0', 'find_booking', undefined], ['t1', 'book', undefined], ['t2', 'check_slots', undefined]])
+    expect(batch('find_booking', 'book', 'check_slots').map((c) => [c.toolCallId, c.tool, c.problem])).toEqual([
+      ['t0', 'find_booking', undefined],
+      ['t1', 'book', undefined],
+      ['t2', 'check_slots', undefined],
+    ])
   })
   test('Vapi: a function with a name of your own is the address’s action, alone or repeated', () => {
-    expect(batch('makeAppointment', 'makeAppointment').map((c) => [c.tool, c.problem])).toEqual([['book', undefined], ['book', undefined]])
+    expect(batch('makeAppointment', 'makeAppointment').map((c) => [c.tool, c.problem])).toEqual([
+      ['book', undefined],
+      ['book', undefined],
+    ])
     expect(batch(undefined)[0]).toMatchObject({ tool: 'book', problem: undefined })
   })
   test('Vapi: different names together, one of them unknown, is refused rather than guessed', () => {
@@ -71,7 +83,8 @@ describe('writing responses', () => {
 
   test('Vapi gets a 200 even for a refusal, with a single-line error', () => {
     expect(writeResponse('vapi', [{ toolCallId: 't1', reply: refused, status: 409 }])).toEqual({
-      status: 200, body: { results: [{ toolCallId: 't1', error: 'That slot is already booked.' }] },
+      status: 200,
+      body: { results: [{ toolCallId: 't1', error: 'That slot is already booked.' }] },
     })
   })
   test('Vapi results are strings', () => {

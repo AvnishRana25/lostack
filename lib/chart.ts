@@ -10,7 +10,15 @@ const TRAVEL = 0.55
 type Point = { t: number; s: number }
 export type Line = { key: string; from: Point; to: Point; tone: 'said' | 'request' | 'reply' | 'refused' | 'lost'; label?: string }
 /** A bar that runs for as long as something is true. */
-export type Band = { key: string; track: 'caller' | 'calendar'; from: number; to: number; lane: number; label: string; tone: 'saved' | 'saving' | 'told' | 'quiet' }
+export type Band = {
+  key: string
+  track: 'caller' | 'calendar'
+  from: number
+  to: number
+  lane: number
+  label: string
+  tone: 'saved' | 'saving' | 'told' | 'quiet'
+}
 export type Tick = { t: number; label: string; tone: 'plain' | 'gave_up' }
 export type ChartLayout = {
   length: number
@@ -51,11 +59,23 @@ export function layoutChart({ attempts, bookings, said, intent }: ChartInput, nu
       const leaves = x(a.answeredAt)
       when[`${a.id}-reply`] = leaves + TRAVEL
       when[`${a.id}-found`] = leaves + TRAVEL
-      lines.push({ key: `${a.id}-reply`, from: { t: leaves, s: CALENDAR! }, to: { t: leaves + TRAVEL, s: AGENT! }, tone: a.status === 200 ? 'reply' : 'refused', label: replyLabel(a) })
+      lines.push({
+        key: `${a.id}-reply`,
+        from: { t: leaves, s: CALENDAR! },
+        to: { t: leaves + TRAVEL, s: AGENT! },
+        tone: a.status === 200 ? 'reply' : 'refused',
+        label: replyLabel(a),
+      })
     } else if (a.settledAt && gone) {
       const leaves = x(a.settledAt) + 0.4
       when[`${a.id}-reply`] = leaves + 0.3
-      lines.push({ key: `${a.id}-reply`, from: { t: leaves, s: CALENDAR! }, to: { t: leaves + 0.3, s: 1.45 }, tone: 'lost', label: a.settledAt > gone ? 'too late' : 'no reply' })
+      lines.push({
+        key: `${a.id}-reply`,
+        from: { t: leaves, s: CALENDAR! },
+        to: { t: leaves + 0.3, s: 1.45 },
+        tone: 'lost',
+        label: a.settledAt > gone ? 'too late' : 'no reply',
+      })
     }
   }
 
@@ -67,7 +87,8 @@ export function layoutChart({ attempts, bookings, said, intent }: ChartInput, nu
   }
   when.told = end
   const length = Math.max(end + 1.9, 6)
-  if (said.label) bands.push({ key: 'told', track: 'caller', from: end, to: length, lane: 0, label: SAID_TEXT[said.label], tone: said.label === 'booked' ? 'told' : 'quiet' })
+  if (said.label)
+    bands.push({ key: 'told', track: 'caller', from: end, to: length, lane: 0, label: SAID_TEXT[said.label], tone: said.label === 'booked' ? 'told' : 'quiet' })
 
   const lanes = [...bookings].sort((a, b) => committed(a.attemptId, attempts, a.insertedAt).localeCompare(committed(b.attemptId, attempts, b.insertedAt)))
   lanes.forEach((b, lane) => {
@@ -77,7 +98,15 @@ export function layoutChart({ attempts, bookings, said, intent }: ChartInput, nu
     if (attempt && Date.parse(attempt.settledAt ?? attempt.receivedAt) - Date.parse(attempt.receivedAt) > SLOW_MS) {
       bands.push({ key: `${b.id}-saving`, track: 'calendar', from: x(attempt.receivedAt), to: from, lane, label: 'saving', tone: 'saving' })
     }
-    bands.push({ key: b.id, track: 'calendar', from, to: b.cancelledAt ? Math.max(from + 0.2, x(b.cancelledAt)) : length, lane, label: `${b.time} ${b.name}`, tone: 'saved' })
+    bands.push({
+      key: b.id,
+      track: 'calendar',
+      from,
+      to: b.cancelledAt ? Math.max(from + 0.2, x(b.cancelledAt)) : length,
+      lane,
+      label: `${b.time} ${b.name}`,
+      tone: 'saved',
+    })
   })
   when.judged = length
   return { length, lanes: Math.max(1, bookings.length), lines, bands, ticks, when }
@@ -89,7 +118,9 @@ const committed = (attemptId: string, attempts: readonly AttemptRow[], fallback:
 function timeline(attempts: readonly AttemptRow[]): (time: string) => number {
   const moments = attempts
     .flatMap((a) => [
-      { at: a.receivedAt, opens: 1 }, { at: a.settledAt, opens: 0 }, { at: goneAt(a) ?? a.answeredAt, opens: -1 },
+      { at: a.receivedAt, opens: 1 },
+      { at: a.settledAt, opens: 0 },
+      { at: goneAt(a) ?? a.answeredAt, opens: -1 },
     ])
     .filter((m): m is { at: string; opens: number } => m.at !== null)
     .sort((a, b) => a.at.localeCompare(b.at) || b.opens - a.opens)
@@ -122,9 +153,18 @@ export function replyLabel({ outcome, reply, status, tool }: AttemptRow): string
   return outcome ? OUTCOME[outcome] : ''
 }
 const OUTCOME = {
-  saved: 'saved', already_saved: 'same booking', slot_taken: 'slot taken', key_reused: 'ID reused', not_saved: 'failed',
-  cancelled: 'cancelled', read: 'free times', bad_request: 'unreadable', not_found: 'not found',
-  already_cancelled: 'was cancelled', not_offered: 'no such time', lostack_error: 'our error',
+  saved: 'saved',
+  already_saved: 'same booking',
+  slot_taken: 'slot taken',
+  key_reused: 'ID reused',
+  not_saved: 'failed',
+  cancelled: 'cancelled',
+  read: 'free times',
+  bad_request: 'unreadable',
+  not_found: 'not found',
+  already_cancelled: 'was cancelled',
+  not_offered: 'no such time',
+  lostack_error: 'our error',
 } as const
 
 function since(start: string, at: string): string {

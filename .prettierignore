@@ -1,0 +1,8 @@
+lib/generated
+recorded
+docs
+*.md
+*.json
+*.yaml
+*.yml
+lib/claim/lexicon.ts

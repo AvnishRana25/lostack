@@ -26,9 +26,8 @@ export function readRequest(body: unknown, tool: Tool, headers?: Headers): Incom
   const conversation = isObject(body.call) ? body.call : isObject(body.chat) ? body.chat : undefined
   if (isObject(body.args) && (conversation || typeof body.name === 'string')) {
     // Each Retell function has its own address. If the name says otherwise, somebody pasted the wrong one.
-    const problem = isTool(body.name) && body.name !== tool
-      ? `This address is for ${tool}, but the function calling it is named ${body.name}. Check its URL.`
-      : undefined
+    const problem =
+      isTool(body.name) && body.name !== tool ? `This address is for ${tool}, but the function calling it is named ${body.name}. Check its URL.` : undefined
     return {
       platform: 'retell',
       conversationId: asText(conversation?.call_id) ?? asText(conversation?.chat_id),
@@ -60,7 +59,11 @@ function readVapi(message: Json, tool: Tool): Incoming | null {
         tool: isTool(name) ? name : tool,
         toolCallId: asText(c.id),
         args: args ?? {},
-        problem: unclear ? `LostAck doesn’t know an action named “${name}”. Name it ${TOOLS.join(', ')}.` : args === undefined ? 'The arguments aren’t valid JSON.' : undefined,
+        problem: unclear
+          ? `LostAck doesn’t know an action named “${name}”. Name it ${TOOLS.join(', ')}.`
+          : args === undefined
+            ? 'The arguments aren’t valid JSON.'
+            : undefined,
       }
     }),
   }

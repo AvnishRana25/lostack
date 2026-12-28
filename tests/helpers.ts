@@ -32,13 +32,17 @@ export const send = (token: string, tool: Tool | string, body: unknown, options:
 
 /** Waits until a request has met the failure. A fixed wait isn't enough: opening a fresh database connection can take longer. */
 export const failureMet = (token: string) =>
-  vi.waitFor(async () => {
-    const { faultedBy } = await db().session.findUniqueOrThrow({ where: { token }, select: { faultedBy: true } })
-    if (!faultedBy) throw new Error('No request has met the failure yet.')
-  }, { timeout: 5_000, interval: 20 })
+  vi.waitFor(
+    async () => {
+      const { faultedBy } = await db().session.findUniqueOrThrow({ where: { token }, select: { faultedBy: true } })
+      if (!faultedBy) throw new Error('No request has met the failure yet.')
+    },
+    { timeout: 5_000, interval: 20 },
+  )
 
 export const view = async (token: string) => (await store.viewByKey(keyOf(token)))!
-export const finish = (token: string, ...rest: [Parameters<typeof store.finish>[1], Parameters<typeof store.finish>[2], string?]) => store.finish(keyOf(token), ...rest)
+export const finish = (token: string, ...rest: [Parameters<typeof store.finish>[1], Parameters<typeof store.finish>[2], string?]) =>
+  store.finish(keyOf(token), ...rest)
 export const changeSetup = (token: string, setup: Setup) => store.changeSetup(keyOf(token), setup)
 
 /** Counts rows with plain SQL, so a test never relies on the code it is testing. */

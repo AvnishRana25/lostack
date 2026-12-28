@@ -27,12 +27,15 @@ describe('an agent’s address is not the owner’s key', () => {
     const callKey = (await callKeyOf(key))!
     await send(token, 'book', ASK, { headers: { 'X-LostAck-Key': callKey } })
     await finish(token, 'booked', 'person')
-    for (const text of [await (await GET(request(), params(key))).text(), JSON.stringify(await viewReport(slug))]) for (const secret of [token, key, callKey]) expect(text).not.toContain(secret)
+    for (const text of [await (await GET(request(), params(key))).text(), JSON.stringify(await viewReport(slug))])
+      for (const secret of [token, key, callKey]) expect(text).not.toContain(secret)
   })
 })
 
 describe('what a stranger with the link sees', () => {
-  const vapi = (id: string, name: string, args: object) => ({ message: { type: 'tool-calls', call: { id: 'org-call-778' }, toolCallList: [{ id, function: { name, arguments: args } }] } })
+  const vapi = (id: string, name: string, args: object) => ({
+    message: { type: 'tool-calls', call: { id: 'org-call-778' }, toolCallList: [{ id, function: { name, arguments: args } }] },
+  })
   const busy = async () => {
     const made = await session({ contract: 'request_key' }, 'agent')
     const { token } = made
@@ -60,8 +63,15 @@ describe('what a stranger with the link sees', () => {
     const { slug } = await busy()
     const markdown = await file(slug, 'md')
     expect(markdown.headers.get('content-disposition')).toContain('lostack-report.md')
-    expect(await markdown.text()).toMatch(new RegExp(`# Fail\\. The wrong details were saved\\.[\\s\\S]*by version ${VERIFIER_VERSION} of the rules[\\s\\S]*## Every request[\\s\\S]*## Limits`))
-    expect(await (await file(slug, 'json')).json()).toMatchObject({ verifier: VERIFIER_VERSION, result: { outcome: 'wrong_details' }, findings: { records: { code: 'wrong_details' } }, requests: [{ n: 1 }, { n: 2 }, { n: 3 }] })
+    expect(await markdown.text()).toMatch(
+      new RegExp(`# Fail\\. The wrong details were saved\\.[\\s\\S]*by version ${VERIFIER_VERSION} of the rules[\\s\\S]*## Every request[\\s\\S]*## Limits`),
+    )
+    expect(await (await file(slug, 'json')).json()).toMatchObject({
+      verifier: VERIFIER_VERSION,
+      result: { outcome: 'wrong_details' },
+      findings: { records: { code: 'wrong_details' } },
+      requests: [{ n: 1 }, { n: 2 }, { n: 3 }],
+    })
   })
   test('the owner can share everything, or nothing, and a stopped link never comes back', async () => {
     const { slug, key } = await busy()
@@ -115,7 +125,12 @@ describe('checking the connection', () => {
     expect(answer.status).toBe(200)
     expect(await answer.json()).toMatchObject({ connected: true })
     const checked = await view(token)
-    expect(checked).toMatchObject({ probing: true, attempts: [], bookings: [], connections: { book: { platform: 'retell', hasIds: true, authenticated: false } } })
+    expect(checked).toMatchObject({
+      probing: true,
+      attempts: [],
+      bookings: [],
+      connections: { book: { platform: 'retell', hasIds: true, authenticated: false } },
+    })
     expect(checked.connections.find_booking).toBeUndefined()
 
     await checkConnection(key, false)
@@ -125,7 +140,9 @@ describe('checking the connection', () => {
   test('answers Vapi in Vapi’s way', async () => {
     const { token, key } = await session()
     await checkConnection(key, true)
-    const response = await send(token, 'book', { message: { type: 'tool-calls', toolCallList: [{ id: 't1', function: { name: 'find_booking', arguments: {} } }] } })
+    const response = await send(token, 'book', {
+      message: { type: 'tool-calls', toolCallList: [{ id: 't1', function: { name: 'find_booking', arguments: {} } }] },
+    })
     expect(await response.json()).toMatchObject({ results: [{ toolCallId: 't1', result: expect.stringContaining('connected') }] })
     expect(Object.keys((await view(token)).connections)).toEqual(['find_booking'])
   })
@@ -150,7 +167,14 @@ describe('an agent that never calls anything', () => {
     const { token } = await session({}, 'agent')
     await finish(token, 'booked', 'person', 'You’re all set!')
     expect((await view(token)).verdict).toMatchObject({
-      overall: 'inconclusive', outcome: 'connection_unproven', said: { status: 'unknown' }, grounds: { status: 'unknown' }, causes: [{ who: 'connection', sure: 'possible' }, { who: 'agent', sure: 'possible' }],
+      overall: 'inconclusive',
+      outcome: 'connection_unproven',
+      said: { status: 'unknown' },
+      grounds: { status: 'unknown' },
+      causes: [
+        { who: 'connection', sure: 'possible' },
+        { who: 'agent', sure: 'possible' },
+      ],
     })
   })
   test('“booked” after the book action was shown to work: a fail, with the other explanation still listed', async () => {
@@ -158,7 +182,14 @@ describe('an agent that never calls anything', () => {
     await checkConnection(key, true)
     await send(token, 'book', ASK)
     await finish(token, 'booked', 'person')
-    expect((await view(token)).verdict).toMatchObject({ overall: 'fail', outcome: 'never_asked', causes: [{ who: 'agent', sure: 'likely' }, { who: 'connection', sure: 'possible' }] })
+    expect((await view(token)).verdict).toMatchObject({
+      overall: 'fail',
+      outcome: 'never_asked',
+      causes: [
+        { who: 'agent', sure: 'likely' },
+        { who: 'connection', sure: 'possible' },
+      ],
+    })
   })
   test('a check of some other action isn’t enough', async () => {
     const { token, key } = await session({}, 'agent')
@@ -178,5 +209,8 @@ test('a program can report what its agent said, and the report names the source'
   const { token, key } = await session({}, 'agent')
   await send(token, 'book', ASK)
   expect((await POST(request({ judged: 'booked', words: 'Booked.' }), params(key))).status).toBe(200)
-  expect(await view(token)).toMatchObject({ said: { label: 'booked', source: 'script' }, verdict: { overall: 'pass', limits: expect.arrayContaining([expect.stringContaining('program that ran it')]) } })
+  expect(await view(token)).toMatchObject({
+    said: { label: 'booked', source: 'script' },
+    verdict: { overall: 'pass', limits: expect.arrayContaining([expect.stringContaining('program that ran it')]) },
+  })
 })

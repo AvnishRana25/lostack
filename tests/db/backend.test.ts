@@ -18,7 +18,15 @@ describe('a retry that races a booking still being saved', () => {
     request_key: { plain: 2, keyed: 1 },
   }
 
-  test.each(CONTRACTS.flatMap((contract) => [[contract, 'plain'], [contract, 'keyed']] as const))('%s, %s', async (contract, kind) => {
+  test.each(
+    CONTRACTS.flatMap(
+      (contract) =>
+        [
+          [contract, 'plain'],
+          [contract, 'keyed'],
+        ] as const,
+    ),
+  )('%s, %s', async (contract, kind) => {
     const { token } = await session({ scenario: 'slow_save', contract })
     const body = kind === 'plain' ? ASK : KEYED
     const first = send(token, 'book', body, { giveUpAfter: 300 })
@@ -39,7 +47,9 @@ describe('a retry that races a booking still being saved', () => {
 describe('the same intention sent several times at once', () => {
   const burst = async (contract: Contract, body: object) => {
     const { token } = await session({ contract })
-    const replies = await Promise.all(Array.from({ length: 5 }, (_, i) => send(token, 'book', { message: { toolCallList: [{ id: `call_${i}`, function: { arguments: body } }] } })))
+    const replies = await Promise.all(
+      Array.from({ length: 5 }, (_, i) => send(token, 'book', { message: { toolCallList: [{ id: `call_${i}`, function: { arguments: body } }] } })),
+    )
     return { rows: await rowsSaved(token), replies, attempts: (await view(token)).attempts }
   }
 
@@ -87,12 +97,22 @@ describe('what a request ID promises', () => {
     return { status: response.status, body: (await response.json()) as object, rows: await rowsSaved(token) }
   }
   test.each<[string, object]>([
-    ['exactly the same', PHONED], ['other spacing and capitals', { ...PHONED, name: ' PRIYA   nair ' }], ['the phone number written another way', { ...PHONED, phone: '(202) 555-0142' }],
-    ['the phone number left out', KEYED], ['an empty phone number', { ...PHONED, phone: '' }],
-  ])('%s: the first booking again', async (_, again) => expect(await twice(again)).toMatchObject({ status: 200, rows: 1, body: { ok: true, repeated: true, booking: { status: 'active' } } }))
+    ['exactly the same', PHONED],
+    ['other spacing and capitals', { ...PHONED, name: ' PRIYA   nair ' }],
+    ['the phone number written another way', { ...PHONED, phone: '(202) 555-0142' }],
+    ['the phone number left out', KEYED],
+    ['an empty phone number', { ...PHONED, phone: '' }],
+  ])('%s: the first booking again', async (_, again) =>
+    expect(await twice(again)).toMatchObject({ status: 200, rows: 1, body: { ok: true, repeated: true, booking: { status: 'active' } } }),
+  )
   test.each<[string, object]>([
-    ['another day', { ...PHONED, date: '2027-01-15' }], ['another time', { ...PHONED, time: '14:00' }], ['another person', { ...PHONED, name: 'Tom Becker' }], ['another number', { ...PHONED, phone: '+1 202 555 0143' }],
-  ])('%s: refused, and nothing new is saved', async (_, again) => expect(await twice(again)).toMatchObject({ status: 409, rows: 1, body: { ok: false, error: 'key_reused' } }))
+    ['another day', { ...PHONED, date: '2027-01-15' }],
+    ['another time', { ...PHONED, time: '14:00' }],
+    ['another person', { ...PHONED, name: 'Tom Becker' }],
+    ['another number', { ...PHONED, phone: '+1 202 555 0143' }],
+  ])('%s: refused, and nothing new is saved', async (_, again) =>
+    expect(await twice(again)).toMatchObject({ status: 409, rows: 1, body: { ok: false, error: 'key_reused' } }),
+  )
   test('no request ID: no protection', async () => expect(await twice(ASK, ASK)).toMatchObject({ status: 200, rows: 2 }))
 
   test('a repeat that arrives while the first is being saved waits for it. If the first is undone, the repeat is saved', async () => {
@@ -103,10 +123,15 @@ describe('what a request ID promises', () => {
     const first = run({ ...work, attemptId: 'first' }, 'book', args, { rollback: true, commitDelayMs: 2_000 })
     await new Promise((r) => setTimeout(r, 200))
     const second = run({ ...work, attemptId: 'second' }, 'book', args)
-    await vi.waitFor(async () => {
-      const [row] = await db().$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE 'INSERT INTO%"Booking"%'`
-      expect(row!.n).toBeGreaterThan(0) // the repeat really is waiting, not just slow
-    }, { timeout: 1_500, interval: 10 })
+    await vi.waitFor(
+      async () => {
+        const [row] = await db().$queryRaw<
+          { n: number }[]
+        >`SELECT count(*)::int AS n FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE 'INSERT INTO%"Booking"%'`
+        expect(row!.n).toBeGreaterThan(0) // the repeat really is waiting, not just slow
+      },
+      { timeout: 1_500, interval: 10 },
+    )
     expect((await first).outcome).toBe('not_saved')
     expect(await second).toMatchObject({ outcome: 'saved', status: 200 })
     expect(await db().booking.findMany({ where: { sessionId }, select: { attemptId: true } })).toEqual([{ attemptId: 'second' }])
@@ -120,7 +145,9 @@ describe('only the calendar’s own rules count as “already booked”', () => 
     const row = (extra: object) => ({ id: `bk_${randomUUID()}`, sessionId, attemptId: 'x', name: 'x', date: 'x', time: 'x', ...extra })
     const first = row(change)
     await db().booking.create({ data: first })
-    return db().booking.create({ data: row(change.id ? { id: first.id } : change) }).then(() => 'no error', brokenRule)
+    return db()
+      .booking.create({ data: row(change.id ? { id: first.id } : change) })
+      .then(() => 'no error', brokenRule)
   }
   test('each broken rule is told apart', async () => {
     expect(await attempt({ slotLock: 's' })).toBe('Booking_sessionId_slotLock_key')

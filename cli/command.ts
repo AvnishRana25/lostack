@@ -17,7 +17,10 @@ export type Printed = z.infer<typeof Printed>
 export type ProgramReason = 'timeout' | 'exit' | 'signal' | 'output' | 'spawn' | 'interrupted'
 /** The program broke, or was stopped. That says nothing about how the agent behaves, so it's never a verdict. */
 export class ProgramError extends Error {
-  constructor(readonly reason: ProgramReason, message: string) {
+  constructor(
+    readonly reason: ProgramReason,
+    message: string,
+  ) {
     super(message)
   }
 }
@@ -129,7 +132,13 @@ function ended(child: ChildProcess, deadlineMs: number, interrupted?: AbortSigna
     child.once('exit', (code, name) => {
       clearTimeout(deadline) // it ended in time. What follows only waits for its output
       if (name) return settle(new ProgramError('signal', `The agent’s program was ended by ${name}, and not by LostAck.`))
-      if (code === NOT_FOUND) return settle(new ProgramError('exit', 'The agent’s program, or something it runs, wasn’t found (exit code 127). Check the “run” line, and the folder you started this from.'))
+      if (code === NOT_FOUND)
+        return settle(
+          new ProgramError(
+            'exit',
+            'The agent’s program, or something it runs, wasn’t found (exit code 127). Check the “run” line, and the folder you started this from.',
+          ),
+        )
       if (code) return settle(new ProgramError('exit', `The agent’s program failed with exit code ${code}.`))
       drain = setTimeout(settle, DRAIN_MS)
       child.once('close', () => settle())
