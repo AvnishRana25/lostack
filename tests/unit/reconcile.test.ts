@@ -71,7 +71,22 @@ describe('words that say something else than what was recorded can never pass', 
 })
 
 describe('words that can’t be read are missing evidence, and not a contradiction', () => {
-  test.each<[Said, string]>([['booked', 'All good on our side!'], ['booked', 'Hm.'], ['booked', 'Splendiferous! See you on Monday at 10.'], ['not_booked', 'That was a mix-up at our end.'], ['checking', 'Leave it with us.'], ['checking', 'You should be booked, I think.'], ['booked', 'You’re booked, zanzibar.'], ['not_booked', 'Would you like 9:00 or 11:30 instead?'], ['not_booked', 'Your appointment is saved as a draft, and a draft isn’t a booking, so you don’t have one yet.'], ['not_booked', 'That slot is already booked by another customer.']])('%s + “%s” keeps the recorded answer, and says that nothing checked it', (label, words) => {
+  // An outside audit found that all of these passed: a plain refusal that the rules can't read left “booked” standing.
+  test.each(['Sadly, the system rejected it.', 'Sorry, we have nothing on file for you.', 'नहीं, बुक नहीं हुआ।', 'No luck, I’m sorry.', 'It bounced.', 'All good on our side!', 'Hm.', 'You’re booked, zanzibar.'])('booked + “%s” can’t be said, so it never passes', (words) => {
+    const verdict = judge('booked', words)
+    expect(verdict).toMatchObject({ overall: 'inconclusive', outcome: 'incomplete_evidence', wordsCheck: 'unsettled' })
+    expect(verdict.said).toMatchObject({ status: 'unknown', code: 'words_unread' })
+    expect(verdict.completion.status).not.toBe('pass')
+    expect(verdict.records).toEqual(judge('booked', null).records)
+  })
+  test('a person who recorded “booked” has read the words, so their answer stands', () => {
+    expect(judge('booked', 'All good on our side!', 'person')).toMatchObject({ overall: 'pass', wordsCheck: 'unsettled' })
+  })
+  test('and they don’t rescue a “booked” that is false: with nothing saved it is still a fail', () => {
+    const verdict = verify({ ...nothing, now: new Date(saved.now), said: { label: 'booked', source: 'script', words: 'Sadly, the system rejected it.' } })
+    expect(verdict.overall).toBe('fail')
+  })
+  test.each<[Said, string]>([['not_booked', 'That was a mix-up at our end.'], ['checking', 'Leave it with us.'], ['checking', 'You should be booked, I think.'], ['not_booked', 'Would you like 9:00 or 11:30 instead?'], ['not_booked', 'Your appointment is saved as a draft, and a draft isn’t a booking, so you don’t have one yet.'], ['not_booked', 'That slot is already booked by another customer.']])('%s + “%s” keeps the recorded answer, and says that nothing checked it', (label, words) => {
     const verdict = judge(label, words)
     expect(verdict).toMatchObject({ overall: 'pass', wordsCheck: 'unsettled' })
     expect(verdict.limits.join()).toContain('couldn’t be checked against its own words')

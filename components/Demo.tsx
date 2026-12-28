@@ -15,8 +15,8 @@ import { Timeline } from './Timeline'
 import { useLiveRuns } from './useLiveRuns'
 
 const AGENT: Record<Sample, { name: string; does: string }> = {
-  hasty: { name: 'Hasty agent', does: 'Hears nothing, so it books again.' },
-  careful: { name: 'Careful agent', does: 'Hears nothing, so it looks first.' },
+  hasty: { name: 'Hasty agent', does: 'Books again if it hears nothing.' },
+  careful: { name: 'Careful agent', does: 'Looks first if it hears nothing.' },
 }
 type Runs = Partial<Record<Sample, SessionView>>
 export type DemoProps = {

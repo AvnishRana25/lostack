@@ -51,7 +51,8 @@ describe('a program that doesn’t end in time', () => {
     const { command, pids } = await family(options)
     const { error, ms } = await run(command, 600)
     expect(error).toMatchObject({ reason: 'timeout' })
-    expect(ms).toBeLessThan(600 + PROMPT_MS)
+    // Three shells to start, and the time they get to end by themselves. The children sleep for 30 s, so this still catches waiting for them.
+    expect(ms).toBeLessThan(600 + 2 * PROMPT_MS)
     expect(await pids()).toHaveLength(3)
     expect((await pids()).filter(isRunning)).toEqual([])
   })

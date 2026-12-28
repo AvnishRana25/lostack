@@ -69,7 +69,7 @@ Most checks ask which calls the agent made. LostAck asks what the agent had been
 
 No AI judges anything. With no evidence there's no verdict. If LostAck was slow or broke, the run doesn't count. An answer was only “sent”, unless your agent or its platform confirms that it arrived.
 
-**What the agent said is read by fixed rules,** which would rather say nothing than something wrong. On 150 answers nobody had tuned them for, they never read a “booked” that wasn't there, were wrong with confidence twice (both fixed since), and left most clear answers to a person: 76 of 108 today. So if your program knows what its agent said, let it say so. If the two contradict each other, the run can't pass. All of these sentences are synthetic. [Every score](tests/fixtures/claims/README.md).
+**What the agent said is read by fixed rules,** which would rather say nothing than something wrong. On 150 answers nobody had tuned them for, they never read a “booked” that wasn't there, were wrong with confidence twice (both fixed since), and left most clear answers to a person: 76 of 108 today. So if your program knows what its agent said, let it say so. If the two contradict each other, the run can't pass, and a `booked` whose words can't be read can't either. All of these sentences are synthetic. [Every score](tests/fixtures/claims/README.md).
 
 **Real transactions.** Each kind of backend is real Postgres behaviour: a plain insert, a check then an insert, a unique slot, or a request ID with a full contract for repeats. Bookings race without any lock of ours. [More](docs/ARCHITECTURE.md)
 

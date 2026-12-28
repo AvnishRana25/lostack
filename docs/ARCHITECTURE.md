@@ -155,7 +155,7 @@ On the site, a person says what the agent told the caller. The command has only 
 | Are recognised, and no confirmation: a promise, a condition, a guess, a question, somebody else's booking, a cancellation, or both a yes and a no | “Booked” can't stand. **Can't say** |
 | Read like a yes except for one word we don't know | “Not booked” and “not sure” can't stand. **Can't say** |
 | Give another day or time, and can be read | **Fail:** the caller was told something wrong |
-| Can't be read | It stands, and the report says that nothing checked it. Missing evidence isn't a contradiction |
+| Can't be read | “Booked” from a program **can't say**: a refusal could be hiding there. A person's reading, “not booked” and “not sure” stand, and the report says that nothing checked them |
 
 What a platform's log confirms is about whether answers arrived. It never says what the agent told the caller.
 

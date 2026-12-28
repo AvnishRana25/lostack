@@ -1,5 +1,10 @@
 # Changes
 
+## Unreleased
+Version 5 of the rules. All 43 published Retell chats were judged again, and none changed.
+
+- **Fixed: a refusal could pass.** A program that reported `booked` while telling the caller “Sadly, the system rejected it.” got exit code 0, because words that can't be read left its answer standing. Now that run is “can't say”, unless a person recorded the answer. The cost: a real confirmation in words the rules don't know is “can't say” too.
+
 ## 0.4.0, 27 December 2026
 Version 4 of the rules. The same evidence can get another verdict than before, so reports say which version judged them. All 43 published Retell chats were judged again, and none changed. Stored reports keep the verdict they were given.
 

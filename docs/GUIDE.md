@@ -68,7 +68,7 @@ pnpm lostack try "node examples/agent.mjs"
 | `seed` | The same number whenever this run is repeated, for an agent that uses randomness |
 | `confirm` | Optional. Tell LostAck here which answers arrived |
 
-**4. Its last line has to be JSON:** `{"words": "You’re booked for 10:00.", "said": "booked"}`. `words` is the last thing it told the caller. `said` is what that means: `booked`, `not_booked` or `checking`. Leave `said` out and LostAck reads the words by fixed rules, which leave many clear answers to you. If the two contradict each other, the run gives no result.
+**4. Its last line has to be JSON:** `{"words": "You’re booked for 10:00.", "said": "booked"}`. `words` is the last thing it told the caller. `said` is what that means: `booked`, `not_booked` or `checking`. Leave `said` out and LostAck reads the words by fixed rules, which leave many clear answers to you. If the two contradict each other, the run gives no result. It also gives none when `said` is `booked` and the words can't be read, which happens to many ordinary confirmations; print only `said` if your program is sure of it.
 
 **5. Try yours, and look inside a run:**
 ```bash
