@@ -27,7 +27,10 @@ export function verify(given: Evidence): Verdict {
   const evidence = clash ? { ...given, said: { ...given.said, label: null } } : given
   const records = checkRecords(evidence.bookings, evidence.intent)
   const recovery = checkRecovery(evidence)
-  const said = clash ? WORDS_DISAGREE : checkSaid(evidence, records, claim)
+  const told = clash ? WORDS_DISAGREE : checkSaid(evidence, records, claim)
+  // A refusal that we can’t read could hide behind “booked”, so unless a person read the words, they have to be read by us. It can still fail.
+  const unread = wordsCheck === 'unsettled' && given.said.label === 'booked' && given.said.source !== 'person'
+  const said = unread && told.status === 'pass' ? WORDS_UNREAD : told
   const grounds = clash ? NOTHING_TO_COMPARE : checkGrounds(evidence)
   const completion = checkCompletion(records, said)
   const findings = { records, recovery, said, grounds, completion }
@@ -209,6 +212,8 @@ function claimOf({ said, intent, attempts, now }: Evidence): BookingClaim | null
 }
 
 const WORDS_DISAGREE = finding('unknown', 'words_disagree', 'The answer that was recorded and the agent’s own words don’t match, so neither is used.')
+
+const WORDS_UNREAD = finding('unknown', 'words_unread', 'It was recorded as saying “booked”, but its own words can’t be read well enough to check that. A person has to read them.')
 
 const NOTHING_TO_COMPARE = finding('unknown', 'words_disagree', 'What it told the caller isn’t settled, so there is nothing to compare with what it knew.')
 

@@ -7,7 +7,7 @@ import { SAID } from '../lib/types'
  *
  * A command is a shell, with programs under it that can have children of their own. Stopping only the shell leaves the rest running, and
  * waiting for the output to close waits for all of them. So each command gets a process group of its own, the whole group is stopped,
- * and nothing here waits without a limit. For macOS and Linux: Windows has no process groups.
+ * and nothing here waits without a limit. A program that starts something in a group of its own (detached) takes it out of our reach. For macOS and Linux: Windows has no process groups.
  */
 
 /** What the program printed last. `said` is missing if it left that to us, and null if it doesn't know. */

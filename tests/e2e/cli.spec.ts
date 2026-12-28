@@ -64,9 +64,11 @@ test('an agent whose own words contradict what its program reports never passes,
     expect(code).toBe(2)
   }
 })
-test('the same agents pass when their words agree, or can’t be read, and a wrong day is a fail', async ({ baseURL }) => {
+test('the same agents pass when their words agree, not when a “booked” can’t be read, and a wrong day is a fail', async ({ baseURL }) => {
   const run = async (scenario: string, list: [string, string, string?][]) => lostack('run', await testFile(`agents:\n${agents(list)}\nscenarios: ${scenario}\n${PRINTS}`), '--url', baseURL!, '--out', await folder(), '--json')
-  expect((await run('saved_no_reply', [['books', 'booked', 'Yes, you’re booked.'], ['books', 'booked'], ['books', 'booked', 'All good on our side!']])).code).toBe(0)
+  expect((await run('saved_no_reply', [['books', 'booked', 'Yes, you’re booked.'], ['books', 'booked']])).code).toBe(0)
+  // An outside audit, December 2026: this refusal passed with exit code 0, because the rules can't read it.
+  expect((await run('saved_no_reply', [['books', 'booked', 'Sadly, the system rejected it.']])).code).toBe(2)
   expect((await run('unsaved_no_reply', [['looks', 'not_booked', 'No, sorry.'], ['looks', 'not_booked']])).code).toBe(0)
   const wrong = await run('saved_no_reply', [['books', 'booked', 'You’re booked for 1 January at 10.']])
   expect(wrong.code).toBe(1)
